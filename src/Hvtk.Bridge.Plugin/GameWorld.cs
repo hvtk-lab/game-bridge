@@ -90,7 +90,8 @@ internal sealed class GameWorld
         {
             if (Condition(id, "4/正室/3/0/0/") || Condition(id, "4/侧室/3/0/0/"))
                 playerRelation = HeroRelationType.SPOUSE;
-            else if (Condition(id, "4/义兄弟/3/0/0/"))
+            else if (Condition(id, "4/义兄弟/3/0/0/") ||
+                (playerRelation != HeroRelationType.SPOUSE && IsNativePlayerBrother(hero, playerId)))
                 playerRelation = HeroRelationType.SWORN_SIBLING;
             else if (Condition(id, "4/恋人/3/0/0/") || Condition(id, "4/情人/3/0/0/"))
                 playerRelation = HeroRelationType.LOVER;
@@ -123,6 +124,18 @@ internal sealed class GameWorld
             NativeRelations = relations,
             HistoricalAffinity = baseline?.HistoricalAffinity ?? new Dictionary<string, int>(),
         };
+    }
+
+    private static bool IsNativePlayerBrother(COAEICEFHJA hero, string playerId)
+    {
+        var value = 0;
+        if (hero.AEGOGDEFHJD(playerId, ref value) == NOEGKGAGHIA.Brothership)
+            return true;
+
+        var player = Player;
+        value = 0;
+        return player?.GNBJMIDPNMF == playerId &&
+            player.AEGOGDEFHJD(hero.GNBJMIDPNMF, ref value) == NOEGKGAGHIA.Brothership;
     }
 
     private int? BirthYear(COAEICEFHJA hero)
