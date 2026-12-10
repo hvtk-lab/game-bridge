@@ -1,0 +1,172 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Hvtk.Bridge;
+
+public sealed record GameDate(int Year, int Month, int Day)
+{
+    [JsonIgnore]
+    public int GameDay => Year * 372 + (Month - 1) * 31 + Day;
+}
+
+public sealed record CampaignRef(string PlayerId, string ScenarioId, string PlayerName, int BirthYear, string? BranchId = null);
+public sealed record HeroRef(string HeroId, string Name, string? FactionId = null);
+public sealed record SessionSyncRequest(CampaignRef Campaign, GameDate CurrentDate, HeroRef PlayerHero, long? SessionEpoch = null, int SchemaVersion = 1);
+public sealed record SessionSyncResponse(string CampaignKey, string ServerVersion, int? RewoundFromDay = null, long? SessionEpoch = null);
+public sealed record RelationMetrics(int Favor = 0, int Respect = 0, int Gratitude = 0, int Approval = 0);
+public sealed record HeroPair(string HeroA, string HeroB);
+public enum HeroRelationType
+{
+    STRANGER, ACQUAINTANCE, FRIEND, CLOSE_FRIEND, SWORN_SIBLING, LOVER, SPOUSE, PARENT, CHILD, SIBLING, RIVAL
+}
+public enum HeroGender { UNKNOWN, MALE, FEMALE }
+public enum NotificationImportance { MIN, LOW, DEFAULT, HIGH }
+
+public sealed record HeroStats(int Leadership = 50, int Valor = 50, int Intelligence = 50, int Politics = 50, int Charm = 50, int Will = 50);
+public sealed record HeroSnapshot
+{
+    public string HeroId { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string? FactionId { get; init; }
+    public string? CityId { get; init; }
+    public string? ProvinceId { get; init; }
+    public RelationMetrics NativePlayerMetrics { get; init; } = new();
+    public HeroRelationType PlayerRelation { get; init; }
+    public HeroGender Gender { get; init; }
+    public int? Age { get; init; }
+    public IReadOnlyList<string> Traits { get; init; } = Array.Empty<string>();
+    public HeroStats Stats { get; init; } = new();
+    public bool IsCivil { get; init; }
+    public int Merit { get; init; }
+    public IReadOnlyDictionary<string, HeroRelationType> NativeRelations { get; init; } = new Dictionary<string, HeroRelationType>();
+    public IReadOnlyDictionary<string, int> HistoricalAffinity { get; init; } = new Dictionary<string, int>();
+    public bool IsPlayerCrush { get; init; }
+}
+
+public abstract record BridgeEvent;
+public sealed record DayTick(GameDate Date, IReadOnlyList<HeroSnapshot> Heroes) : BridgeEvent;
+public sealed record BattleEnded(GameDate Date, string? CityId, string CityName, bool Won, IReadOnlyList<string> ParticipantIds) : BridgeEvent;
+public sealed record PlayerDecision(string CommandId, int ChoiceIndex, GameDate? Date = null) : BridgeEvent;
+public sealed record EventBatch(string CampaignKey, IReadOnlyList<BridgeEvent> Events, long? SessionEpoch = null, long? BatchSequence = null, int SchemaVersion = 1);
+public sealed record EventAck(int ProcessedEvents, int QueuedCommands, bool Accepted = true);
+
+public sealed record LocalizedParam(
+    string Type, string? Value = null, string? HeroId = null, string? CityId = null,
+    string? FactionId = null, string? FallbackName = null);
+
+public sealed record LocalizedText
+{
+    public string TemplateKey { get; init; } = "";
+    public IReadOnlyDictionary<string, LocalizedParam> Params { get; init; } = new Dictionary<string, LocalizedParam>();
+    public string? FallbackText { get; init; }
+}
+
+public abstract record ServerCommand(string CommandId);
+public sealed record AdjustRelationMetrics : ServerCommand
+{
+    public AdjustRelationMetrics(string commandId, HeroPair pair, RelationMetrics? delta = null) : base(commandId)
+    {
+        Pair = pair;
+        Delta = delta ?? new RelationMetrics();
+    }
+
+    public HeroPair Pair { get; init; }
+    public RelationMetrics Delta { get; init; }
+}
+public sealed record SetRelation(string CommandId, HeroPair Pair, HeroRelationType RelationType) : ServerCommand(CommandId);
+public sealed record ShowNotification(
+    string CommandId, LocalizedText Title, LocalizedText Message, NotificationImportance Importance = NotificationImportance.DEFAULT,
+    string? SubjectHeroId = null) : ServerCommand(CommandId);
+public sealed record PromptPlayerChoice(
+    string CommandId, LocalizedText Title, LocalizedText Description, IReadOnlyList<LocalizedText> Choices) : ServerCommand(CommandId);
+public sealed record UnknownCommand(string CommandId, string Type, JsonElement Payload) : ServerCommand(CommandId);
+public sealed record CommandBatch(string CampaignKey, IReadOnlyList<ServerCommand> Commands, int SchemaVersion = 1);
+public sealed record CommandAck(
+    string CampaignKey, IReadOnlyList<string> CommandIds, long? SessionEpoch = null, int? AppliedGameDay = null, int SchemaVersion = 1);
+
+public static class WireJson
+{
+    public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters =
+        {
+            new JsonStringEnumConverter(allowIntegerValues: false),
+            new EventConverter(),
+            new CommandConverter(),
+        },
+    };
+
+    private abstract class DiscriminatorConverter<T> : JsonConverter<T>
+    {
+        protected abstract T Read(string type, JsonElement payload, JsonSerializerOptions options);
+        protected abstract string Discriminator(T value);
+
+        public sealed override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            using var document = JsonDocument.ParseValue(ref reader);
+            var payload = document.RootElement;
+            if (!payload.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String)
+                throw new JsonException("Missing type discriminator.");
+            return Read(type.GetString()!, payload, options);
+        }
+
+        public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+        {
+            var payload = JsonSerializer.SerializeToElement(value, value!.GetType(), options);
+            writer.WriteStartObject();
+            writer.WriteString("type", Discriminator(value));
+            foreach (var property in payload.EnumerateObject())
+                property.WriteTo(writer);
+            writer.WriteEndObject();
+        }
+    }
+
+    private sealed class EventConverter : DiscriminatorConverter<BridgeEvent>
+    {
+        protected override BridgeEvent Read(string type, JsonElement payload, JsonSerializerOptions options) => type switch
+        {
+            "day_tick" => payload.Deserialize<DayTick>(options)!,
+            "battle_ended" => payload.Deserialize<BattleEnded>(options)!,
+            "player_decision" => payload.Deserialize<PlayerDecision>(options)!,
+            _ => throw new JsonException($"Unknown bridge event {type}."),
+        };
+
+        protected override string Discriminator(BridgeEvent value) => value switch
+        {
+            DayTick => "day_tick",
+            BattleEnded => "battle_ended",
+            PlayerDecision => "player_decision",
+            _ => throw new JsonException($"Unknown bridge event {value.GetType().Name}."),
+        };
+    }
+
+    private sealed class CommandConverter : DiscriminatorConverter<ServerCommand>
+    {
+        protected override ServerCommand Read(string type, JsonElement payload, JsonSerializerOptions options) => type switch
+        {
+            "adjust_relation_metrics" => payload.Deserialize<AdjustRelationMetrics>(options)!,
+            "set_relation" => payload.Deserialize<SetRelation>(options)!,
+            "show_notification" => payload.Deserialize<ShowNotification>(options)!,
+            "prompt_player_choice" => payload.Deserialize<PromptPlayerChoice>(options)!,
+            _ => new UnknownCommand(payload.GetProperty("commandId").GetString()!, type, payload.Clone()),
+        };
+
+        protected override string Discriminator(ServerCommand value) => value switch
+        {
+            AdjustRelationMetrics => "adjust_relation_metrics",
+            SetRelation => "set_relation",
+            ShowNotification => "show_notification",
+            PromptPlayerChoice => "prompt_player_choice",
+            _ => throw new JsonException($"Unknown command {value.GetType().Name}."),
+        };
+
+        public override void Write(Utf8JsonWriter writer, ServerCommand value, JsonSerializerOptions options)
+        {
+            if (value is UnknownCommand unknown)
+                unknown.Payload.WriteTo(writer);
+            else
+                base.Write(writer, value, options);
+        }
+    }
+}

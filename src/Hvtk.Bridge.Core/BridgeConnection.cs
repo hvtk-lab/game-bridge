@@ -1,0 +1,150 @@
+using System.Net;
+using System.Text.Json;
+
+namespace Hvtk.Bridge;
+
+public sealed class BridgeConnection : IDisposable
+{
+    private readonly BridgeHttpClient http;
+    private readonly CancellationTokenSource shutdown = new();
+    private readonly Action<string> log;
+    private WorldSession? current;
+    private long lastEpoch;
+
+    public BridgeConnection(int port, Action<string> log, HttpMessageHandler? handler = null)
+    {
+        if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
+        this.log = log;
+        http = new BridgeHttpClient(port, handler);
+        _ = Task.Run(Run);
+    }
+
+    public WorldSession EnterWorld(CampaignRef campaign, GameDate date, HeroRef player)
+    {
+        var session = new WorldSession(new SessionSyncRequest(campaign, date, player, NextEpoch()));
+        Interlocked.Exchange(ref current, session)?.Ended.Cancel();
+        return session;
+    }
+
+    public void LeaveWorld() => Interlocked.Exchange(ref current, null)?.Ended.Cancel();
+
+    private long NextEpoch(long serverEpoch = 0)
+    {
+        long prior;
+        long next;
+        do
+        {
+            prior = Interlocked.Read(ref lastEpoch);
+            next = Math.Max(Math.Max(prior, serverEpoch) + 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        } while (Interlocked.CompareExchange(ref lastEpoch, next, prior) != prior);
+        return next;
+    }
+
+    private async Task Run()
+    {
+        var lifetime = shutdown.Token;
+        WorldSession? previous = null;
+        var backoff = 250;
+        string? lastError = null;
+        try
+        {
+            while (!lifetime.IsCancellationRequested)
+            {
+                var session = Volatile.Read(ref current);
+                if (session != previous)
+                {
+                    backoff = 250;
+                    lastError = null;
+                    previous = session;
+                }
+                if (session == null)
+                {
+                    await Task.Delay(250, lifetime).ConfigureAwait(false);
+                    continue;
+                }
+
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime, session.Ended.Token);
+                var ct = linked.Token;
+                try
+                {
+                    await Pump(session, ct).ConfigureAwait(false);
+                    if (lastError != null)
+                        log("Social sidecar connection restored.");
+                    lastError = null;
+                    backoff = 250;
+                    await Task.Delay(250, ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+                catch (BridgeHttpFailure failure) when (failure.Code == "stale_session" && session.CampaignKey == null
+                    && failure.CurrentEpoch.HasValue)
+                {
+                    session.SyncRequest = session.SyncRequest with { SessionEpoch = NextEpoch(failure.CurrentEpoch.Value) };
+                }
+                catch (BridgeHttpFailure failure) when (failure.Code == "session_required" || failure.Status == HttpStatusCode.NotFound)
+                {
+                    session.ResetConnection();
+                    await Task.Delay(backoff, lifetime).ConfigureAwait(false);
+                    backoff = Math.Min(10_000, backoff * 2);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or BridgeHttpFailure)
+                {
+                    if (lastError != ex.Message)
+                        log($"Social sidecar unavailable: {ex.Message}");
+                    lastError = ex.Message;
+                    try { await Task.Delay(backoff, ct).ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+                    backoff = Math.Min(10_000, backoff * 2);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        finally
+        {
+            http.Dispose();
+        }
+    }
+
+    private async Task Pump(WorldSession session, CancellationToken ct)
+    {
+        var epoch = session.SyncRequest.SessionEpoch!.Value;
+        if (session.CampaignKey is not { } key)
+        {
+            var response = await http.Sync(session.SyncRequest, ct).ConfigureAwait(false);
+            if (response.SessionEpoch != epoch || string.IsNullOrWhiteSpace(response.CampaignKey))
+                throw new JsonException("The server does not support Social Engine session retries.");
+            key = session.CampaignKey = response.CampaignKey;
+            log($"Social campaign connected ({response.ServerVersion}).");
+        }
+
+        if (session.PendingAcks() is { } acknowledgement)
+        {
+            await http.Ack(new CommandAck(key, acknowledgement.Ids, epoch, acknowledgement.Day), ct).ConfigureAwait(false);
+            session.ConfirmAcks(acknowledgement.Ids);
+        }
+
+        session.InFlight ??= session.DrainEvents();
+        if (session.InFlight.Length > 0)
+        {
+            var request = new EventBatch(key, session.InFlight, epoch, session.Sequence);
+            var response = await http.SendEvents(request, ct).ConfigureAwait(false);
+            if (!response.Accepted || response.ProcessedEvents != session.InFlight.Length)
+                throw new JsonException("The server returned an unexpected event receipt.");
+            session.Sequence++;
+        }
+        session.InFlight = null;
+
+        if (DateTimeOffset.UtcNow < session.NextPoll)
+            return;
+        var commands = await http.Poll(key, epoch, ct).ConfigureAwait(false);
+        if (commands.CampaignKey != key || commands.SchemaVersion != 1)
+            throw new JsonException("The polled commands did not match the active campaign and schema.");
+        session.ReplaceCommands(commands.Commands);
+        session.NextPoll = DateTimeOffset.UtcNow.AddSeconds(1);
+    }
+
+    public void Dispose()
+    {
+        LeaveWorld();
+        shutdown.Cancel();
+    }
+}
