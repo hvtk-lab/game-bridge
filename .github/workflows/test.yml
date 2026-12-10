@@ -1,0 +1,31 @@
+name: Bridge contract tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: game-bridge
+      - name: Validate contract revision
+        shell: pwsh
+        env:
+          CONTRACT_REF: ${{ vars.HERO_AI_CONTRACT_FIXTURE_REF }}
+        run: |
+          if ($env:CONTRACT_REF -notmatch '^[a-fA-F0-9]{40}$') {
+            throw 'Set HERO_AI_CONTRACT_FIXTURE_REF to the full commit SHA of the merged contract fixtures.'
+          }
+      - uses: actions/checkout@v4
+        with:
+          repository: hvtk-lab/hero-ai-contract
+          ref: ${{ vars.HERO_AI_CONTRACT_FIXTURE_REF }}
+          path: hero-ai-contract
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test game-bridge/tests/Hvtk.Bridge.Tests
