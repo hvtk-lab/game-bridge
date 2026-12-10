@@ -17,18 +17,32 @@ internal sealed class GameWorld
     {
         var year = FDJBDOAONLG.BPKIPEOHPLF();
         var month = FDJBDOAONLG.JMBMOLPLHEE();
-        var day = FDJBDOAONLG.CAABHMIDBJO();
+        var day = FDJBDOAONLG.HEFHGCJOGCE();
         return year > 0 && month is >= 1 and <= 12 && day is >= 1 and <= 31 ? new GameDate(year, month, day) : null;
     }
 
-    public CampaignRef? Campaign(COAEICEFHJA player, string scenarioOverride, string branch)
+    public CampaignRef? Campaign(COAEICEFHJA player, string scenarioOverride, string branch, out string missingIdentity)
     {
         var id = player.GNBJMIDPNMF;
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            missingIdentity = "player ID";
+            return null;
+        }
         var scenario = EmptyAsNull(scenarioOverride) ?? ScenarioId();
+        if (scenario == null)
+        {
+            missingIdentity = "scenario ID";
+            return null;
+        }
         var birthYear = BirthYear(player);
-        return string.IsNullOrWhiteSpace(id) || scenario == null || birthYear == null
-            ? null
-            : new CampaignRef(id, scenario, Name(player), birthYear.Value, EmptyAsNull(branch));
+        if (birthYear == null)
+        {
+            missingIdentity = "player birth year";
+            return null;
+        }
+        missingIdentity = "";
+        return new CampaignRef(id, scenario, Name(player), birthYear.Value, EmptyAsNull(branch));
     }
 
     private static string? ScenarioId() => EmptyAsNull(FDJBDOAONLG.MAFILNACDDD?.ICNMNMIAOIJ?.GNBJMIDPNMF);

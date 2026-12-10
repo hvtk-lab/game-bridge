@@ -28,7 +28,8 @@ public sealed class Plugin : BasePlugin
     private object? popup;
     private SnapshotCapture? capture;
     private long nextFrame;
-    private bool missingIdentityReported;
+    private bool frameSeen;
+    private string? startupWait;
     private string? previousFrameError;
 
     public override void Load()
@@ -65,6 +66,8 @@ public sealed class Plugin : BasePlugin
             }
             var callback = new HarmonyMethod(typeof(Plugin), hook);
             harmony.Patch(original, prefix: prefix ? callback : null, postfix: prefix ? null : callback);
+            if (hook is nameof(FramePostfix) or nameof(LoadPostfix))
+                Log.LogInfo($"Social Bridge hook installed: {type.Name}.{method}");
         }
     }
 
@@ -82,55 +85,93 @@ public sealed class Plugin : BasePlugin
     private static void FramePostfix() => instance?.Frame();
     private static void LoadPostfix(bool __result)
     {
-        if (__result)
-            instance?.LeaveWorld();
+        if (!__result || instance is not { } plugin)
+            return;
+        plugin.Log.LogInfo("Social Bridge save loaded; waiting for EventSystem.Update.");
+        plugin.frameSeen = false;
+        plugin.startupWait = null;
+        plugin.LeaveWorld();
     }
 
     private void Frame()
     {
+        if (!frameSeen)
+        {
+            frameSeen = true;
+            Log.LogInfo("Social Bridge Frame reached from EventSystem.Update.");
+        }
         var now = Environment.TickCount64;
         if (now < nextFrame)
             return;
         nextFrame = now + (capture == null ? 100 : 1);
+        var stage = "loading game metadata";
         try
         {
             if (game == null)
             {
                 if (loadingMetadata?.IsCompletedSuccessfully != true)
+                {
+                    var status = loadingMetadata?.Exception?.GetBaseException().Message
+                        ?? loadingMetadata?.Status.ToString() ?? "not started";
+                    ReportStartupWait($"game metadata ({status})");
                     return;
+                }
                 game = new GameWorld(loadingMetadata.GetAwaiter().GetResult());
             }
+            stage = "checking the player";
             var player = GameWorld.Player;
-            var date = player == null ? null : GameWorld.Date();
-            if (player == null || date == null || player.AMPFPDCFKML == null || OOAOLFDEOIM.DBFAOPOHEEP == null)
+            if (player == null)
             {
-                if (session != null)
-                    LeaveWorld();
+                WaitForWorld("player (GameWorld.Player)");
+                return;
+            }
+            stage = "reading the game date";
+            var date = GameWorld.Date();
+            if (date == null)
+            {
+                WaitForWorld("valid game date");
+                return;
+            }
+            stage = "checking the player's state";
+            if (player.AMPFPDCFKML == null)
+            {
+                WaitForWorld("player state (AMPFPDCFKML)");
+                return;
+            }
+            stage = "checking the hero roster";
+            if (OOAOLFDEOIM.DBFAOPOHEEP == null)
+            {
+                WaitForWorld("hero roster (DBFAOPOHEEP)");
                 return;
             }
             if (session == null || player.Pointer != playerPointer || player.GNBJMIDPNMF != playerId ||
                 (observedDate != null && date.GameDay < observedDate.GameDay))
             {
+                stage = "clearing the previous world";
                 LeaveWorld();
-                var campaign = game.Campaign(player, scenario.Value, branch.Value);
+                stage = "reading the campaign identity";
+                var campaign = game.Campaign(player, scenario.Value, branch.Value, out var missingIdentity);
                 if (campaign == null)
                 {
-                    if (!missingIdentityReported)
-                        Log.LogWarning("Waiting for a stable game scenario ID and player birth year.");
-                    missingIdentityReported = true;
+                    ReportStartupWait(missingIdentity);
                     nextFrame = now + 1_000;
                     return;
                 }
 
-                missingIdentityReported = false;
                 playerId = campaign.PlayerId;
                 playerPointer = player.Pointer;
+                stage = "reading the roster IDs";
                 var ids = GameWorld.RosterIds();
+                stage = "discovering native bonds";
                 game.BindBonds(ids);
+                stage = "entering the world";
                 session = connection!.EnterWorld(campaign, date, new HeroRef(playerId, campaign.PlayerName, GameWorld.Faction(player)));
+                startupWait = null;
+                Log.LogInfo($"Social Bridge EnterWorld completed for {date.Year}-{date.Month:D2}-{date.Day:D2}; campaign sync queued.");
                 capture = new SnapshotCapture(date, ids);
             }
 
+            stage = "processing the active world";
             if (observedDate != date)
                 reportedBattles.RemoveWhere(battle => battle.Date.GameDay < date.GameDay - 1);
             observedDate = date;
@@ -141,10 +182,25 @@ public sealed class Plugin : BasePlugin
         }
         catch (Exception ex)
         {
-            if (previousFrameError != ex.Message)
-                Log.LogWarning($"Social Bridge game update failed: {ex.Message}");
-            previousFrameError = ex.Message;
+            var error = $"{stage}: {ex.Message}";
+            if (previousFrameError != error)
+                Log.LogWarning($"Social Bridge game update failed while {error}");
+            previousFrameError = error;
         }
+    }
+
+    private void WaitForWorld(string reason)
+    {
+        if (session != null)
+            LeaveWorld();
+        ReportStartupWait(reason);
+    }
+
+    private void ReportStartupWait(string reason)
+    {
+        if (startupWait != reason)
+            Log.LogInfo($"Social Bridge Frame waiting for {reason}.");
+        startupWait = reason;
     }
 
     private void CollectSnapshot(GameDate date)
