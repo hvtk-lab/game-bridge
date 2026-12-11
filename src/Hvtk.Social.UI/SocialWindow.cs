@@ -16,6 +16,10 @@ internal sealed class SocialWindow
     private readonly Func<string?, string[]?, CancellationToken, Task<SocialJournal>> read;
     private readonly string[] playerCircleIds;
     private readonly Func<string, RelationMetrics?> readNativeMetrics;
+    private readonly IReadOnlyDictionary<string, string> names;
+    private readonly Func<string> languageLabel;
+    private readonly Action changeLanguage;
+    private SocialLanguage language;
     private object? window;
     private InputField? search;
     private Text? factionButtonLabel;
@@ -41,10 +45,17 @@ internal sealed class SocialWindow
         IEnumerable<(HeroRef Hero, bool InPlayerCircle)> heroes,
         string playerId,
         Func<string?, string[]?, CancellationToken, Task<SocialJournal>> read,
-        Func<string, RelationMetrics?> readNativeMetrics)
+        Func<string, RelationMetrics?> readNativeMetrics,
+        SocialLanguage language,
+        Func<string> languageLabel,
+        Action changeLanguage)
     {
-        roster = heroes.OrderBy(entry => entry.Hero.Name, StringComparer.Create(CultureInfo.GetCultureInfo("vi-VN"), true))
-            .Select(entry => (entry.Hero, entry.InPlayerCircle, Fold(entry.Hero.Name))).ToArray();
+        this.language = language;
+        this.languageLabel = languageLabel;
+        this.changeLanguage = changeLanguage;
+        roster = heroes.Select(entry => (entry.Hero, entry.InPlayerCircle, Fold(entry.Hero.Name))).ToArray();
+        SortRoster();
+        names = roster.ToDictionary(entry => entry.Hero.HeroId, entry => entry.Hero.Name, StringComparer.Ordinal);
         playerCircleIds = roster.Where(entry => entry.InPlayerCircle).Select(entry => entry.Hero.HeroId).Append(playerId).ToArray();
         this.read = read;
         this.readNativeMetrics = readNativeMetrics;
@@ -73,7 +84,7 @@ internal sealed class SocialWindow
             else
             {
                 _ = completed.Exception;
-                error = "Chưa đọc được dữ liệu campaign. Bấm Làm mới để thử lại.";
+                error = language.Text("failed");
             }
             request = null;
             requestCancellation?.Dispose();
@@ -93,27 +104,38 @@ internal sealed class SocialWindow
         window = null;
     }
 
+    public void ChangeLanguage(SocialLanguage nextLanguage)
+    {
+        language = nextLanguage;
+        SortRoster();
+        if (error != null)
+            error = language.Text("failed");
+        page = 0;
+        Show();
+    }
+
     private void Show()
     {
         if (window != null && ChoiceWindow.Current == window)
             ChoiceWindow.Close(window);
-        window = ChoiceWindow.Open("Tình Nghĩa Giang Hồ", 1230f, 810f);
+        window = ChoiceWindow.Open(language.Text("title"), 1230f, 810f);
         search = null;
-        ChoiceWindow.Describe(window, journalTab ? "Nhật ký campaign" : "Tra cứu quan hệ với nhân vật chính");
-        Button("Tra cứu", 24, 72, 128, () => SwitchTab(false));
-        Button("Nhật ký", 164, 72, 128, () => SwitchTab(true));
-        Button("Đóng", 1102, 72, 104, Close);
+        ChoiceWindow.Describe(window, journalTab ? language.Text("journalHeading") : language.Text("lookupHeading"));
+        Button(language.Text("lookup"), 24, 72, 128, () => SwitchTab(false));
+        Button(language.Text("journal"), 164, 72, 128, () => SwitchTab(true));
+        Button(language.Text("close"), 1102, 72, 104, Close);
+        Button(languageLabel(), 304, 72, 220, changeLanguage);
 
         if (journalTab)
         {
-            Button(JournalFilterLabel("Phe & Gia tộc", JournalScope.PlayerCircle), JournalInset, 120, 204,
+            Button(JournalFilterLabel(language.Text("circle"), JournalScope.PlayerCircle), JournalInset, 120, 204,
                 () => SetJournalScope(JournalScope.PlayerCircle));
-            Button(JournalFilterLabel("Toàn thiên hạ", JournalScope.All), 272, 120, 184,
+            Button(JournalFilterLabel(language.Text("all"), JournalScope.All), 272, 120, 184,
                 () => SetJournalScope(JournalScope.All));
             if (selected != null)
-                Button(JournalFilterLabel($"Chỉ {selected.Name}", JournalScope.Officer), 468, 120, 310,
+                Button(JournalFilterLabel(language.Text("only", selected.Name), JournalScope.Officer), 468, 120, 310,
                     () => SetJournalScope(JournalScope.Officer));
-            Button("Làm mới", 1082, 120, 124, Refresh);
+            Button(language.Text("refresh"), 1082, 120, 124, Refresh);
             content = Label("", JournalInset, 180, 1118, JournalHeight, 19);
             content.horizontalOverflow = HorizontalWrapMode.Wrap;
             content.verticalOverflow = VerticalWrapMode.Truncate;
@@ -122,20 +144,20 @@ internal sealed class SocialWindow
         else
         {
             search = AddSearch();
-            Button("Xóa", 277, 120, 67, () => { if (search != null) search.text = ""; });
+            Button(language.Text("clear"), 277, 120, 67, () => { if (search != null) search.text = ""; });
             var faction = Button(PlayerCircleLabel(), 368, 120, 230, TogglePlayerCircle);
             factionButtonLabel = faction.GetComponentInChildren<Text>();
             heroButtons = Enumerable.Range(0, HeroesPerPage).Select(index =>
                 Button("", 24, 177 + index * 45, 320, () => SelectHero(index))).ToArray();
-            Button("Làm mới", 1082, 120, 124, Refresh);
+            Button(language.Text("refresh"), 1082, 120, 124, Refresh);
             content = Label("", 368, 180, 838, JournalHeight, 20);
             FilterHeroes();
         }
 
         var footerX = journalTab ? JournalInset : 24;
-        previous = Button("Trước", footerX, 744, 95, () => { page--; Render(); });
+        previous = Button(language.Text("previous"), footerX, 744, 95, () => { page--; Render(); });
         pageLabel = Label("", footerX + 107, 752, 116, 30, 17);
-        next = Button("Sau", footerX + 227, 744, 95, () => { page++; Render(); });
+        next = Button(language.Text("next"), footerX + 227, 744, 95, () => { page++; Render(); });
         Render();
     }
 
@@ -189,7 +211,7 @@ internal sealed class SocialWindow
             .Select(entry => entry.Hero).ToArray();
     }
 
-    private string PlayerCircleLabel() => filterPlayerCircle ? "Phe & Gia tộc" : "Toàn thiên hạ";
+    private string PlayerCircleLabel() => filterPlayerCircle ? language.Text("circle") : language.Text("all");
 
     private void TogglePlayerCircle()
     {
@@ -252,14 +274,14 @@ internal sealed class SocialWindow
         var events = data?.RecentEvents ?? Array.Empty<SocialEvent>();
         var pages = Math.Max(1, journalTab ? journalPages.Count : (matches.Length + HeroesPerPage - 1) / HeroesPerPage);
         page = Math.Clamp(page, 0, pages - 1);
-        pageLabel.text = $"Trang {page + 1}/{pages}";
+        pageLabel.text = language.Text("page", page + 1, pages);
         previous.interactable = page > 0;
         next.interactable = page + 1 < pages;
 
-        var status = request != null ? "Đang tải…" : error;
+        var status = request != null ? language.Text("loading") : error;
         if (journalTab)
         {
-            content.text = status ?? (journalPages.Count == 0 ? "Chưa có sự kiện." : journalPages[page]);
+            content.text = status ?? (journalPages.Count == 0 ? language.Text("noEvents") : journalPages[page]);
             return;
         }
 
@@ -273,16 +295,16 @@ internal sealed class SocialWindow
         }
         if (selected == null)
         {
-            content.text = matches.Length == 0 ? "Không tìm thấy tướng." : "Chọn một tướng để xem quan hệ và sự kiện.";
+            content.text = matches.Length == 0 ? language.Text("noOfficers") : language.Text("selectOfficer");
             return;
         }
 
         var relation = data?.Relationships.FirstOrDefault();
-        var detail = status ?? (relation == null ? "Chưa có quan hệ được ghi nhận." : RelationLabel(relation.RelationType));
+        var detail = status ?? (relation == null ? language.Text("noRelation") : language.Relation(relation.RelationType));
         var metrics = readNativeMetrics(selected.HeroId);
-        var points = metrics == null ? "Chưa đọc được điểm trong game." : DescribeMetrics(metrics);
+        var points = metrics == null ? language.Text("noMetrics") : DescribeMetrics(metrics);
         var recent = events.FirstOrDefault();
-        content.text = $"{selected.Name}\n\n{detail}\n{points}" + (recent == null ? "" : $"\n\nSự kiện gần nhất\n{EventLine(recent)}");
+        content.text = $"{selected.Name}\n\n{detail}\n{points}" + (recent == null ? "" : $"\n\n{language.Text("recent")}\n{EventLine(recent)}");
     }
 
     private InputField AddSearch()
@@ -290,7 +312,7 @@ internal sealed class SocialWindow
         var box = ChoiceWindow.AddBox(window!, 24, 120, 241, 38, new Color(0.12f, 0.14f, 0.17f));
         box.raycastTarget = true;
         var text = Label(query, 24, 120, 241, 38, 18);
-        var placeholder = Label("Tìm tên tướng", 24, 120, 241, 38, 18);
+        var placeholder = Label(language.Text("search"), 24, 120, 241, 38, 18);
         foreach (var label in new[] { text, placeholder })
         {
             label.rectTransform.SetParent(box.transform, false);
@@ -319,28 +341,21 @@ internal sealed class SocialWindow
         return label;
     }
 
-    private static string EventLine(SocialEvent entry) =>
-        $"{entry.Date.Day:00}/{entry.Date.Month:00}/{entry.Date.Year}  ·  {entry.Description}";
+    private string EventLine(SocialEvent entry) =>
+        $"{language.Date(entry.Date)}  ·  {language.Render(entry.LocalizedDescription, FindName, entry.Description)}";
 
-    private static string RelationLabel(HeroRelationType type) => type switch
+    private string? FindName(string id) => names.TryGetValue(id, out var name) ? name : null;
+
+    private void SortRoster()
     {
-        HeroRelationType.STRANGER => "Xa lạ",
-        HeroRelationType.ACQUAINTANCE => "Quen biết",
-        HeroRelationType.FRIEND => "Bạn bè",
-        HeroRelationType.CLOSE_FRIEND => "Bạn thân",
-        HeroRelationType.SWORN_SIBLING => "Kết nghĩa",
-        HeroRelationType.LOVER => "Người yêu",
-        HeroRelationType.SPOUSE => "Vợ chồng",
-        HeroRelationType.PARENT or HeroRelationType.CHILD => "Cha mẹ và con",
-        HeroRelationType.SIBLING => "Anh chị em",
-        HeroRelationType.RIVAL => "Đối thủ",
-        _ => type.ToString(),
-    };
+        var comparer = StringComparer.Create(language.Culture, true);
+        Array.Sort(roster, (left, right) => comparer.Compare(left.Hero.Name, right.Hero.Name));
+    }
 
-    private static string DescribeMetrics(RelationMetrics metrics)
+    private string DescribeMetrics(RelationMetrics metrics)
     {
         var total = metrics.Favor + metrics.Respect + metrics.Gratitude + metrics.Approval;
-        return $"Tổng điểm quan hệ {total}\nHảo cảm {metrics.Favor}   Tôn trọng {metrics.Respect}\nBiết ơn {metrics.Gratitude}   Tán đồng {metrics.Approval}";
+        return language.Text("metrics", total, metrics.Favor, metrics.Respect, metrics.Gratitude, metrics.Approval);
     }
 
     private static string Fold(string text)

@@ -19,6 +19,9 @@ public sealed class Plugin : BasePlugin
     private static Plugin? instance;
     private ConfigEntry<KeyCode> shortcut = null!;
     private ConfigEntry<ShortcutModifier> modifier = null!;
+    private ConfigEntry<LanguageChoice> languageChoice = null!;
+    private LanguageChoice currentLanguage;
+    private SocialLanguage language = null!;
     private SocialSession? session;
     private SocialWindow? window;
     private object? popup;
@@ -39,6 +42,7 @@ public sealed class Plugin : BasePlugin
         }
         shortcut = Config.Bind("UI", "SocialShortcut", legacyKey, "Main key for the social window. None disables the shortcut.");
         modifier = Config.Bind("UI", "SocialModifier", legacyModifier, "Modifier for the social window. None uses the main key alone.");
+        languageChoice = Config.Bind("UI", "Language", LanguageChoice.Auto, "Auto follows the game's language. Select Vietnamese for the ToMeoCam translation.");
 
         var update = AccessTools.Method(typeof(EventSystem), "Update", Type.EmptyTypes);
         if (update == null)
@@ -94,7 +98,11 @@ public sealed class Plugin : BasePlugin
                     window = null;
                 }
                 else if (ChoiceWindow.Current == null && active.Roster.Count > 0)
-                    window = new SocialWindow(active.Roster, active.PlayerId, active.ReadJournal, active.ReadMetrics);
+                {
+                    ResolveLanguage();
+                    window = new SocialWindow(active.Roster, active.PlayerId, active.ReadJournal, active.ReadMetrics,
+                        language, LanguageLabel, CycleLanguage);
+                }
             }
             lastError = null;
         }
@@ -108,16 +116,40 @@ public sealed class Plugin : BasePlugin
 
     private void OpenPopup(SocialSession active, PromptPlayerChoice choice)
     {
-        popup = ChoiceWindow.Open(SocialSession.Render(choice.Title), SocialSession.Render(choice.Description), choice.Choices.Count);
+        ResolveLanguage();
+        string? FindName(string id) => active.Roster.FirstOrDefault(entry => entry.Hero.HeroId == id).Hero?.Name;
+        popup = ChoiceWindow.Open(language.RenderPrompt(choice.Title, FindName), language.RenderPrompt(choice.Description, FindName), choice.Choices.Count);
         for (var i = 0; i < choice.Choices.Count; i++)
         {
             var index = i;
-            ChoiceWindow.AddButton(popup, SocialSession.Render(choice.Choices[i]), i, () =>
+            ChoiceWindow.AddButton(popup, language.RenderPrompt(choice.Choices[i], FindName), i, () =>
             {
                 if (active.SubmitChoice(choice, index))
                     ClosePopup();
             });
         }
+    }
+
+    private void ResolveLanguage()
+    {
+        var selected = languageChoice.Value == LanguageChoice.Auto ? SocialLanguage.GameLanguage() : languageChoice.Value;
+        if (language != null && selected == currentLanguage)
+            return;
+        currentLanguage = selected;
+        language = new SocialLanguage(selected);
+        Log.LogInfo($"Social UI language: {language.Code} ({languageChoice.Value})");
+    }
+
+    private string LanguageLabel() => languageChoice.Value == LanguageChoice.Auto
+        ? $"{language.Text("auto")} · {SocialLanguage.ChoiceLabel(currentLanguage)}"
+        : SocialLanguage.ChoiceLabel(currentLanguage);
+
+    private void CycleLanguage()
+    {
+        var choices = Enum.GetValues<LanguageChoice>();
+        languageChoice.Value = choices[(Array.IndexOf(choices, languageChoice.Value) + 1) % choices.Length];
+        ResolveLanguage();
+        window?.ChangeLanguage(language);
     }
 
     private void CloseWindows()

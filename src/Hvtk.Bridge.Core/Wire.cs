@@ -15,7 +15,7 @@ public sealed record SessionSyncRequest(CampaignRef Campaign, GameDate CurrentDa
 public sealed record SessionSyncResponse(string CampaignKey, string ServerVersion, int? RewoundFromDay = null, long? SessionEpoch = null);
 public sealed record RelationMetrics(int Favor = 0, int Respect = 0, int Gratitude = 0, int Approval = 0);
 public sealed record SocialRelationship(HeroRef HeroA, HeroRef HeroB, HeroRelationType RelationType, RelationMetrics Metrics);
-public sealed record SocialEvent(long Id, GameDate Date, string Category, string Description);
+public sealed record SocialEvent(long Id, GameDate Date, string Category, string Description, LocalizedText? LocalizedDescription = null);
 public sealed record SocialJournal
 {
     public IReadOnlyList<SocialRelationship> Relationships { get; init; } = Array.Empty<SocialRelationship>();
