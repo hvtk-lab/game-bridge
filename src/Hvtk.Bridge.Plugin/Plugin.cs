@@ -19,6 +19,7 @@ public sealed class Plugin : BasePlugin
     private ConfigEntry<string> scenario = null!;
     private ConfigEntry<string> branch = null!;
     private ConfigEntry<KeyCode> socialShortcut = null!;
+    private ConfigEntry<ShortcutModifier> socialModifier = null!;
     private BridgeConnection? connection;
     private Task<GameMetadata>? loadingMetadata;
     private GameWorld? game;
@@ -49,7 +50,8 @@ public sealed class Plugin : BasePlugin
         var port = Config.Bind("Bridge", "Port", 18420, "Local Hero AI server port.").Value;
         scenario = Config.Bind("Campaign", "ScenarioId", "", "Use the game's scenario ID by default.");
         branch = Config.Bind("Campaign", "BranchId", "", "Optional identifier for otherwise identical campaigns.");
-        socialShortcut = Config.Bind("UI", "SocialShortcut", KeyCode.F8, "Open the in-game social journal.");
+        socialShortcut = Config.Bind("UI", "SocialShortcut", KeyCode.J, "Main key for the in-game social journal. Set to None to disable it.");
+        socialModifier = Config.Bind("UI", "SocialModifier", ShortcutModifier.Alt, "Modifier for the social journal shortcut. Set to None to use only the main key.");
         connection = new BridgeConnection(port, message => Log.LogInfo(message));
         loadingMetadata = Task.Run(() => GameMetadata.Read(Paths.GameRootPath, message => Log.LogWarning(message)));
         instance = this;
@@ -106,7 +108,8 @@ public sealed class Plugin : BasePlugin
             Log.LogInfo("Social Bridge Frame reached from EventSystem.Update.");
         }
         var now = Environment.TickCount64;
-        var toggleSocial = session != null && Input.GetKeyDown(socialShortcut.Value);
+        var toggleSocial = session != null && socialShortcut.Value != KeyCode.None &&
+            Input.GetKeyDown(socialShortcut.Value) && SocialModifierHeld();
         if (now < nextFrame && !toggleSocial)
             return;
         nextFrame = now + (capture == null ? 100 : 1);
@@ -279,6 +282,17 @@ public sealed class Plugin : BasePlugin
                     ? NativeMetrics.Read(npc, currentPlayerId)
                     : null);
     }
+
+    private bool SocialModifierHeld() => socialModifier.Value switch
+    {
+        ShortcutModifier.None => true,
+        ShortcutModifier.Alt => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt),
+        ShortcutModifier.Control => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl),
+        ShortcutModifier.Shift => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift),
+        _ => false,
+    };
+
+    private enum ShortcutModifier { None, Alt, Control, Shift }
 
     private void CloseSocialWindow()
     {
