@@ -1,0 +1,116 @@
+name: Workshop release
+
+on:
+  push:
+    tags:
+      - 'workshop-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workshop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  source:
+    runs-on: windows-latest
+    outputs:
+      server: ${{ steps.inputs.outputs.server }}
+      contract: ${{ steps.inputs.outputs.contract }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: inputs
+        name: Validate the release source and locked commits
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -cnotmatch '^refs/tags/workshop-v\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$') {
+            throw 'Expected a workshop-vX.Y.Z release tag.'
+          }
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'Release tag must point at a commit on main.' }
+          $locked = Get-Content release/inputs.json -Raw | ConvertFrom-Json
+          if ($locked.serverCommit -notmatch '^[a-f0-9]{40}$' -or $locked.contractCommit -notmatch '^[a-f0-9]{40}$') {
+            throw 'Server and contract inputs must be full commit SHAs.'
+          }
+          "server=$($locked.serverCommit)" >> $env:GITHUB_OUTPUT
+          "contract=$($locked.contractCommit)" >> $env:GITHUB_OUTPUT
+
+  build:
+    needs: source
+    runs-on: [self-hosted, Windows, X64, hvtk-workshop-release]
+    environment: workshop-release
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    outputs:
+      artifact: ${{ steps.package.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: game-bridge
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: hvtk-lab/hero-ai-server
+          ref: ${{ needs.source.outputs.server }}
+          path: hero-ai-server
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: hvtk-lab/hero-ai-contract
+          ref: ${{ needs.source.outputs.contract }}
+          path: hero-ai-contract
+          persist-credentials: false
+      - name: Build and check the one Workshop ZIP
+        id: package
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP "hvtk-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT/hvtk-workshop.zip"
+          ./game-bridge/release/Build-Workshop.ps1 -GameRoot $env:HVTK_GAME_ROOT -SourceRef $env:GITHUB_REF -Package $package
+          ./game-bridge/release/Test-Workshop.ps1 -Package $package -SourceRef $env:GITHUB_REF -SourceCommit $env:GITHUB_SHA
+          "path=$package" >> $env:GITHUB_OUTPUT
+          "artifact=workshop-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
+      - name: Sign provenance for the exact ZIP
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: ${{ steps.package.outputs.path }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.package.outputs.artifact }}
+          path: ${{ steps.package.outputs.path }}
+          if-no-files-found: error
+          compression-level: 0
+
+  verify-and-stage:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      attestations: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: out
+      - name: Verify provenance and payload hashes before staging
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = 'out/hvtk-workshop.zip'
+          gh attestation verify $zip --repo $env:GITHUB_REPOSITORY `
+            --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/workshop-release.yml" `
+            --source-ref $env:GITHUB_REF --source-digest $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Workshop provenance verification failed.' }
+          ./release/Test-Workshop.ps1 -Package $zip -SourceRef $env:GITHUB_REF -SourceCommit $env:GITHUB_SHA
+          gh release create $env:GITHUB_REF_NAME $zip --repo $env:GITHUB_REPOSITORY --verify-tag --draft --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw 'Could not stage the verified ZIP as a draft release.' }
