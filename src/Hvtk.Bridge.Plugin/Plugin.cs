@@ -2,6 +2,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
+using UnityEngine;
 using UnityEngine.EventSystems;
 
 namespace Hvtk.Bridge.Game;
@@ -17,6 +18,8 @@ public sealed class Plugin : BasePlugin
     private readonly HashSet<(IntPtr Pointer, GameDate Date, int Side)> reportedBattles = new();
     private ConfigEntry<string> scenario = null!;
     private ConfigEntry<string> branch = null!;
+    private ConfigEntry<KeyCode> socialShortcut = null!;
+    private ConfigEntry<ShortcutModifier> socialModifier = null!;
     private BridgeConnection? connection;
     private Task<GameMetadata>? loadingMetadata;
     private GameWorld? game;
@@ -26,6 +29,8 @@ public sealed class Plugin : BasePlugin
     private IntPtr playerPointer;
     private string? playerId;
     private object? popup;
+    private SocialWindow? socialWindow;
+    private IReadOnlyList<(HeroRef Hero, bool InPlayerCircle)> socialRoster = Array.Empty<(HeroRef, bool)>();
     private SnapshotCapture? capture;
     private long nextFrame;
     private bool frameSeen;
@@ -45,6 +50,8 @@ public sealed class Plugin : BasePlugin
         var port = Config.Bind("Bridge", "Port", 18420, "Local Hero AI server port.").Value;
         scenario = Config.Bind("Campaign", "ScenarioId", "", "Use the game's scenario ID by default.");
         branch = Config.Bind("Campaign", "BranchId", "", "Optional identifier for otherwise identical campaigns.");
+        socialShortcut = Config.Bind("UI", "SocialShortcut", KeyCode.J, "Main key for the in-game social journal. Set to None to disable it.");
+        socialModifier = Config.Bind("UI", "SocialModifier", ShortcutModifier.Alt, "Modifier for the social journal shortcut. Set to None to use only the main key.");
         connection = new BridgeConnection(port, message => Log.LogInfo(message));
         loadingMetadata = Task.Run(() => GameMetadata.Read(Paths.GameRootPath, message => Log.LogWarning(message)));
         instance = this;
@@ -101,7 +108,9 @@ public sealed class Plugin : BasePlugin
             Log.LogInfo("Social Bridge Frame reached from EventSystem.Update.");
         }
         var now = Environment.TickCount64;
-        if (now < nextFrame)
+        var toggleSocial = session != null && socialShortcut.Value != KeyCode.None &&
+            Input.GetKeyDown(socialShortcut.Value) && SocialModifierHeld();
+        if (now < nextFrame && !toggleSocial)
             return;
         nextFrame = now + (capture == null ? 100 : 1);
         var stage = "loading game metadata";
@@ -175,9 +184,17 @@ public sealed class Plugin : BasePlugin
             if (observedDate != date)
                 reportedBattles.RemoveWhere(battle => battle.Date.GameDay < date.GameDay - 1);
             observedDate = date;
-            CollectSnapshot(date);
+            CollectSnapshot(date, player);
             if (GameWorld.CanShowSocialUi())
+            {
+                if (socialWindow?.Update() == false)
+                    socialWindow = null;
                 ApplyPending(session, player, date);
+                if (toggleSocial)
+                    ToggleSocialWindow(session);
+            }
+            else
+                CloseSocialWindow();
             previousFrameError = null;
         }
         catch (Exception ex)
@@ -203,7 +220,7 @@ public sealed class Plugin : BasePlugin
         startupWait = reason;
     }
 
-    private void CollectSnapshot(GameDate date)
+    private void CollectSnapshot(GameDate date, COAEICEFHJA player)
     {
         if (sentDate == date)
             return;
@@ -211,17 +228,26 @@ public sealed class Plugin : BasePlugin
             capture = new SnapshotCapture(date, GameWorld.RosterIds());
 
         var current = capture;
+        var playerFaction = GameWorld.Faction(player);
         var end = Math.Min(current.Index + 48, current.Ids.Count);
         while (current.Index < end)
         {
             var id = current.Ids[current.Index++];
             if (game!.Snapshot(id, playerId!) is { } snapshot)
+            {
                 current.Heroes.Add(snapshot);
+                if (id != playerId)
+                    current.SocialRoster.Add((new HeroRef(id, snapshot.Name, snapshot.FactionId),
+                        GameWorld.IsInPlayerCircle(snapshot, playerFaction)));
+            }
         }
         if (current.Index != current.Ids.Count)
             return;
         if (current.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, current.Heroes)))
+        {
             sentDate = date;
+            socialRoster = current.SocialRoster;
+        }
         capture = null;
         if (sentDate != date)
             nextFrame = Environment.TickCount64 + 1_000;
@@ -233,18 +259,52 @@ public sealed class Plugin : BasePlugin
         public GameDate Date { get; }
         public List<string> Ids { get; }
         public List<HeroSnapshot> Heroes { get; } = new();
+        public List<(HeroRef Hero, bool InPlayerCircle)> SocialRoster { get; } = new();
         public int Index { get; set; }
     }
 
     private void LeaveWorld()
     {
+        CloseSocialWindow();
         ClosePopup();
         connection?.LeaveWorld();
         session = null;
         observedDate = null;
         sentDate = null;
         capture = null;
+        socialRoster = Array.Empty<(HeroRef, bool)>();
         reportedBattles.Clear();
+    }
+
+    private void ToggleSocialWindow(WorldSession world)
+    {
+        if (socialWindow != null)
+            CloseSocialWindow();
+        else if (ChoiceWindow.Current == null && socialRoster.Count != 0 && playerId is { } currentPlayerId)
+            socialWindow = new SocialWindow(
+                socialRoster,
+                currentPlayerId,
+                (hero, ids, ct) => connection!.ReadJournal(world, hero, ct, ids),
+                hero => GameWorld.FindHero(hero) is { AMPFPDCFKML: not null } npc
+                    ? NativeMetrics.Read(npc, currentPlayerId)
+                    : null);
+    }
+
+    private bool SocialModifierHeld() => socialModifier.Value switch
+    {
+        ShortcutModifier.None => true,
+        ShortcutModifier.Alt => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt),
+        ShortcutModifier.Control => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl),
+        ShortcutModifier.Shift => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift),
+        _ => false,
+    };
+
+    private enum ShortcutModifier { None, Alt, Control, Shift }
+
+    private void CloseSocialWindow()
+    {
+        socialWindow?.Close();
+        socialWindow = null;
     }
 
     private static void EndWarPrefix(int __0) => instance?.ReportBattle(Wa_Controller.m_warInfo, __0);

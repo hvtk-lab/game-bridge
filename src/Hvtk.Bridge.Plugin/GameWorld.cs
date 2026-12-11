@@ -50,6 +50,12 @@ internal sealed class GameWorld
     public static string? Faction(COAEICEFHJA hero) =>
         EmptyAsNull(hero.AMPFPDCFKML?.FCCCAEMCIEL) ?? EmptyAsNull(hero.GPNPGELJFAB) ?? EmptyAsNull(hero.BBNKDAGGIIO);
 
+    public static bool IsInPlayerCircle(HeroSnapshot hero, string? playerFaction) =>
+        (playerFaction != null && hero.FactionId == playerFaction) ||
+        hero.PlayerRelation is HeroRelationType.SPOUSE or HeroRelationType.LOVER or HeroRelationType.SWORN_SIBLING
+            or HeroRelationType.PARENT or HeroRelationType.CHILD or HeroRelationType.SIBLING ||
+        Condition(hero.HeroId, "4/家将/3/0/0/") || Condition(hero.HeroId, "4/配偶之外的亲属/3/0/0/");
+
     public string Name(COAEICEFHJA hero) =>
         EmptyAsNull(hero.JMJGHPPALCM(false, false)) ??
         EmptyAsNull(metadata.Heroes.GetValueOrDefault(hero.GNBJMIDPNMF)?.Name) ?? hero.GNBJMIDPNMF;
