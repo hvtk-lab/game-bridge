@@ -2,6 +2,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
+using UnityEngine;
 using UnityEngine.EventSystems;
 
 namespace Hvtk.Bridge.Game;
@@ -17,6 +18,7 @@ public sealed class Plugin : BasePlugin
     private readonly HashSet<(IntPtr Pointer, GameDate Date, int Side)> reportedBattles = new();
     private ConfigEntry<string> scenario = null!;
     private ConfigEntry<string> branch = null!;
+    private ConfigEntry<KeyCode> socialShortcut = null!;
     private BridgeConnection? connection;
     private Task<GameMetadata>? loadingMetadata;
     private GameWorld? game;
@@ -26,6 +28,8 @@ public sealed class Plugin : BasePlugin
     private IntPtr playerPointer;
     private string? playerId;
     private object? popup;
+    private SocialWindow? socialWindow;
+    private IReadOnlyList<HeroRef> socialRoster = Array.Empty<HeroRef>();
     private SnapshotCapture? capture;
     private long nextFrame;
     private bool frameSeen;
@@ -45,6 +49,7 @@ public sealed class Plugin : BasePlugin
         var port = Config.Bind("Bridge", "Port", 18420, "Local Hero AI server port.").Value;
         scenario = Config.Bind("Campaign", "ScenarioId", "", "Use the game's scenario ID by default.");
         branch = Config.Bind("Campaign", "BranchId", "", "Optional identifier for otherwise identical campaigns.");
+        socialShortcut = Config.Bind("UI", "SocialShortcut", KeyCode.F8, "Open the in-game social journal.");
         connection = new BridgeConnection(port, message => Log.LogInfo(message));
         loadingMetadata = Task.Run(() => GameMetadata.Read(Paths.GameRootPath, message => Log.LogWarning(message)));
         instance = this;
@@ -101,7 +106,8 @@ public sealed class Plugin : BasePlugin
             Log.LogInfo("Social Bridge Frame reached from EventSystem.Update.");
         }
         var now = Environment.TickCount64;
-        if (now < nextFrame)
+        var toggleSocial = session != null && Input.GetKeyDown(socialShortcut.Value);
+        if (now < nextFrame && !toggleSocial)
             return;
         nextFrame = now + (capture == null ? 100 : 1);
         var stage = "loading game metadata";
@@ -177,7 +183,15 @@ public sealed class Plugin : BasePlugin
             observedDate = date;
             CollectSnapshot(date);
             if (GameWorld.CanShowSocialUi())
+            {
+                if (socialWindow?.Update() == false)
+                    socialWindow = null;
                 ApplyPending(session, player, date);
+                if (toggleSocial)
+                    ToggleSocialWindow(session);
+            }
+            else
+                CloseSocialWindow();
             previousFrameError = null;
         }
         catch (Exception ex)
@@ -221,7 +235,11 @@ public sealed class Plugin : BasePlugin
         if (current.Index != current.Ids.Count)
             return;
         if (current.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, current.Heroes)))
+        {
             sentDate = date;
+            socialRoster = current.Heroes.Where(hero => hero.HeroId != playerId)
+                .Select(hero => new HeroRef(hero.HeroId, hero.Name, hero.FactionId)).ToArray();
+        }
         capture = null;
         if (sentDate != date)
             nextFrame = Environment.TickCount64 + 1_000;
@@ -238,13 +256,34 @@ public sealed class Plugin : BasePlugin
 
     private void LeaveWorld()
     {
+        CloseSocialWindow();
         ClosePopup();
         connection?.LeaveWorld();
         session = null;
         observedDate = null;
         sentDate = null;
         capture = null;
+        socialRoster = Array.Empty<HeroRef>();
         reportedBattles.Clear();
+    }
+
+    private void ToggleSocialWindow(WorldSession world)
+    {
+        if (socialWindow != null)
+            CloseSocialWindow();
+        else if (ChoiceWindow.Current == null && socialRoster.Count != 0 && playerId is { } currentPlayerId)
+            socialWindow = new SocialWindow(
+                socialRoster,
+                (hero, ct) => connection!.ReadJournal(world, hero, ct),
+                hero => GameWorld.FindHero(hero) is { AMPFPDCFKML: not null } npc
+                    ? NativeMetrics.Read(npc, currentPlayerId)
+                    : null);
+    }
+
+    private void CloseSocialWindow()
+    {
+        socialWindow?.Close();
+        socialWindow = null;
     }
 
     private static void EndWarPrefix(int __0) => instance?.ReportBattle(Wa_Controller.m_warInfo, __0);

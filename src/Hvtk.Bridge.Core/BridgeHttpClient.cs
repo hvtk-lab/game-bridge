@@ -30,6 +30,14 @@ internal sealed class BridgeHttpClient : IDisposable
     public Task<JsonElement> Ack(CommandAck request, CancellationToken ct) =>
         Send<JsonElement>(HttpMethod.Post, "/api/v1/commands/ack", request, ct);
 
+    public Task<SocialJournal> ReadJournal(string campaignKey, long epoch, string? heroId, CancellationToken ct)
+    {
+        var path = $"/api/v1/social/journal?campaignKey={Uri.EscapeDataString(campaignKey)}&sessionEpoch={epoch}";
+        if (heroId != null)
+            path += $"&heroId={Uri.EscapeDataString(heroId)}";
+        return Send<SocialJournal>(HttpMethod.Get, path, null, ct);
+    }
+
     private async Task<T> Send<T>(HttpMethod method, string path, object? payload, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(method, path);
