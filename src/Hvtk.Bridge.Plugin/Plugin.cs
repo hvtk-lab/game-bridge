@@ -283,7 +283,8 @@ public sealed class Plugin : BasePlugin
         else if (ChoiceWindow.Current == null && socialRoster.Count != 0 && playerId is { } currentPlayerId)
             socialWindow = new SocialWindow(
                 socialRoster,
-                (hero, ct) => connection!.ReadJournal(world, hero, ct),
+                currentPlayerId,
+                (hero, ids, ct) => connection!.ReadJournal(world, hero, ct, ids),
                 hero => GameWorld.FindHero(hero) is { AMPFPDCFKML: not null } npc
                     ? NativeMetrics.Read(npc, currentPlayerId)
                     : null);

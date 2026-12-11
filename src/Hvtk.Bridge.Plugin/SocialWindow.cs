@@ -9,9 +9,11 @@ internal sealed class SocialWindow
 {
     private const int HeroesPerPage = 12;
     private const int JournalHeight = 536;
+    private const int JournalInset = 56;
     private static readonly Color Muted = new(0.78f, 0.75f, 0.68f);
     private readonly (HeroRef Hero, bool InPlayerCircle, string SearchName)[] roster;
-    private readonly Func<string?, CancellationToken, Task<SocialJournal>> read;
+    private readonly Func<string?, string[]?, CancellationToken, Task<SocialJournal>> read;
+    private readonly string[] playerCircleIds;
     private readonly Func<string, RelationMetrics?> readNativeMetrics;
     private object? window;
     private InputField? search;
@@ -26,7 +28,7 @@ internal sealed class SocialWindow
     private string query = "";
     private string? error;
     private bool journalTab;
-    private bool filterJournal;
+    private JournalScope journalScope = JournalScope.PlayerCircle;
     private bool filterPlayerCircle = true;
     private readonly List<string> journalPages = new();
     private int page;
@@ -36,11 +38,13 @@ internal sealed class SocialWindow
 
     public SocialWindow(
         IEnumerable<(HeroRef Hero, bool InPlayerCircle)> heroes,
-        Func<string?, CancellationToken, Task<SocialJournal>> read,
+        string playerId,
+        Func<string?, string[]?, CancellationToken, Task<SocialJournal>> read,
         Func<string, RelationMetrics?> readNativeMetrics)
     {
         roster = heroes.OrderBy(entry => entry.Hero.Name, StringComparer.Create(CultureInfo.GetCultureInfo("vi-VN"), true))
             .Select(entry => (entry.Hero, entry.InPlayerCircle, Fold(entry.Hero.Name))).ToArray();
+        playerCircleIds = roster.Where(entry => entry.InPlayerCircle).Select(entry => entry.Hero.HeroId).Append(playerId).ToArray();
         this.read = read;
         this.readNativeMetrics = readNativeMetrics;
         Show();
@@ -101,16 +105,15 @@ internal sealed class SocialWindow
 
         if (journalTab)
         {
-            var filter = Button(filterJournal && selected != null ? $"Chỉ {selected.Name}" : "Tất cả tướng", 24, 120, 248, () =>
-            {
-                filterJournal = !filterJournal;
-                page = 0;
-                Show();
-                Refresh();
-            });
-            filter.interactable = selected != null;
+            Button(JournalFilterLabel("Phe & Gia tộc", JournalScope.PlayerCircle), JournalInset, 120, 204,
+                () => SetJournalScope(JournalScope.PlayerCircle));
+            Button(JournalFilterLabel("Toàn thiên hạ", JournalScope.All), 272, 120, 184,
+                () => SetJournalScope(JournalScope.All));
+            if (selected != null)
+                Button(JournalFilterLabel($"Chỉ {selected.Name}", JournalScope.Officer), 468, 120, 310,
+                    () => SetJournalScope(JournalScope.Officer));
             Button("Làm mới", 1082, 120, 124, Refresh);
-            content = Label("", 24, 180, 1182, JournalHeight, 19);
+            content = Label("", JournalInset, 180, 1118, JournalHeight, 19);
             content.horizontalOverflow = HorizontalWrapMode.Wrap;
             content.verticalOverflow = VerticalWrapMode.Truncate;
             LayoutJournal();
@@ -128,9 +131,10 @@ internal sealed class SocialWindow
             FilterHeroes();
         }
 
-        previous = Button("Trước", 24, 744, 95, () => { page--; Render(); });
-        pageLabel = Label("", 131, 752, 116, 30, 17);
-        next = Button("Sau", 251, 744, 95, () => { page++; Render(); });
+        var footerX = journalTab ? JournalInset : 24;
+        previous = Button("Trước", footerX, 744, 95, () => { page--; Render(); });
+        pageLabel = Label("", footerX + 107, 752, 116, 30, 17);
+        next = Button("Sau", footerX + 227, 744, 95, () => { page++; Render(); });
         Render();
     }
 
@@ -159,7 +163,9 @@ internal sealed class SocialWindow
         if (journalTab || selected != null)
         {
             requestCancellation = new CancellationTokenSource();
-            request = read(journalTab && !filterJournal ? null : selected?.HeroId, requestCancellation.Token);
+            var heroId = !journalTab || journalScope == JournalScope.Officer ? selected?.HeroId : null;
+            var participantIds = journalTab && journalScope == JournalScope.PlayerCircle ? playerCircleIds : null;
+            request = read(heroId, participantIds, requestCancellation.Token);
         }
         Render();
     }
@@ -193,12 +199,28 @@ internal sealed class SocialWindow
         if (selected != null && !matches.Contains(selected))
         {
             selected = null;
-            filterJournal = false;
+            if (journalScope == JournalScope.Officer)
+                journalScope = JournalScope.PlayerCircle;
             Refresh();
             return;
         }
         Render();
     }
+
+    private string JournalFilterLabel(string label, JournalScope scope) =>
+        journalScope == scope ? $"› {label}" : label;
+
+    private void SetJournalScope(JournalScope scope)
+    {
+        if (journalScope == scope)
+            return;
+        journalScope = scope;
+        page = 0;
+        Show();
+        Refresh();
+    }
+
+    private enum JournalScope { PlayerCircle, All, Officer }
 
     private void LayoutJournal()
     {
