@@ -25,6 +25,27 @@ public sealed class WireTests
     }
 
     [Fact]
+    public void ReadsJournalTemplatesAndLegacyDescriptionsTogether()
+    {
+        const string json = """
+            {"recentEvents":[
+              {"id":1,"date":{"year":196,"month":6,"day":21},"category":"SOCIAL","description":"Legacy text"},
+              {"id":2,"date":{"year":196,"month":6,"day":22},"category":"SOCIAL","description":"Rendered text",
+               "localizedDescription":{"templateKey":"journal.harmony","params":{
+                 "first":{"type":"hero","heroId":"NWJ0","fallbackName":"Lỗ Hưng"},
+                 "delta":{"type":"text","value":"24"}}}}
+            ]}
+            """;
+        var events = JsonSerializer.Deserialize<SocialJournal>(json, WireJson.Options)!.RecentEvents;
+        Assert.Equal("Legacy text", events[0].Description);
+        Assert.Null(events[0].LocalizedDescription);
+        var localized = Assert.IsType<LocalizedText>(events[1].LocalizedDescription);
+        Assert.Equal("journal.harmony", localized.TemplateKey);
+        Assert.Equal("Lỗ Hưng", localized.Params["first"].FallbackName);
+        Assert.Equal("24", localized.Params["delta"].Value);
+    }
+
+    [Fact]
     public void SkipsUnknownCommandWithoutLosingFollowingCommand()
     {
         const string json = """
