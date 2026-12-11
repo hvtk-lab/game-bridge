@@ -1,9 +1,10 @@
 using System.Globalization;
 using System.Text;
+using Hvtk.Bridge;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Hvtk.Bridge.Game;
+namespace Hvtk.Social.UI;
 
 internal sealed class SocialWindow
 {

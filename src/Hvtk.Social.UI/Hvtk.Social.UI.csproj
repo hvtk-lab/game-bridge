@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>10</LangVersion>
+    <GameRoot Condition="'$(GameRoot)' == ''">$(HVTK_GAME_ROOT)</GameRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Hvtk.Bridge.Plugin/Hvtk.Bridge.Plugin.csproj" />
+    <Reference Include="$(GameRoot)/BepInEx/core/BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/core/BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/core/0Harmony.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/core/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.UIModule.dll" Private="false" />
+  </ItemGroup>
+</Project>
