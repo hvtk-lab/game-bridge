@@ -2,24 +2,20 @@ using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
-using UnityEngine;
 using UnityEngine.EventSystems;
 
 namespace Hvtk.Bridge.Game;
 
 [BepInPlugin(Id, "HVTK Hero Social Bridge", "0.1.0")]
-[BepInDependency("paulgao.tkuikit")]
 public sealed class Plugin : BasePlugin
 {
-    private const string Id = "io.github.hvtklab.hero-social-bridge";
+    public const string Id = "io.github.hvtklab.hero-social-bridge";
     private const string SupportedGameHash = "862f9bcd62ae301e035e7df8e2a14935";
     private static Plugin? instance;
 
     private readonly HashSet<(IntPtr Pointer, GameDate Date, int Side)> reportedBattles = new();
     private ConfigEntry<string> scenario = null!;
     private ConfigEntry<string> branch = null!;
-    private ConfigEntry<KeyCode> socialShortcut = null!;
-    private ConfigEntry<ShortcutModifier> socialModifier = null!;
     private BridgeConnection? connection;
     private Task<GameMetadata>? loadingMetadata;
     private GameWorld? game;
@@ -28,9 +24,7 @@ public sealed class Plugin : BasePlugin
     private GameDate? sentDate;
     private IntPtr playerPointer;
     private string? playerId;
-    private object? popup;
-    private SocialWindow? socialWindow;
-    private IReadOnlyList<(HeroRef Hero, bool InPlayerCircle)> socialRoster = Array.Empty<(HeroRef, bool)>();
+    private SocialSession? socialSession;
     private SnapshotCapture? capture;
     private long nextFrame;
     private bool frameSeen;
@@ -50,8 +44,6 @@ public sealed class Plugin : BasePlugin
         var port = Config.Bind("Bridge", "Port", 18420, "Local Hero AI server port.").Value;
         scenario = Config.Bind("Campaign", "ScenarioId", "", "Use the game's scenario ID by default.");
         branch = Config.Bind("Campaign", "BranchId", "", "Optional identifier for otherwise identical campaigns.");
-        socialShortcut = Config.Bind("UI", "SocialShortcut", KeyCode.J, "Main key for the in-game social journal. Set to None to disable it.");
-        socialModifier = Config.Bind("UI", "SocialModifier", ShortcutModifier.Alt, "Modifier for the social journal shortcut. Set to None to use only the main key.");
         connection = new BridgeConnection(port, message => Log.LogInfo(message));
         loadingMetadata = Task.Run(() => GameMetadata.Read(Paths.GameRootPath, message => Log.LogWarning(message)));
         instance = this;
@@ -108,9 +100,7 @@ public sealed class Plugin : BasePlugin
             Log.LogInfo("Social Bridge Frame reached from EventSystem.Update.");
         }
         var now = Environment.TickCount64;
-        var toggleSocial = session != null && socialShortcut.Value != KeyCode.None &&
-            Input.GetKeyDown(socialShortcut.Value) && SocialModifierHeld();
-        if (now < nextFrame && !toggleSocial)
+        if (now < nextFrame)
             return;
         nextFrame = now + (capture == null ? 100 : 1);
         var stage = "loading game metadata";
@@ -175,6 +165,7 @@ public sealed class Plugin : BasePlugin
                 game.BindBonds(ids);
                 stage = "entering the world";
                 session = connection!.EnterWorld(campaign, date, new HeroRef(playerId, campaign.PlayerName, GameWorld.Faction(player)));
+                socialSession = new SocialSession(connection, session, playerId);
                 startupWait = null;
                 Log.LogInfo($"Social Bridge EnterWorld completed for {date.Year}-{date.Month:D2}-{date.Day:D2}; campaign sync queued.");
                 capture = new SnapshotCapture(date, ids);
@@ -186,15 +177,7 @@ public sealed class Plugin : BasePlugin
             observedDate = date;
             CollectSnapshot(date, player);
             if (GameWorld.CanShowSocialUi())
-            {
-                if (socialWindow?.Update() == false)
-                    socialWindow = null;
                 ApplyPending(session, player, date);
-                if (toggleSocial)
-                    ToggleSocialWindow(session);
-            }
-            else
-                CloseSocialWindow();
             previousFrameError = null;
         }
         catch (Exception ex)
@@ -246,7 +229,7 @@ public sealed class Plugin : BasePlugin
         if (current.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, current.Heroes)))
         {
             sentDate = date;
-            socialRoster = current.SocialRoster;
+            socialSession!.Roster = current.SocialRoster.AsReadOnly();
         }
         capture = null;
         if (sentDate != date)
@@ -265,47 +248,16 @@ public sealed class Plugin : BasePlugin
 
     private void LeaveWorld()
     {
-        CloseSocialWindow();
-        ClosePopup();
+        socialSession = null;
         connection?.LeaveWorld();
         session = null;
         observedDate = null;
         sentDate = null;
         capture = null;
-        socialRoster = Array.Empty<(HeroRef, bool)>();
         reportedBattles.Clear();
     }
 
-    private void ToggleSocialWindow(WorldSession world)
-    {
-        if (socialWindow != null)
-            CloseSocialWindow();
-        else if (ChoiceWindow.Current == null && socialRoster.Count != 0 && playerId is { } currentPlayerId)
-            socialWindow = new SocialWindow(
-                socialRoster,
-                currentPlayerId,
-                (hero, ids, ct) => connection!.ReadJournal(world, hero, ct, ids),
-                hero => GameWorld.FindHero(hero) is { AMPFPDCFKML: not null } npc
-                    ? NativeMetrics.Read(npc, currentPlayerId)
-                    : null);
-    }
-
-    private bool SocialModifierHeld() => socialModifier.Value switch
-    {
-        ShortcutModifier.None => true,
-        ShortcutModifier.Alt => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt),
-        ShortcutModifier.Control => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl),
-        ShortcutModifier.Shift => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift),
-        _ => false,
-    };
-
-    private enum ShortcutModifier { None, Alt, Control, Shift }
-
-    private void CloseSocialWindow()
-    {
-        socialWindow?.Close();
-        socialWindow = null;
-    }
+    public static SocialSession? ActiveSocialSession => instance?.socialSession;
 
     private static void EndWarPrefix(int __0) => instance?.ReportBattle(Wa_Controller.m_warInfo, __0);
     private static void BattleEndPostfix(BKEDHFGELMK __0, int __1) => instance?.ReportBattle(__0, __1);
@@ -344,17 +296,15 @@ public sealed class Plugin : BasePlugin
 
     private void ApplyPending(WorldSession world, COAEICEFHJA player, GameDate date)
     {
-        if (popup != null && ChoiceWindow.Current != popup)
-            popup = null;
         var remaining = 4;
         foreach (var command in world.PendingCommands())
         {
             try
             {
-                if (command is PromptPlayerChoice choice)
+                if (command is PromptPlayerChoice prompt)
                 {
-                    if (ChoiceWindow.Current == null)
-                        OpenPopup(world, choice);
+                    if (prompt.Choices.Count == 0)
+                        throw new InvalidOperationException("The social prompt has no choices.");
                     continue;
                 }
                 if (command is UnknownCommand unknown)
@@ -415,30 +365,7 @@ public sealed class Plugin : BasePlugin
         return true;
     }
 
-    private void OpenPopup(WorldSession world, PromptPlayerChoice choice)
-    {
-        if (choice.Choices.Count == 0)
-            throw new InvalidOperationException("The social prompt has no choices.");
-        popup = ChoiceWindow.Open(Render(choice.Title), Render(choice.Description), choice.Choices.Count);
-        for (var i = 0; i < choice.Choices.Count; i++)
-        {
-            var index = i;
-            ChoiceWindow.AddButton(popup, Render(choice.Choices[i]), i, () =>
-            {
-                if (session == world && GameWorld.Date() is { } date && world.Enqueue(new PlayerDecision(choice.CommandId, index, date)))
-                    ClosePopup();
-            });
-        }
-    }
-
-    private void ClosePopup()
-    {
-        if (popup != null && ChoiceWindow.Current == popup)
-            ChoiceWindow.Close(popup);
-        popup = null;
-    }
-
-    private static string Render(LocalizedText text)
+    internal static string Render(LocalizedText text)
     {
         if (!string.IsNullOrWhiteSpace(text.FallbackText))
             return text.FallbackText;

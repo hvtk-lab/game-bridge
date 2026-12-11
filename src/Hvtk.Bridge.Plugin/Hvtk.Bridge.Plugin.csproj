@@ -9,8 +9,6 @@
   <Target Name="CheckGameReferences" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(GameRoot)/BepInEx/interop/Assembly-CSharp.dll')"
            Text="Set GameRoot or HVTK_GAME_ROOT to a BepInEx installation with generated game interop assemblies." />
-    <Error Condition="!Exists('$(GameRoot)/BepInEx/plugins/TKUIKit.dll')"
-           Text="Install TKUIKit under BepInEx/plugins before building the plugin." />
   </Target>
   <ItemGroup>
     <ProjectReference Include="../Hvtk.Bridge.Core/Hvtk.Bridge.Core.csproj" />
@@ -21,8 +19,6 @@
     <Reference Include="$(GameRoot)/BepInEx/interop/Assembly-CSharp.dll" Private="false" />
     <Reference Include="$(GameRoot)/BepInEx/interop/Il2Cppmscorlib.dll" Private="false" />
     <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.CoreModule.dll" Private="false" />
-    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.InputLegacyModule.dll" Private="false" />
-    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.TextRenderingModule.dll" Private="false" />
     <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.UI.dll" Private="false" />
     <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.UIModule.dll" Private="false" />
   </ItemGroup>
