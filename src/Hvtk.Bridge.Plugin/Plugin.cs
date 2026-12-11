@@ -30,7 +30,7 @@ public sealed class Plugin : BasePlugin
     private string? playerId;
     private object? popup;
     private SocialWindow? socialWindow;
-    private IReadOnlyList<HeroRef> socialRoster = Array.Empty<HeroRef>();
+    private IReadOnlyList<(HeroRef Hero, bool InPlayerCircle)> socialRoster = Array.Empty<(HeroRef, bool)>();
     private SnapshotCapture? capture;
     private long nextFrame;
     private bool frameSeen;
@@ -184,7 +184,7 @@ public sealed class Plugin : BasePlugin
             if (observedDate != date)
                 reportedBattles.RemoveWhere(battle => battle.Date.GameDay < date.GameDay - 1);
             observedDate = date;
-            CollectSnapshot(date);
+            CollectSnapshot(date, player);
             if (GameWorld.CanShowSocialUi())
             {
                 if (socialWindow?.Update() == false)
@@ -220,7 +220,7 @@ public sealed class Plugin : BasePlugin
         startupWait = reason;
     }
 
-    private void CollectSnapshot(GameDate date)
+    private void CollectSnapshot(GameDate date, COAEICEFHJA player)
     {
         if (sentDate == date)
             return;
@@ -228,20 +228,25 @@ public sealed class Plugin : BasePlugin
             capture = new SnapshotCapture(date, GameWorld.RosterIds());
 
         var current = capture;
+        var playerFaction = GameWorld.Faction(player);
         var end = Math.Min(current.Index + 48, current.Ids.Count);
         while (current.Index < end)
         {
             var id = current.Ids[current.Index++];
             if (game!.Snapshot(id, playerId!) is { } snapshot)
+            {
                 current.Heroes.Add(snapshot);
+                if (id != playerId)
+                    current.SocialRoster.Add((new HeroRef(id, snapshot.Name, snapshot.FactionId),
+                        GameWorld.IsInPlayerCircle(snapshot, playerFaction)));
+            }
         }
         if (current.Index != current.Ids.Count)
             return;
         if (current.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, current.Heroes)))
         {
             sentDate = date;
-            socialRoster = current.Heroes.Where(hero => hero.HeroId != playerId)
-                .Select(hero => new HeroRef(hero.HeroId, hero.Name, hero.FactionId)).ToArray();
+            socialRoster = current.SocialRoster;
         }
         capture = null;
         if (sentDate != date)
@@ -254,6 +259,7 @@ public sealed class Plugin : BasePlugin
         public GameDate Date { get; }
         public List<string> Ids { get; }
         public List<HeroSnapshot> Heroes { get; } = new();
+        public List<(HeroRef Hero, bool InPlayerCircle)> SocialRoster { get; } = new();
         public int Index { get; set; }
     }
 
@@ -266,7 +272,7 @@ public sealed class Plugin : BasePlugin
         observedDate = null;
         sentDate = null;
         capture = null;
-        socialRoster = Array.Empty<HeroRef>();
+        socialRoster = Array.Empty<(HeroRef, bool)>();
         reportedBattles.Clear();
     }
 

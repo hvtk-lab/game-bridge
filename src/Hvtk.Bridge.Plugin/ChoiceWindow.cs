@@ -33,8 +33,8 @@ internal static class ChoiceWindow
 
     public static void Describe(object window, string description) => DescribeWindow.Invoke(window, new object[] { description });
 
-    public static Button AddButton(object window, string label, float x, float y, float width, float height, Action pressed) =>
-        (Button)AddWindowButton.Invoke(window, new object?[] { label, x, y, width, height, pressed, null, 15 })!;
+    public static Button AddButton(object window, string label, float x, float y, float width, float height, Action pressed, int fontSize = 15) =>
+        (Button)AddWindowButton.Invoke(window, new object?[] { label, x, y, width, height, pressed, null, fontSize })!;
 
     public static Text AddLabel(object window, string label, float x, float y, float width, float height, int size, Color color) =>
         (Text)AddWindowLabel.Invoke(window, new object[] { label, x, y, width, height, size, color, TextAnchor.UpperLeft })!;

@@ -7,14 +7,15 @@ namespace Hvtk.Bridge.Game;
 
 internal sealed class SocialWindow
 {
-    private const int HeroesPerPage = 9;
-    private const int EventsPerPage = 4;
+    private const int HeroesPerPage = 12;
+    private const int JournalHeight = 536;
     private static readonly Color Muted = new(0.78f, 0.75f, 0.68f);
-    private readonly (HeroRef Hero, string SearchName)[] roster;
+    private readonly (HeroRef Hero, bool InPlayerCircle, string SearchName)[] roster;
     private readonly Func<string?, CancellationToken, Task<SocialJournal>> read;
     private readonly Func<string, RelationMetrics?> readNativeMetrics;
     private object? window;
     private InputField? search;
+    private Text? factionButtonLabel;
     private Text content = null!;
     private Text pageLabel = null!;
     private Button previous = null!;
@@ -26,18 +27,20 @@ internal sealed class SocialWindow
     private string? error;
     private bool journalTab;
     private bool filterJournal;
+    private bool filterPlayerCircle = true;
+    private readonly List<string> journalPages = new();
     private int page;
     private CancellationTokenSource? requestCancellation;
     private Task<SocialJournal>? request;
     private SocialJournal? data;
 
     public SocialWindow(
-        IEnumerable<HeroRef> heroes,
+        IEnumerable<(HeroRef Hero, bool InPlayerCircle)> heroes,
         Func<string?, CancellationToken, Task<SocialJournal>> read,
         Func<string, RelationMetrics?> readNativeMetrics)
     {
-        roster = heroes.OrderBy(hero => hero.Name, StringComparer.Create(CultureInfo.GetCultureInfo("vi-VN"), true))
-            .Select(hero => (hero, Fold(hero.Name))).ToArray();
+        roster = heroes.OrderBy(entry => entry.Hero.Name, StringComparer.Create(CultureInfo.GetCultureInfo("vi-VN"), true))
+            .Select(entry => (entry.Hero, entry.InPlayerCircle, Fold(entry.Hero.Name))).ToArray();
         this.read = read;
         this.readNativeMetrics = readNativeMetrics;
         Show();
@@ -70,6 +73,8 @@ internal sealed class SocialWindow
             request = null;
             requestCancellation?.Dispose();
             requestCancellation = null;
+            if (journalTab)
+                LayoutJournal();
             Render();
         }
         return true;
@@ -87,12 +92,12 @@ internal sealed class SocialWindow
     {
         if (window != null && ChoiceWindow.Current == window)
             ChoiceWindow.Close(window);
-        window = ChoiceWindow.Open("Tình Nghĩa Giang Hồ", 880f, 590f);
+        window = ChoiceWindow.Open("Tình Nghĩa Giang Hồ", 1230f, 810f);
         search = null;
         ChoiceWindow.Describe(window, journalTab ? "Nhật ký campaign" : "Tra cứu quan hệ với nhân vật chính");
         Button("Tra cứu", 24, 72, 128, () => SwitchTab(false));
         Button("Nhật ký", 164, 72, 128, () => SwitchTab(true));
-        Button("Đóng", 752, 72, 104, Close);
+        Button("Đóng", 1102, 72, 104, Close);
 
         if (journalTab)
         {
@@ -104,23 +109,28 @@ internal sealed class SocialWindow
                 Refresh();
             });
             filter.interactable = selected != null;
-            Button("Làm mới", 732, 120, 124, Refresh);
-            content = Label("", 24, 173, 832, 337, 16);
+            Button("Làm mới", 1082, 120, 124, Refresh);
+            content = Label("", 24, 180, 1182, JournalHeight, 19);
+            content.horizontalOverflow = HorizontalWrapMode.Wrap;
+            content.verticalOverflow = VerticalWrapMode.Truncate;
+            LayoutJournal();
         }
         else
         {
             search = AddSearch();
-            Button("Xóa", 219, 120, 65, () => { if (search != null) search.text = ""; });
+            Button("Xóa", 277, 120, 67, () => { if (search != null) search.text = ""; });
+            var faction = Button(PlayerCircleLabel(), 368, 120, 230, TogglePlayerCircle);
+            factionButtonLabel = faction.GetComponentInChildren<Text>();
             heroButtons = Enumerable.Range(0, HeroesPerPage).Select(index =>
-                Button("", 24, 166 + index * 39, 260, () => SelectHero(index))).ToArray();
-            Button("Làm mới", 732, 120, 124, Refresh);
-            content = Label("", 308, 175, 548, 328, 17);
+                Button("", 24, 177 + index * 45, 320, () => SelectHero(index))).ToArray();
+            Button("Làm mới", 1082, 120, 124, Refresh);
+            content = Label("", 368, 180, 838, JournalHeight, 20);
             FilterHeroes();
         }
 
-        previous = Button("Trước", 24, 532, 85, () => { page--; Render(); });
-        pageLabel = Label("", 121, 540, 116, 30, 15);
-        next = Button("Sau", 238, 532, 85, () => { page++; Render(); });
+        previous = Button("Trước", 24, 744, 95, () => { page--; Render(); });
+        pageLabel = Label("", 131, 752, 116, 30, 17);
+        next = Button("Sau", 251, 744, 95, () => { page++; Render(); });
         Render();
     }
 
@@ -144,6 +154,7 @@ internal sealed class SocialWindow
     {
         CancelRequest();
         data = null;
+        journalPages.Clear();
         error = null;
         if (journalTab || selected != null)
         {
@@ -166,16 +177,57 @@ internal sealed class SocialWindow
     private void FilterHeroes()
     {
         var words = Fold(query).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        matches = roster.Where(entry => words.All(word => entry.SearchName.Contains(word, StringComparison.OrdinalIgnoreCase)))
+        matches = roster.Where(entry => (!filterPlayerCircle || entry.InPlayerCircle) &&
+                words.All(word => entry.SearchName.Contains(word, StringComparison.OrdinalIgnoreCase)))
             .Select(entry => entry.Hero).ToArray();
+    }
+
+    private string PlayerCircleLabel() => filterPlayerCircle ? "Phe & Gia tộc" : "Toàn thiên hạ";
+
+    private void TogglePlayerCircle()
+    {
+        filterPlayerCircle = !filterPlayerCircle;
+        factionButtonLabel!.text = PlayerCircleLabel();
+        page = 0;
+        FilterHeroes();
+        if (selected != null && !matches.Contains(selected))
+        {
+            selected = null;
+            filterJournal = false;
+            Refresh();
+            return;
+        }
+        Render();
+    }
+
+    private void LayoutJournal()
+    {
+        journalPages.Clear();
+        if (data == null)
+            return;
+
+        var lines = "";
+        foreach (var entry in data.RecentEvents)
+        {
+            var line = EventLine(entry);
+            var candidate = lines.Length == 0 ? line : lines + "\n\n" + line;
+            content.text = candidate;
+            if (lines.Length > 0 && content.preferredHeight > JournalHeight)
+            {
+                journalPages.Add(lines);
+                lines = line;
+            }
+            else
+                lines = candidate;
+        }
+        if (lines.Length > 0)
+            journalPages.Add(lines);
     }
 
     private void Render()
     {
         var events = data?.RecentEvents ?? Array.Empty<SocialEvent>();
-        var pageSize = journalTab ? EventsPerPage : HeroesPerPage;
-        var count = journalTab ? events.Count : matches.Length;
-        var pages = Math.Max(1, (count + pageSize - 1) / pageSize);
+        var pages = Math.Max(1, journalTab ? journalPages.Count : (matches.Length + HeroesPerPage - 1) / HeroesPerPage);
         page = Math.Clamp(page, 0, pages - 1);
         pageLabel.text = $"Trang {page + 1}/{pages}";
         previous.interactable = page > 0;
@@ -184,8 +236,7 @@ internal sealed class SocialWindow
         var status = request != null ? "Đang tải…" : error;
         if (journalTab)
         {
-            content.text = status ?? (count == 0 ? "Chưa có sự kiện." : string.Join("\n\n", events
-                .Skip(page * EventsPerPage).Take(EventsPerPage).Select(EventLine)));
+            content.text = status ?? (journalPages.Count == 0 ? "Chưa có sự kiện." : journalPages[page]);
             return;
         }
 
@@ -213,10 +264,10 @@ internal sealed class SocialWindow
 
     private InputField AddSearch()
     {
-        var box = ChoiceWindow.AddBox(window!, 24, 120, 183, 34, new Color(0.12f, 0.14f, 0.17f));
+        var box = ChoiceWindow.AddBox(window!, 24, 120, 241, 38, new Color(0.12f, 0.14f, 0.17f));
         box.raycastTarget = true;
-        var text = Label(query, 24, 120, 183, 34, 15);
-        var placeholder = Label("Tìm tên tướng", 24, 120, 183, 34, 15);
+        var text = Label(query, 24, 120, 241, 38, 18);
+        var placeholder = Label("Tìm tên tướng", 24, 120, 241, 38, 18);
         foreach (var label in new[] { text, placeholder })
         {
             label.rectTransform.SetParent(box.transform, false);
@@ -235,7 +286,7 @@ internal sealed class SocialWindow
     }
 
     private Button Button(string title, float x, float y, float width, Action pressed) =>
-        ChoiceWindow.AddButton(window!, title, x, y, width, 34, pressed);
+        ChoiceWindow.AddButton(window!, title, x, y, width, 38, pressed, 18);
 
     private Text Label(string title, float x, float y, float width, float height, int size)
     {
