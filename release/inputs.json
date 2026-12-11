@@ -1,0 +1,28 @@
+{
+  "serverCommit": "4619c4c67500a2f01bf08068fe0239c3f585e259",
+  "contractCommit": "022a8ed0a88ee1272f41f3d8c1cdc9fb4cb0d1f0",
+  "dotnetSdk": "10.0.404",
+  "javaDistribution": "temurin",
+  "javaVersion": "21.0.13.1+2",
+  "gameVersion": "1.1.1",
+  "steamBuild": "27142855",
+  "gameInteropHash": "862f9bcd62ae301e035e7df8e2a14935",
+  "bepInExVersion": "6.0.0-be.788",
+  "tkUiKitVersion": "1.1.0",
+  "gameInputSha256": {
+    "GameAssembly.dll": "64afc297d98ad6b8d8c1909a529395e921b6f9ac4d94c23eaedd04b7ad1b64d8",
+    "BepInEx/interop/assembly-hash.txt": "6dccf7eee02aa981ea098ce6879871f899c5856f70f6ee32a63a6c112d0f6f84",
+    "BepInEx/plugins/TKUIKit.dll": "7f635665f0810a6d93ca1ab9f8144a8a1df35e943be65cd8074f753aed0a4de6",
+    "BepInEx/core/0Harmony.dll": "6c898933b52149e8bcf6722305c7e4d94add47c9e53b364096f91721624c0877",
+    "BepInEx/core/BepInEx.Core.dll": "1d492eeecd40cd4feb7dc35aff7f08839928ac1637d4993bbde0060de36b7e0a",
+    "BepInEx/core/BepInEx.Unity.IL2CPP.dll": "46cf1ef802bdf8cb6587fc1e4d98f7af1073a60487b39a64e230e6f6e4c23aec",
+    "BepInEx/core/Il2CppInterop.Runtime.dll": "65ab051a681c2c1e52df7596ff738be401aae72cff882ff18241cf54a3ea38a4",
+    "BepInEx/interop/Assembly-CSharp.dll": "32e14dcffe815e0cc6a9fb2306cb031165cf42a53bf67b338c743dfeef964e2d",
+    "BepInEx/interop/Il2Cppmscorlib.dll": "fe412ba2329b1483e914fcd8944c2064816dbe17c84fc3b471aa497d1bbf2ec6",
+    "BepInEx/interop/UnityEngine.CoreModule.dll": "a75cd56e1a5cbfdf5419b9f191ad6c4e04744427882d33fc1557b1357a52484f",
+    "BepInEx/interop/UnityEngine.InputLegacyModule.dll": "7481a2e08fb649807b655792372e83d058f4a0de93c6eddba853bab3e46a6aae",
+    "BepInEx/interop/UnityEngine.TextRenderingModule.dll": "f3f094eba9d14a1ce5bfae403d5b4076a0374cd70bff90020137bdd90f5dd66c",
+    "BepInEx/interop/UnityEngine.UI.dll": "8ac469e570c210dd39ecb36b8828252d54981d22e42f8ba6188adb3ee8fbca17",
+    "BepInEx/interop/UnityEngine.UIModule.dll": "d123d3ae04ca272d43b414369c2efe0cb8d027ead24df106121b85a89a359381"
+  }
+}

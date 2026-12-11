@@ -1,0 +1,16 @@
+Tình Nghĩa Giang Hồ — Workshop package for Windows
+
+Prerequisites: the compatible game build, BepInEx IL2CPP, TKUIKit, and
+a Java 21 runtime. See release.json for the locked game and mod versions.
+Set JAVA_HOME or put Java 21 on PATH.
+
+1. With the game closed, copy this package's BepInEx/plugins DLLs into
+   the game's BepInEx/plugins directory. Keep TKUIKit installed.
+2. Keep the sidecar/bin and sidecar/lib directories together. Start
+   sidecar/bin/hero-ai-server.bat and leave it running while playing.
+3. Start the game and open Social UI with Alt+J. Its Auto setting follows
+   the game's language. Select Tiếng Việt when using ToMeoCam.
+
+For updates, close both the game and sidecar first. Replace the DLLs
+and the sidecar distribution together. The server stores campaign data
+separately from the package in the current user's application data.

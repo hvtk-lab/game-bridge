@@ -10,3 +10,5 @@ Build either project in Release with `-p:GameRoot=<path-to-game>` pointing to a 
 The Social UI language button changes the mod's language and saves the choice. Auto follows the in-game language setting for English, Simplified Chinese, Traditional Chinese, Japanese, and Korean. Select **Tiếng Việt** when playing with ToMeoCam on the English game setting. Existing journal entries with only stored text keep their original wording.
 
 > Fan-made project. Not affiliated with, endorsed by, or sponsored by FreeWing. No game assets are distributed here.
+
+See [Workshop releases](release/README.md) for build inputs, staging, and provenance verification.
