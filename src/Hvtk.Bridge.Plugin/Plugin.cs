@@ -33,7 +33,9 @@ public sealed class Plugin : BasePlugin
 
     public override void Load()
     {
-        if (!Config.Bind("Bridge", "Enabled", true, "Connect this game to the local Hero AI server.").Value)
+        // TKManager lists BasePlugin.Config entries. Read developer overrides separately.
+        var settings = new ConfigFile(Config.ConfigFilePath, false) { SaveOnConfigSet = false };
+        if (!settings.Bind("Bridge", "Enabled", true, "Connect this game to the local Hero AI server.").Value)
             return;
         var hashPath = Path.Combine(Paths.BepInExRootPath, "interop", "assembly-hash.txt");
         if (!File.Exists(hashPath) || File.ReadAllText(hashPath).Trim() != SupportedGameHash)
@@ -41,9 +43,9 @@ public sealed class Plugin : BasePlugin
             Log.LogWarning("The installed game interop version has no verified Social Bridge bindings.");
             return;
         }
-        var port = Config.Bind("Bridge", "Port", 18420, "Local Hero AI server port.").Value;
-        scenario = Config.Bind("Campaign", "ScenarioId", "", "Use the game's scenario ID by default.");
-        branch = Config.Bind("Campaign", "BranchId", "", "Optional identifier for otherwise identical campaigns.");
+        var port = settings.Bind("Bridge", "Port", 18420, "Local Hero AI server port.").Value;
+        scenario = settings.Bind("Campaign", "ScenarioId", "", "Use the game's scenario ID by default.");
+        branch = settings.Bind("Campaign", "BranchId", "", "Optional identifier for otherwise identical campaigns.");
         connection = new BridgeConnection(port, message => Log.LogInfo(message));
         loadingMetadata = Task.Run(() => GameMetadata.Read(Paths.GameRootPath, message => Log.LogWarning(message)));
         instance = this;
