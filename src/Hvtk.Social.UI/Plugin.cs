@@ -25,23 +25,27 @@ public sealed class Plugin : BasePlugin
     private SocialSession? session;
     private SocialWindow? window;
     private object? popup;
+    private object? managerWindow;
     private long nextPromptCheck;
     private string? lastError;
 
     public override void Load()
     {
-        // Seed missing settings once using the old Bridge config, if present.
-        var legacyKey = KeyCode.J;
-        var legacyModifier = ShortcutModifier.Alt;
-        var legacyPath = Path.Combine(Paths.ConfigPath, BridgePlugin.Id + ".cfg");
-        if (File.Exists(legacyPath))
+        // Read previous settings without registering an obsolete second key in TKManager.
+        var key = KeyCode.End;
+        var mod = ShortcutModifier.Alt;
+        foreach (var path in new[] { Path.Combine(Paths.ConfigPath, BridgePlugin.Id + ".cfg"), Config.ConfigFilePath })
         {
-            var legacy = new ConfigFile(legacyPath, false) { SaveOnConfigSet = false };
-            legacyKey = legacy.Bind("UI", "SocialShortcut", legacyKey).Value;
-            legacyModifier = legacy.Bind("UI", "SocialModifier", legacyModifier).Value;
+            if (!File.Exists(path)) continue;
+            var previous = new ConfigFile(path, false) { SaveOnConfigSet = false };
+            key = previous.Bind("UI", "SocialShortcut", key).Value;
+            mod = previous.Bind("UI", "SocialModifier", mod).Value;
         }
-        shortcut = Config.Bind("UI", "SocialShortcut", legacyKey, "Main key for the social window. None disables the shortcut.");
-        modifier = Config.Bind("UI", "SocialModifier", legacyModifier, "Modifier for the social window. None uses the main key alone.");
+        if (key == KeyCode.J && mod == ShortcutModifier.Alt)
+            key = KeyCode.End;
+
+        shortcut = Config.Bind("UI", "SocialHotkey", key, "Main key for the social window. None disables the shortcut.");
+        modifier = Config.Bind("UI", "SocialModifier", mod, "Modifier for the social window. None uses the main key alone.");
         languageChoice = Config.Bind("UI", "Language", LanguageChoice.Auto, "Auto follows the game's language. Select Vietnamese for the ToMeoCam translation.");
 
         var update = AccessTools.Method(typeof(EventSystem), "Update", Type.EmptyTypes);
@@ -51,6 +55,19 @@ public sealed class Plugin : BasePlugin
             return;
         }
         instance = this;
+        try
+        {
+            // TKUIKit references the game runtime directly. Resolve its public API at load time.
+            var register = Type.GetType("TKUIKit.Options, TKUIKit")?.GetMethod("Register", new[] { typeof(string), typeof(Action) });
+            if (register == null)
+                throw new MissingMethodException("TKUIKit.Options", "Register");
+            register.Invoke(null, new object[] { Id, (Action)RequestOpen });
+            Log.LogInfo("Social UI registered with TKManager");
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning($"TKManager Open unavailable: {ex.Message}");
+        }
         new Harmony(Id).Patch(update, postfix: new HarmonyMethod(typeof(Plugin), nameof(FramePostfix)) { after = new[] { BridgePlugin.Id } });
         Log.LogInfo("Social UI hook installed: EventSystem.Update");
     }
@@ -63,12 +80,21 @@ public sealed class Plugin : BasePlugin
         return true;
     }
 
+    private static void RequestOpen()
+    {
+        // TKManager invokes Open while its own window is still current.
+        if (instance != null && ChoiceWindow.Current is { } current && current != instance.popup)
+            instance.managerWindow = current;
+    }
+
     private static void FramePostfix() => instance?.Frame();
 
     private void Frame()
     {
         try
         {
+            var manager = managerWindow;
+            managerWindow = null;
             var active = BridgePlugin.ActiveSocialSession;
             var canPresent = active?.CanPresent == true;
             if (active != session || !canPresent)
@@ -90,19 +116,18 @@ public sealed class Plugin : BasePlugin
                     OpenPopup(active, choice);
             }
 
-            if (shortcut.Value != KeyCode.None && Input.GetKeyDown(shortcut.Value) && ModifierHeld())
+            var toggle = shortcut.Value != KeyCode.None && Input.GetKeyDown(shortcut.Value) && ModifierHeld();
+            if (toggle && window != null)
             {
-                if (window != null)
-                {
-                    window.Close();
-                    window = null;
-                }
-                else if (ChoiceWindow.Current == null && active.Roster.Count > 0)
-                {
-                    ResolveLanguage();
-                    window = new SocialWindow(active.Roster, active.PlayerId, active.ReadJournal, active.ReadMetrics,
-                        language, LanguageLabel, CycleLanguage);
-                }
+                window.Close();
+                window = null;
+            }
+            else if (window == null && active.Roster.Count > 0 &&
+                     (manager != null ? ChoiceWindow.Current == manager : toggle && ChoiceWindow.Current == null))
+            {
+                ResolveLanguage();
+                window = new SocialWindow(active.Roster, active.PlayerId, active.ReadJournal, active.ReadMetrics,
+                    language, LanguageLabel, CycleLanguage);
             }
             lastError = null;
         }
