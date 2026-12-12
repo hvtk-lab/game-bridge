@@ -6,7 +6,7 @@ $locked = Get-Content "$PSScriptRoot/inputs.json" -Raw | ConvertFrom-Json
 New-Item -ItemType Directory -Path $Destination | Out-Null
 
 function Get-VerifiedRelease($Repo, $Asset, $Pin) {
-    if ($Pin.version -notmatch '^\d+\.\d+\.\d+$' -or $Pin.commit -cnotmatch '^[0-9a-f]{40}$') {
+    if ($Pin.version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)(0[1-9]|[1-9][0-9]))?$' -or $Pin.commit -cnotmatch '^[0-9a-f]{40}$') {
         throw "Invalid release pin for $Repo"
     }
     $tag = "v$($Pin.version)"
