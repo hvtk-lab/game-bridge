@@ -32,7 +32,7 @@ public sealed class Plugin : BasePlugin
     public override void Load()
     {
         // Read previous settings without registering an obsolete second key in TKManager.
-        var key = KeyCode.Insert;
+        var key = KeyCode.End;
         var mod = ShortcutModifier.Alt;
         foreach (var path in new[] { Path.Combine(Paths.ConfigPath, BridgePlugin.Id + ".cfg"), Config.ConfigFilePath })
         {
@@ -42,7 +42,7 @@ public sealed class Plugin : BasePlugin
             mod = previous.Bind("UI", "SocialModifier", mod).Value;
         }
         if (key == KeyCode.J && mod == ShortcutModifier.Alt)
-            key = KeyCode.Insert;
+            key = KeyCode.End;
 
         shortcut = Config.Bind("UI", "SocialHotkey", key, "Main key for the social window. None disables the shortcut.");
         modifier = Config.Bind("UI", "SocialModifier", mod, "Modifier for the social window. None uses the main key alone.");
