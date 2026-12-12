@@ -5,27 +5,27 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+  attestations: read
+
 jobs:
   test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
-          path: game-bridge
-      - name: Validate contract revision
-        shell: pwsh
-        env:
-          CONTRACT_REF: ${{ vars.HERO_AI_CONTRACT_FIXTURE_REF }}
-        run: |
-          if ($env:CONTRACT_REF -notmatch '^[a-fA-F0-9]{40}$') {
-            throw 'Set HERO_AI_CONTRACT_FIXTURE_REF to the full commit SHA of the merged contract fixtures.'
-          }
-      - uses: actions/checkout@v4
-        with:
-          repository: hvtk-lab/hero-ai-contract
-          ref: ${{ vars.HERO_AI_CONTRACT_FIXTURE_REF }}
-          path: hero-ai-contract
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet test game-bridge/tests/Hvtk.Bridge.Tests
+      - name: Download and verify Contract fixtures and Server ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./release/Get-WorkshopInputs.ps1 -Destination "$env:RUNNER_TEMP/inputs"
+      - name: Test Bridge against published fixtures
+        shell: pwsh
+        run: |
+          $verified = ./release/Expand-WorkshopInputs.ps1 -InputDirectory "$env:RUNNER_TEMP/inputs"
+          dotnet test tests/Hvtk.Bridge.Tests "-p:ContractFixtures=$($verified.Fixtures)"

@@ -1,4 +1,4 @@
-Tình Nghĩa Giang Hồ — Workshop package for Windows
+Heroes Have Souls — Workshop package for Windows
 
 Prerequisites: the compatible game build, BepInEx IL2CPP, TKUIKit, and
 a Java 21 runtime. See release.json for the locked game and mod versions.

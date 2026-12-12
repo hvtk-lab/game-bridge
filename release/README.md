@@ -1,17 +1,23 @@
 # Workshop releases
 
-The release workflow stages one asset named `hvtk-workshop.zip` for the single **Tình Nghĩa Giang Hồ** Workshop item. The ZIP contains the Bridge and Social UI DLLs, the Kotlin sidecar distribution, install instructions, and a manifest of the release ref, source commits, build inputs, and per-file SHA-256 hashes.
+The release workflow stages one asset named `hvtk-workshop.zip` for the single **Heroes Have Souls** Workshop item. The ZIP contains the Bridge and Social UI DLLs, the Kotlin sidecar distribution, install instructions, and a manifest of the release ref, source commits, build inputs, and per-file SHA-256 hashes.
 
 ## Runner setup
 
 - Use a dedicated Windows x64 self-hosted release runner with the `hvtk-workshop-release` label. Keep it outside the pool used for PRs. Restrict access to the reviewed release workflow, or register a disposable runner only for an approved tag run. A label alone does not restrict access.
 - Create the `workshop-release` environment and restrict deployment and creation of `workshop-v*` tags to maintainers. Configure runner access before creating a release tag.
-- Install the .NET SDK and Eclipse Temurin JDK pinned in [inputs.json](inputs.json), and set `JAVA_HOME` for the runner account. Install the locked game build, BepInEx IL2CPP and TKUIKit from approved sources, generate the IL2CPP references, then set `HVTK_GAME_ROOT` to that installation. The build checks reference hashes and keeps the game, interop, and TKUIKit files out of the ZIP.
-- Update the lock file through review when changing checked-out dependencies, supported game inputs, or toolchains. Players use an external Java 21 runtime and their own BepInEx/TKUIKit installation.
+- Install the .NET SDK pinned in [inputs.json](inputs.json), PowerShell 7.2+ and GitHub CLI with support for attestation verification. Building the package no longer requires Java or Gradle. Install the locked game build, BepInEx IL2CPP and TKUIKit from approved sources, generate the IL2CPP references, then set `HVTK_GAME_ROOT` to that installation. The build checks reference hashes and keeps the game, interop, and TKUIKit files out of the ZIP.
+- Update the lock file through review when changing upstream releases, supported game inputs, or toolchains. Players use an external Java 21 runtime and their own BepInEx/TKUIKit installation.
+
+## Upstream inputs
+
+Both PR CI and the release job run Get-WorkshopInputs.ps1 with a fresh directory. GitHub CLI checks each ZIP against the producing repository, publish.yml, tag and commit before Expand-WorkshopInputs.ps1 checks both SHA-256 values and extracts the files. Only the download step needs GH_TOKEN. The Bridge tests receive fixtures/v1 via ContractFixtures. Local dotnet test still defaults to the sibling Contract checkout.
+
+When upgrading either release, review its version, commit and ZIP digest together. Confirm the Server bundles the pinned Contract JVM modules. All three repositories use the same LICENSE at these revisions. Check this again on upgrades and package distinct notices if needed. Only the Windows launcher and JARs from Server ship with the plugins.
 
 ## Stage a release
 
-Create a new `workshop-vX.Y.Z` tag on a reviewed `main` commit. The tag validates the source, then Actions runs Bridge and server tests, builds both components, and attests the exact ZIP. A GitHub-hosted job verifies the signing workflow, tag ref, commit, and ZIP contents before attaching that ZIP to a draft GitHub Release.
+Create a new `workshop-vX.Y.Z` tag on a reviewed `main` commit. The tag validates the source, then Actions verifies both upstream releases, runs Bridge tests, builds the plugins and attests the exact Workshop ZIP. A GitHub-hosted job verifies the signing workflow, tag ref, commit, and ZIP contents before attaching that ZIP to a draft GitHub Release.
 
 Release credentials and Steam upload remain separate. After reviewing the draft, put its exact ZIP in the Workshop item through the supported upload process. Keep its bytes unchanged. If an upload attempt creates an incomplete draft, inspect it before retrying. The workflow never replaces an existing release asset.
 

@@ -1,9 +1,16 @@
 {
-  "serverCommit": "4619c4c67500a2f01bf08068fe0239c3f585e259",
-  "contractCommit": "022a8ed0a88ee1272f41f3d8c1cdc9fb4cb0d1f0",
+  "contract": {
+    "version": "0.1.0",
+    "commit": "e3a93ce7484e24ed93b2655754a75ee84a6a0ad3",
+    "sha256": "36e2cf27b5af6df0be401929db47f9b4164bc0140b120d86a65d96376986e1ae"
+  },
+  "server": {
+    "version": "0.1.0",
+    "commit": "137e462487d081a60f8079f0795a389413f6c0de",
+    "sha256": "4273304e843228b5c4b434172054ede9b53db5592d36da78d16cf4ba9e2f91c7"
+  },
   "dotnetSdk": "10.0.404",
-  "javaDistribution": "temurin",
-  "javaVersion": "21.0.13.1+2",
+  "javaRuntime": 21,
   "gameVersion": "1.1.1",
   "steamBuild": "27142855",
   "gameInteropHash": "862f9bcd62ae301e035e7df8e2a14935",
