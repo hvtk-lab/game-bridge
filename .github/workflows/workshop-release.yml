@@ -3,7 +3,7 @@ name: Workshop release
 on:
   push:
     tags:
-      - 'workshop-v*'
+      - 'v*'
 
 permissions:
   contents: read
@@ -16,23 +16,29 @@ jobs:
   source:
     name: Validate release source
     runs-on: windows-latest
+    outputs:
+      zip: ${{ steps.validate.outputs.zip }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Validate the release source
+        id: validate
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF -cnotmatch '^refs/tags/workshop-v\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$') {
-            throw 'Expected a workshop-vX.Y.Z release tag.'
+          if ($env:GITHUB_REF_NAME -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)(0[1-9]|[1-9][0-9]))?$') {
+            throw 'Expected vX.Y.Z with optional -alpha01, -beta01 or -rc01 suffix (01-99)'
           }
           git merge-base --is-ancestor $env:GITHUB_SHA origin/main
           if ($LASTEXITCODE -ne 0) { throw 'Release tag must point at a commit on main.' }
+          "zip=heroes-have-souls-$($env:GITHUB_REF_NAME.Substring(1)).zip" >> $env:GITHUB_OUTPUT
 
   build:
     name: Build and attest Workshop ZIP
     needs: source
+    env:
+      WORKSHOP_ZIP: ${{ needs.source.outputs.zip }}
     runs-on: [self-hosted, Windows, X64, hvtk-workshop-release]
     environment: workshop-release
     timeout-minutes: 40
@@ -55,7 +61,7 @@ jobs:
         id: package
         shell: pwsh
         run: |
-          $package = Join-Path $env:RUNNER_TEMP "hvtk-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT/hvtk-workshop.zip"
+          $package = Join-Path $env:RUNNER_TEMP "hvtk-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT/$env:WORKSHOP_ZIP"
           ./release/Build-Workshop.ps1 -InputDirectory "$env:RUNNER_TEMP/inputs-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" -GameRoot $env:HVTK_GAME_ROOT -SourceRef $env:GITHUB_REF -Package $package
           ./release/Test-Workshop.ps1 -Package $package -SourceRef $env:GITHUB_REF -SourceCommit $env:GITHUB_SHA
           "path=$package" >> $env:GITHUB_OUTPUT
@@ -73,7 +79,9 @@ jobs:
 
   verify-and-stage:
     name: Verify ZIP and create draft release
-    needs: build
+    needs: [source, build]
+    env:
+      WORKSHOP_ZIP: ${{ needs.source.outputs.zip }}
     runs-on: windows-latest
     permissions:
       contents: write
@@ -82,7 +90,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.build.outputs.artifact }}
           path: out
@@ -91,11 +99,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $zip = 'out/hvtk-workshop.zip'
+          $zip = "out/$env:WORKSHOP_ZIP"
           gh attestation verify $zip --repo $env:GITHUB_REPOSITORY `
             --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/workshop-release.yml" `
             --source-ref $env:GITHUB_REF --source-digest $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw 'Workshop provenance verification failed.' }
           ./release/Test-Workshop.ps1 -Package $zip -SourceRef $env:GITHUB_REF -SourceCommit $env:GITHUB_SHA
-          gh release create $env:GITHUB_REF_NAME $zip --repo $env:GITHUB_REPOSITORY --verify-tag --draft --generate-notes
+          $prerelease = if ($env:GITHUB_REF_NAME.Contains('-')) { 'true' } else { 'false' }
+          gh release create $env:GITHUB_REF_NAME $zip --repo $env:GITHUB_REPOSITORY --verify-tag --draft --generate-notes --prerelease=$prerelease
           if ($LASTEXITCODE -ne 0) { throw 'Could not stage the verified ZIP as a draft release.' }
