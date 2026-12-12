@@ -25,10 +25,18 @@ try {
     if ($manifest.sourceRef -cne $SourceRef -or $manifest.bridgeCommit -ne $SourceCommit) {
         throw 'Workshop manifest does not match the expected release ref and commit.'
     }
+    $locked = Get-Content "$PSScriptRoot/inputs.json" -Raw | ConvertFrom-Json -AsHashtable
+    if (($manifest.inputs | ConvertTo-Json -Depth 8) -cne ($locked | ConvertTo-Json -Depth 8)) {
+        throw 'Workshop inputs differ from the tagged lock file.'
+    }
     $required = @('BepInEx/plugins/Hvtk.Bridge.Core.dll', 'BepInEx/plugins/Hvtk.Bridge.Plugin.dll',
-        'BepInEx/plugins/Hvtk.Social.UI.dll', 'sidecar/bin/hero-ai-server.bat', 'README.txt')
-    if ($entries.Count -ne ($manifest.files.Count + 1) -or $manifest.files.Contains('release.json') -or
-        !($manifest.files.Keys -like 'sidecar/lib/hero-ai-server-*.jar')) {
+        'BepInEx/plugins/Hvtk.Social.UI.dll', 'sidecar/bin/hero-ai-server.bat', 'README.txt',
+        'licenses/game-bridge.txt', 'licenses/hero-ai-contract.txt', 'licenses/hero-ai-server.txt',
+        "sidecar/lib/hero-ai-server-$($locked.server.version).jar")
+    foreach ($module in 'common', 'bridge', 'dashboard') {
+        $required += "sidecar/lib/$module-jvm-$($locked.contract.version).jar"
+    }
+    if ($entries.Count -ne ($manifest.files.Count + 1) -or $manifest.files.Contains('release.json')) {
         throw 'Unexpected ZIP inventory.'
     }
     foreach ($path in $required) {
