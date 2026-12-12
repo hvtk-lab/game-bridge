@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   source:
+    name: Validate release source
     runs-on: windows-latest
     outputs:
       server: ${{ steps.inputs.outputs.server }}
@@ -40,6 +41,7 @@ jobs:
           "contract=$($locked.contractCommit)" >> $env:GITHUB_OUTPUT
 
   build:
+    name: Build and attest Workshop ZIP
     needs: source
     runs-on: [self-hosted, Windows, X64, hvtk-workshop-release]
     environment: workshop-release
@@ -88,6 +90,7 @@ jobs:
           compression-level: 0
 
   verify-and-stage:
+    name: Verify ZIP and create draft release
     needs: build
     runs-on: windows-latest
     permissions:
