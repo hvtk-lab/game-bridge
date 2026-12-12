@@ -8,7 +8,8 @@ Set JAVA_HOME or put Java 21 on PATH.
    the game's BepInEx/plugins directory. Keep TKUIKit installed.
 2. Keep the sidecar/bin and sidecar/lib directories together. Start
    sidecar/bin/hero-ai-server.bat and leave it running while playing.
-3. Start the game and open Social UI with Alt+J. Its Auto setting follows
+3. Load a campaign and press Alt+Insert to open Social UI. With TKManager
+   enabled, you can also use Open in F10. The Auto language setting follows
    the game's language. Select Tiếng Việt when using ToMeoCam.
 
 For updates, close both the game and sidecar first. Replace the DLLs
