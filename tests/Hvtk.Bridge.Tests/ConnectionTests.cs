@@ -183,12 +183,42 @@ public sealed class ConnectionTests
                     return Json(new SessionSyncResponse("key", "test", SessionEpoch: sync!.SessionEpoch));
                 case "/api/v1/commands":
                     return Json(new CommandBatch("key", Array.Empty<ServerCommand>()));
+                case "/api/v1/social/settings":
+                    LastSettingsBody = await request.Content!.ReadAsStringAsync(ct);
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(LastSettingsBody, System.Text.Encoding.UTF8, "application/json"),
+                    };
                 default:
                     return new HttpResponseMessage(HttpStatusCode.NotFound);
             }
         }
 
+        public string? LastSettingsBody { get; private set; }
+
         private static HttpResponseMessage Json<T>(T value) =>
             new(HttpStatusCode.OK) { Content = JsonContent.Create(value, options: WireJson.Options) };
+    }
+
+    [Fact]
+    public async Task UpdateSocialSettingsSendsPutWithExpectedJsonFields()
+    {
+        var handler = new ReadinessGateHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+
+        var updated = await connection.UpdateSocialSettings(
+            new SocialSettings(
+                InteractionsPerHeroPerYear: 18,
+                SocialIntervalDays: 5,
+                MaxSwornSiblings: 5,
+                MaxRomanceAgeGap: 20,
+                AnnualDecayRatePercent: 0,
+                ConflictLevel: "HIGH"),
+            CancellationToken.None);
+
+        Assert.Equal(18, updated.InteractionsPerHeroPerYear);
+        Assert.Equal("HIGH", updated.ConflictLevel);
+        Assert.Contains("\"interactionsPerHeroPerYear\":18", handler.LastSettingsBody);
+        Assert.Contains("\"annualDecayRatePercent\":0", handler.LastSettingsBody);
     }
 }

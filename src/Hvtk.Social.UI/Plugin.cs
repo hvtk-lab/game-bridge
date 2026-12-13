@@ -20,6 +20,15 @@ public sealed class Plugin : BasePlugin
     private ConfigEntry<KeyCode> shortcut = null!;
     private ConfigEntry<ShortcutModifier> modifier = null!;
     private ConfigEntry<LanguageChoice> languageChoice = null!;
+    private ConfigEntry<int> interactionsPerHeroPerYear = null!;
+    private ConfigEntry<int> socialIntervalDays = null!;
+    private ConfigEntry<int> maxSwornSiblings = null!;
+    private ConfigEntry<int> maxRomanceAgeGap = null!;
+    private ConfigEntry<int> annualDecayRatePercent = null!;
+    private ConfigEntry<ConflictLevelChoice> conflictLevel = null!;
+    private bool settingsDirty;
+    private bool settingsSyncInFlight;
+    private SocialSession? settingsSyncedSession;
     private LanguageChoice currentLanguage;
     private SocialLanguage language = null!;
     private SocialSession? session;
@@ -47,6 +56,29 @@ public sealed class Plugin : BasePlugin
         shortcut = Config.Bind("UI", "SocialHotkey", key, "Main key for the social window. None disables the shortcut.");
         modifier = Config.Bind("UI", "SocialModifier", mod, "Modifier for the social window. None uses the main key alone.");
         languageChoice = Config.Bind("UI", "Language", LanguageChoice.Auto, "Auto follows the game's language. Select Vietnamese for the ToMeoCam translation.");
+
+        interactionsPerHeroPerYear = Config.Bind("Simulation", "InteractionsPerHeroPerYear", 15,
+            new ConfigDescription("Average weekly social interactions per hero per year (higher = livelier journal).",
+                new AcceptableValueRange<int>(6, 30)));
+        socialIntervalDays = Config.Bind("Simulation", "SocialIntervalDays", 7,
+            new ConfigDescription("In-game days between background social simulation ticks.",
+                new AcceptableValueRange<int>(3, 30)));
+        maxSwornSiblings = Config.Bind("Simulation", "MaxSwornSiblings", 3,
+            new ConfigDescription("Maximum sworn siblings allowed for NPCs and proposals.",
+                new AcceptableValueRange<int>(1, 10)));
+        maxRomanceAgeGap = Config.Bind("Simulation", "MaxRomanceAgeGap", 15,
+            new ConfigDescription("Maximum age difference allowed for romance and marriage events.",
+                new AcceptableValueRange<int>(5, 50)));
+        annualDecayRatePercent = Config.Bind("Simulation", "AnnualDecayRatePercent", 5,
+            new ConfigDescription("Annual affinity decay percent after 1 year without interaction (0 disables decay).",
+                new AcceptableValueRange<int>(0, 20)));
+        conflictLevel = Config.Bind("Simulation", "ConflictLevel", ConflictLevelChoice.Normal,
+            "Frequency of arguments and social conflicts (Low = 0.5x, Normal = 1.0x, High = 1.5x).");
+        Config.SettingChanged += (_, args) =>
+        {
+            if (args.ChangedSetting.Definition.Section == "Simulation")
+                settingsDirty = true;
+        };
 
         var update = AccessTools.Method(typeof(EventSystem), "Update", Type.EmptyTypes);
         if (update == null)
@@ -101,10 +133,18 @@ public sealed class Plugin : BasePlugin
             {
                 CloseWindows();
                 session = active;
+                settingsSyncedSession = null;
                 nextPromptCheck = 0;
             }
             if (active == null || !canPresent)
                 return;
+
+            if (active.ConnectionState == BridgeConnectionState.Connected &&
+                (settingsSyncedSession != active || settingsDirty) &&
+                !settingsSyncInFlight)
+            {
+                _ = SyncSettingsAsync(active, BuildSocialSettings());
+            }
 
             if (window?.Update() == false)
                 window = null;
@@ -189,6 +229,46 @@ public sealed class Plugin : BasePlugin
         if (popup != null && ChoiceWindow.Current == popup)
             ChoiceWindow.Close(popup);
         popup = null;
+    }
+
+    private SocialSettings BuildSocialSettings() => new(
+        InteractionsPerHeroPerYear: interactionsPerHeroPerYear.Value,
+        SocialIntervalDays: socialIntervalDays.Value,
+        MaxSwornSiblings: maxSwornSiblings.Value,
+        MaxRomanceAgeGap: maxRomanceAgeGap.Value,
+        AnnualDecayRatePercent: annualDecayRatePercent.Value,
+        ConflictLevel: conflictLevel.Value switch
+        {
+            ConflictLevelChoice.Low => "LOW",
+            ConflictLevelChoice.High => "HIGH",
+            _ => "NORMAL",
+        });
+
+    private async Task SyncSettingsAsync(SocialSession target, SocialSettings settings)
+    {
+        settingsSyncInFlight = true;
+        settingsDirty = false;
+        try
+        {
+            await target.UpdateSettings(settings, CancellationToken.None).ConfigureAwait(false);
+            settingsSyncedSession = target;
+        }
+        catch (Exception ex)
+        {
+            settingsDirty = true;
+            Log.LogWarning($"Social UI settings sync failed: {ex.Message}");
+        }
+        finally
+        {
+            settingsSyncInFlight = false;
+        }
+    }
+
+    private enum ConflictLevelChoice
+    {
+        Low,
+        Normal,
+        High,
     }
 
     private bool ModifierHeld() => modifier.Value switch

@@ -41,6 +41,9 @@ public sealed class BridgeConnection : IDisposable
         return await http.ReadJournal(key, session.SyncRequest.SessionEpoch!.Value, heroId, participantIds, linked.Token).ConfigureAwait(false);
     }
 
+    public Task<SocialSettings> UpdateSocialSettings(SocialSettings settings, CancellationToken ct) =>
+        http.UpdateSocialSettings(settings, ct);
+
     private long NextEpoch(long serverEpoch = 0)
     {
         long prior;
