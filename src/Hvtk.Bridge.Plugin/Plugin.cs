@@ -6,7 +6,7 @@ using UnityEngine.EventSystems;
 
 namespace Hvtk.Bridge.Game;
 
-[BepInPlugin(Id, "HVTK Hero Social Bridge", "0.2.0")]
+[BepInPlugin(Id, "HVTK Hero Social Bridge", "1.0.0")]
 public sealed class Plugin : BasePlugin
 {
     public const string Id = "io.github.hvtklab.hero-social-bridge";
