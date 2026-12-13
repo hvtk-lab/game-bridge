@@ -14,6 +14,13 @@ public sealed record HeroRef(string HeroId, string Name, string? FactionId = nul
 public sealed record SessionSyncRequest(CampaignRef Campaign, GameDate CurrentDate, HeroRef PlayerHero, long? SessionEpoch = null, int SchemaVersion = 1);
 public sealed record SessionSyncResponse(string CampaignKey, string ServerVersion, int? RewoundFromDay = null, long? SessionEpoch = null);
 public sealed record ServerIdentity(string Application, string Version, int ProtocolVersion, string Status);
+public sealed record SocialSettings(
+    int InteractionsPerHeroPerYear = 15,
+    int SocialIntervalDays = 7,
+    int MaxSwornSiblings = 3,
+    int MaxRomanceAgeGap = 15,
+    int AnnualDecayRatePercent = 5,
+    string ConflictLevel = "NORMAL");
 public sealed record RelationMetrics(int Favor = 0, int Respect = 0, int Gratitude = 0, int Approval = 0);
 public sealed record SocialRelationship(HeroRef HeroA, HeroRef HeroB, HeroRelationType RelationType, RelationMetrics Metrics);
 public sealed record SocialEvent(long Id, GameDate Date, string Category, string Description, LocalizedText? LocalizedDescription = null);

@@ -9,6 +9,9 @@ public sealed class BridgeConnection : IDisposable
     private readonly CancellationTokenSource shutdown = new();
     private readonly Action<string> log;
     private WorldSession? current;
+    private SocialSettings desiredSettings = new();
+    private SocialSettings? appliedSettings;
+    private bool settingsUnsupported;
     private long lastEpoch;
     private int state = (int)BridgeConnectionState.Connecting;
 
@@ -39,6 +42,26 @@ public sealed class BridgeConnection : IDisposable
             throw new InvalidOperationException("The game campaign has not synchronized yet.");
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Ended.Token);
         return await http.ReadJournal(key, session.SyncRequest.SessionEpoch!.Value, heroId, participantIds, linked.Token).ConfigureAwait(false);
+    }
+
+    public void SetSocialSettings(SocialSettings settings) => Volatile.Write(ref desiredSettings, settings);
+
+    private async Task SyncSettings(bool simulationPending, CancellationToken ct)
+    {
+        var desired = Volatile.Read(ref desiredSettings);
+        // A restart between polls can preserve the database session but lose in-memory settings.
+        if (settingsUnsupported || (!simulationPending && desired == appliedSettings))
+            return;
+        try
+        {
+            await http.UpdateSocialSettings(desired, ct).ConfigureAwait(false);
+            appliedSettings = desired;
+        }
+        catch (BridgeHttpFailure failure) when (failure.Status == HttpStatusCode.NotFound)
+        {
+            settingsUnsupported = true;
+            log("This server does not support simulation settings. Using server defaults.");
+        }
     }
 
     private long NextEpoch(long serverEpoch = 0)
@@ -133,8 +156,10 @@ public sealed class BridgeConnection : IDisposable
     private async Task Pump(WorldSession session, CancellationToken ct)
     {
         var epoch = session.SyncRequest.SessionEpoch!.Value;
-        if (session.CampaignKey is not { } key)
+        if (session.CampaignKey == null || State != BridgeConnectionState.Connected)
         {
+            appliedSettings = null;
+            settingsUnsupported = false;
             var probe = await http.ProbeReady(ct).ConfigureAwait(false);
             if (probe.Result == SidecarProbeResult.Incompatible)
             {
@@ -146,12 +171,14 @@ public sealed class BridgeConnection : IDisposable
                 SetState(BridgeConnectionState.Unavailable);
                 throw new HttpRequestException(probe.Detail);
             }
+        }
 
+        if (session.CampaignKey is not { } key)
+        {
             var response = await http.Sync(session.SyncRequest, ct).ConfigureAwait(false);
             if (response.SessionEpoch != epoch || string.IsNullOrWhiteSpace(response.CampaignKey))
                 throw new JsonException("The server does not support Social Engine session retries.");
             key = session.CampaignKey = response.CampaignKey;
-            SetState(BridgeConnectionState.Connected);
             log($"Social campaign connected ({response.ServerVersion}).");
         }
 
@@ -162,6 +189,7 @@ public sealed class BridgeConnection : IDisposable
         }
 
         session.InFlight ??= session.DrainEvents();
+        await SyncSettings(session.InFlight.Any(item => item is DayTick or PlayerDecision), ct).ConfigureAwait(false);
         if (session.InFlight.Length > 0)
         {
             var request = new EventBatch(key, session.InFlight, epoch, session.Sequence);
