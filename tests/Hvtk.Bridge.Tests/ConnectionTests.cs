@@ -153,6 +153,13 @@ public sealed class ConnectionTests
     private sealed class ReadinessGateHandler : HttpMessageHandler
     {
         private readonly Func<int, HttpResponseMessage> onReady;
+        public Func<int, HttpStatusCode>? OnSettings { get; init; }
+        public bool DisconnectOnce { get; init; }
+        public int SettingsCount;
+        public int EventCount;
+        public int SuccessfulSettings;
+        public int SettingsBeforeEvent;
+        public int PollCount;
         private int readyCount;
         private int syncCount;
 
@@ -181,10 +188,23 @@ public sealed class ConnectionTests
                     var sync = await request.Content!.ReadFromJsonAsync<SessionSyncRequest>(WireJson.Options, ct);
                     Synced.TrySetResult();
                     return Json(new SessionSyncResponse("key", "test", SessionEpoch: sync!.SessionEpoch));
+                case "/api/v1/events/batch":
+                    SettingsBeforeEvent = SuccessfulSettings;
+                    Interlocked.Increment(ref EventCount);
+                    return Json(new EventAck(1, 0));
                 case "/api/v1/commands":
+                    if (Interlocked.Increment(ref PollCount) == 1 && DisconnectOnce)
+                        throw new HttpRequestException("Restarted sidecar");
                     return Json(new CommandBatch("key", Array.Empty<ServerCommand>()));
                 case "/api/v1/social/settings":
+                    if (request.Method != HttpMethod.Put)
+                        return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
                     LastSettingsBody = await request.Content!.ReadAsStringAsync(ct);
+                    var attempt = Interlocked.Increment(ref SettingsCount);
+                    var status = OnSettings?.Invoke(attempt) ?? HttpStatusCode.OK;
+                    if (status != HttpStatusCode.OK)
+                        return new HttpResponseMessage(status);
+                    Interlocked.Increment(ref SuccessfulSettings);
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
                         Content = new StringContent(LastSettingsBody, System.Text.Encoding.UTF8, "application/json"),
@@ -200,25 +220,75 @@ public sealed class ConnectionTests
             new(HttpStatusCode.OK) { Content = JsonContent.Create(value, options: WireJson.Options) };
     }
 
-    [Fact]
-    public async Task UpdateSocialSettingsSendsPutWithExpectedJsonFields()
+    private static HttpResponseMessage Ready(int _) => new(HttpStatusCode.OK)
     {
-        var handler = new ReadinessGateHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        Content = JsonContent.Create(new ServerIdentity("hero-ai-server", "test", 1, "ready"), options: WireJson.Options),
+    };
+
+    [Fact]
+    public async Task FirstTickWaitsForSettingsAndRetriesTransientFailure()
+    {
+        var handler = new ReadinessGateHandler(Ready)
+        {
+            OnSettings = attempt => attempt == 1 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK,
+        };
         using var connection = new BridgeConnection(18420, _ => { }, handler);
+        var session = connection.EnterWorld(Campaign, Date, Player);
+        Assert.True(session.Enqueue(new DayTick(Date, Array.Empty<HeroSnapshot>())));
+        await WaitUntil(() => Volatile.Read(ref handler.EventCount) == 1);
+        Assert.True(handler.SettingsBeforeEvent > 0);
+        Assert.True(handler.SettingsCount >= 2);
+    }
 
-        var updated = await connection.UpdateSocialSettings(
-            new SocialSettings(
-                InteractionsPerHeroPerYear: 18,
-                SocialIntervalDays: 5,
-                MaxSwornSiblings: 5,
-                MaxRomanceAgeGap: 20,
-                AnnualDecayRatePercent: 0,
-                ConflictLevel: "HIGH"),
-            CancellationToken.None);
+    [Fact]
+    public async Task MissingSettingsRouteDoesNotBlockEventsOrRetryEachPoll()
+    {
+        var handler = new ReadinessGateHandler(Ready) { OnSettings = _ => HttpStatusCode.NotFound };
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+        var session = connection.EnterWorld(Campaign, Date, Player);
+        Assert.True(session.Enqueue(new DayTick(Date, Array.Empty<HeroSnapshot>())));
+        await WaitUntil(() => Volatile.Read(ref handler.PollCount) >= 2);
+        Assert.Equal(1, handler.EventCount);
+        Assert.Equal(1, handler.SettingsCount);
+        Assert.Equal(1, handler.SyncCount);
+    }
 
-        Assert.Equal(18, updated.InteractionsPerHeroPerYear);
-        Assert.Equal("HIGH", updated.ConflictLevel);
-        Assert.Contains("\"interactionsPerHeroPerYear\":18", handler.LastSettingsBody);
-        Assert.Contains("\"annualDecayRatePercent\":0", handler.LastSettingsBody);
+    [Fact]
+    public async Task ReconnectRestoresSettingsInTheSameWorld()
+    {
+        var handler = new ReadinessGateHandler(Ready) { DisconnectOnce = true };
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+        connection.EnterWorld(Campaign, Date, Player);
+        await WaitUntil(() => Volatile.Read(ref handler.PollCount) >= 2);
+        Assert.Equal(2, handler.SuccessfulSettings);
+    }
+
+    [Fact]
+    public async Task TickRefreshesSettingsEvenWhenRestartWasNotObserved()
+    {
+        var handler = new ReadinessGateHandler(Ready);
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+        connection.SetSocialSettings(new SocialSettings(SocialIntervalDays: 3));
+        var session = connection.EnterWorld(Campaign, Date, Player);
+        await WaitUntil(() => Volatile.Read(ref handler.PollCount) == 1);
+        Assert.True(session.Enqueue(new DayTick(Date, Array.Empty<HeroSnapshot>())));
+        await WaitUntil(() => Volatile.Read(ref handler.EventCount) == 1);
+        Assert.Equal(2, handler.SettingsBeforeEvent);
+        Assert.Contains("\"socialIntervalDays\":3", handler.LastSettingsBody);
+    }
+
+    [Fact]
+    public async Task LiveSettingsUsePutAndPreserveZeroDecay()
+    {
+        var handler = new ReadinessGateHandler(Ready);
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+        connection.EnterWorld(Campaign, Date, Player);
+        await WaitUntil(() => Volatile.Read(ref handler.SuccessfulSettings) == 1);
+        connection.SetSocialSettings(new SocialSettings(18, 5, 5, 20, 0, "HIGH"));
+        await WaitUntil(() => Volatile.Read(ref handler.SuccessfulSettings) == 2);
+        using var body = JsonDocument.Parse(handler.LastSettingsBody!);
+        Assert.Equal(18, body.RootElement.GetProperty("interactionsPerHeroPerYear").GetInt32());
+        Assert.Equal(0, body.RootElement.GetProperty("annualDecayRatePercent").GetInt32());
+        Assert.Equal("HIGH", body.RootElement.GetProperty("conflictLevel").GetString());
     }
 }

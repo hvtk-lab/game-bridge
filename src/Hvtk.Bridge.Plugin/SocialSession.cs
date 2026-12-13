@@ -21,9 +21,6 @@ public sealed class SocialSession
     public Task<SocialJournal> ReadJournal(string? heroId, string[]? participantIds, CancellationToken cancellationToken) =>
         connection.ReadJournal(world, heroId, cancellationToken, participantIds);
 
-    public Task<SocialSettings> UpdateSettings(SocialSettings settings, CancellationToken cancellationToken) =>
-        connection.UpdateSocialSettings(settings, cancellationToken);
-
     public RelationMetrics? ReadMetrics(string heroId) =>
         CanPresent && GameWorld.FindHero(heroId) is { AMPFPDCFKML: not null } npc
             ? NativeMetrics.Read(npc, PlayerId)
