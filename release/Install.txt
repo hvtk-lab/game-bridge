@@ -1,17 +1,18 @@
 Heroes Have Souls — Workshop package for Windows
 
-Prerequisites: the compatible game build, BepInEx IL2CPP, TKUIKit, and
-a Java 21 runtime. See release.json for the locked game and mod versions.
-Set JAVA_HOME or put Java 21 on PATH.
+Prerequisites: the compatible game build, BepInEx IL2CPP, and TKUIKit.
+No separate Java installation is required; the Windows x64 Java 21 runtime
+is bundled under sidecar/runtime. See release.json for locked versions.
 
-1. With the game closed, copy this package's BepInEx/plugins DLLs into
-   the game's BepInEx/plugins directory. Keep TKUIKit installed.
-2. Keep the sidecar/bin and sidecar/lib directories together. Start
-   sidecar/bin/hero-ai-server.bat and leave it running while playing.
+1. Subscribe in Steam Workshop or extract this package as a single mod folder
+   containing ModInfo.json, tkplugin.json, Plugins/, and sidecar/.
+   Keep TKUIKit (界面前置) installed and enabled.
+2. When launching the game, Hvtk.Sidecar.Host.dll automatically starts and
+   stops sidecar/bin/hero-ai-server.bat using the bundled runtime.
 3. Load a campaign and press Alt+U to open Social UI. With TKManager
    enabled, you can also use Open in F10. The Auto language setting follows
    the game's language. Select Tiếng Việt when using ToMeoCam.
 
-For updates, close both the game and sidecar first. Replace the DLLs
-and the sidecar distribution together. The server stores campaign data
-separately from the package in the current user's application data.
+For updates or uninstallation, close the game first so the sidecar stops
+cleanly. The server stores campaign data separately from the package in
+the current user's application data.

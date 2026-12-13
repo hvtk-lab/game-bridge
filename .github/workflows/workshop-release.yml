@@ -63,7 +63,7 @@ jobs:
         run: |
           $package = Join-Path $env:RUNNER_TEMP "hvtk-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT/$env:WORKSHOP_ZIP"
           ./release/Build-Workshop.ps1 -InputDirectory "$env:RUNNER_TEMP/inputs-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" -GameRoot $env:HVTK_GAME_ROOT -SourceRef $env:GITHUB_REF -Package $package
-          ./release/Test-Workshop.ps1 -Package $package -SourceRef $env:GITHUB_REF -SourceCommit $env:GITHUB_SHA
+          ./release/Test-Workshop.ps1 -Package $package -SourceRef $env:GITHUB_REF -SourceCommit $env:GITHUB_SHA -SmokeTest
           "path=$package" >> $env:GITHUB_OUTPUT
           "artifact=workshop-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
       - name: Sign provenance for the exact ZIP
@@ -104,7 +104,7 @@ jobs:
             --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/workshop-release.yml" `
             --source-ref $env:GITHUB_REF --source-digest $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw 'Workshop provenance verification failed.' }
-          ./release/Test-Workshop.ps1 -Package $zip -SourceRef $env:GITHUB_REF -SourceCommit $env:GITHUB_SHA
+          ./release/Test-Workshop.ps1 -Package $zip -SourceRef $env:GITHUB_REF -SourceCommit $env:GITHUB_SHA -SmokeTest
           $prerelease = if ($env:GITHUB_REF_NAME.Contains('-')) { 'true' } else { 'false' }
           gh release create $env:GITHUB_REF_NAME $zip --repo $env:GITHUB_REPOSITORY --verify-tag --draft --generate-notes --prerelease=$prerelease
           if ($LASTEXITCODE -ne 0) { throw 'Could not stage the verified ZIP as a draft release.' }
