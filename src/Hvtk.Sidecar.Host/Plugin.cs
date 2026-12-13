@@ -6,7 +6,7 @@ using Hvtk.Bridge;
 
 namespace Hvtk.Sidecar.Host;
 
-[BepInPlugin(Id, "HVTK Sidecar Host", "0.1.0")]
+[BepInPlugin(Id, "HVTK Sidecar Host", "0.2.0")]
 public sealed class Plugin : BasePlugin
 {
     public const string Id = "io.github.hvtklab.hero-sidecar-host";
