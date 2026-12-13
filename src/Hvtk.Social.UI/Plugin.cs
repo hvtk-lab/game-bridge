@@ -10,7 +10,7 @@ using BridgePlugin = Hvtk.Bridge.Game.Plugin;
 
 namespace Hvtk.Social.UI;
 
-[BepInPlugin(Id, "HVTK Social UI", "0.1.0")]
+[BepInPlugin(Id, "HVTK Social UI", "0.2.0")]
 [BepInDependency(BridgePlugin.Id)]
 [BepInDependency("paulgao.tkuikit")]
 public sealed class Plugin : BasePlugin
