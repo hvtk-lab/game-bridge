@@ -2,23 +2,18 @@ changelog:
   exclude:
     labels:
       - skip-changelog
-      - ignore-for-release
   categories:
-    - title: Features
+    - title: New
       labels:
         - enhancement
         - feat
-    - title: Bug Fixes
+    - title: Changed
+      labels:
+        - change
+    - title: Fixed
       labels:
         - bug
         - fix
-    - title: Build & Packaging
-      labels:
-        - build
-        - ci
-    - title: Documentation
-      labels:
-        - documentation
-    - title: Other Changes
+    - title: Other
       labels:
         - "*"
