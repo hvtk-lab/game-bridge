@@ -15,6 +15,7 @@ public sealed class SocialSession
 
     public string PlayerId { get; }
     public IReadOnlyList<(HeroRef Hero, bool InPlayerCircle)> Roster { get; internal set; } = Array.Empty<(HeroRef, bool)>();
+    public BridgeConnectionState ConnectionState => connection.State;
     public bool CanPresent => Plugin.ActiveSocialSession == this && GameWorld.CanShowSocialUi();
 
     public Task<SocialJournal> ReadJournal(string? heroId, string[]? participantIds, CancellationToken cancellationToken) =>

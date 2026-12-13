@@ -16,6 +16,7 @@ internal sealed class SocialWindow
     private readonly Func<string?, string[]?, CancellationToken, Task<SocialJournal>> read;
     private readonly string[] playerCircleIds;
     private readonly Func<string, RelationMetrics?> readNativeMetrics;
+    private readonly Func<BridgeConnectionState> readConnectionState;
     private readonly IReadOnlyDictionary<string, string> names;
     private readonly Func<string> languageLabel;
     private readonly Action changeLanguage;
@@ -24,7 +25,9 @@ internal sealed class SocialWindow
     private InputField? search;
     private Text? factionButtonLabel;
     private Text content = null!;
+    private Text statusLabel = null!;
     private Text pageLabel = null!;
+    private BridgeConnectionState lastConnectionState;
     private Button previous = null!;
     private Button next = null!;
     private Button[] heroButtons = Array.Empty<Button>();
@@ -46,6 +49,7 @@ internal sealed class SocialWindow
         string playerId,
         Func<string?, string[]?, CancellationToken, Task<SocialJournal>> read,
         Func<string, RelationMetrics?> readNativeMetrics,
+        Func<BridgeConnectionState> readConnectionState,
         SocialLanguage language,
         Func<string> languageLabel,
         Action changeLanguage)
@@ -53,6 +57,7 @@ internal sealed class SocialWindow
         this.language = language;
         this.languageLabel = languageLabel;
         this.changeLanguage = changeLanguage;
+        this.readConnectionState = readConnectionState;
         roster = heroes.Select(entry => (entry.Hero, entry.InPlayerCircle, Fold(entry.Hero.Name))).ToArray();
         SortRoster();
         names = roster.ToDictionary(entry => entry.Hero.HeroId, entry => entry.Hero.Name, StringComparer.Ordinal);
@@ -84,7 +89,9 @@ internal sealed class SocialWindow
             else
             {
                 _ = completed.Exception;
-                error = language.Text("failed");
+                error = readConnectionState() == BridgeConnectionState.Incompatible
+                    ? language.Text("status.incompatible")
+                    : language.Text("failed");
             }
             request = null;
             requestCancellation?.Dispose();
@@ -92,6 +99,12 @@ internal sealed class SocialWindow
             if (journalTab)
                 LayoutJournal();
             Render();
+        }
+        var currentState = readConnectionState();
+        if (currentState != lastConnectionState)
+        {
+            lastConnectionState = currentState;
+            statusLabel.text = ConnectionStatusText(currentState);
         }
         return true;
     }
@@ -125,6 +138,8 @@ internal sealed class SocialWindow
         Button(language.Text("journal"), 164, 72, 128, () => SwitchTab(true));
         Button(language.Text("close"), 1102, 72, 104, Close);
         Button(languageLabel(), 304, 72, 220, changeLanguage);
+        statusLabel = Label("", 540, 77, 544, 28, 16);
+        statusLabel.alignment = TextAnchor.MiddleRight;
 
         if (journalTab)
         {
@@ -279,6 +294,8 @@ internal sealed class SocialWindow
         next.interactable = page + 1 < pages;
 
         var status = request != null ? language.Text("loading") : error;
+        lastConnectionState = readConnectionState();
+        statusLabel.text = ConnectionStatusText(lastConnectionState);
         if (journalTab)
         {
             content.text = status ?? (journalPages.Count == 0 ? language.Text("noEvents") : journalPages[page]);
@@ -351,6 +368,14 @@ internal sealed class SocialWindow
         var comparer = StringComparer.Create(language.Culture, true);
         Array.Sort(roster, (left, right) => comparer.Compare(left.Hero.Name, right.Hero.Name));
     }
+
+    private string ConnectionStatusText(BridgeConnectionState connectionState) => connectionState switch
+    {
+        BridgeConnectionState.Connected => language.Text("status.connected"),
+        BridgeConnectionState.Incompatible => language.Text("status.incompatible"),
+        BridgeConnectionState.Unavailable => language.Text("status.unavailable"),
+        _ => language.Text("status.connecting"),
+    };
 
     private string DescribeMetrics(RelationMetrics metrics)
     {

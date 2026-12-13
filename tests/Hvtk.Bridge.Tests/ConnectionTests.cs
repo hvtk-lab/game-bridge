@@ -40,6 +40,51 @@ public sealed class ConnectionTests
         Assert.Empty(session.PendingCommands());
         await handler.AckRetried.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Empty(session.PendingCommands());
+        await WaitUntil(() => connection.State == BridgeConnectionState.Connected);
+    }
+
+    [Fact]
+    public async Task IncompatibleReadinessBlocksSyncAndReportsIncompatibleState()
+    {
+        var handler = new ReadinessGateHandler(
+            _ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ServerIdentity("hero-ai-server", "0.2.0", 2, "ready"), options: WireJson.Options),
+            });
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+        connection.EnterWorld(Campaign, Date, Player);
+
+        await handler.Probed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await WaitUntil(() => connection.State == BridgeConnectionState.Incompatible);
+        Assert.Equal(0, handler.SyncCount);
+    }
+
+    [Fact]
+    public async Task BridgeRetriesReadinessIndependentlyBeforeSyncing()
+    {
+        var attempts = 0;
+        var handler = new ReadinessGateHandler(_ =>
+        {
+            if (Interlocked.Increment(ref attempts) < 3)
+                throw new HttpRequestException("Sidecar starting");
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ServerIdentity("hero-ai-server", "0.2.0", 1, "ready"), options: WireJson.Options),
+            };
+        });
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+        connection.EnterWorld(Campaign, Date, Player);
+
+        await handler.Synced.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await WaitUntil(() => connection.State == BridgeConnectionState.Connected);
+        Assert.True(attempts >= 3);
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!condition())
+            await Task.Delay(20, timeout.Token);
     }
 
     private static async Task<ServerCommand> WaitForCommand(WorldSession session)
@@ -65,6 +110,8 @@ public sealed class ConnectionTests
         {
             switch (request.RequestUri!.AbsolutePath)
             {
+                case "/ready":
+                    return Json(new ServerIdentity("hero-ai-server", "test", 1, "ready"));
                 case "/api/v1/session/sync":
                     var sync = await request.Content!.ReadFromJsonAsync<SessionSyncRequest>(WireJson.Options, ct);
                     return Json(new SessionSyncResponse("key", "test", SessionEpoch: sync!.SessionEpoch));
@@ -94,6 +141,48 @@ public sealed class ConnectionTests
                         ? Array.Empty<ServerCommand>()
                         : new ServerCommand[] { new AdjustRelationMetrics("cmd", new HeroPair("a", "b")) };
                     return Json(new CommandBatch("key", commands));
+                default:
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+        }
+
+        private static HttpResponseMessage Json<T>(T value) =>
+            new(HttpStatusCode.OK) { Content = JsonContent.Create(value, options: WireJson.Options) };
+    }
+
+    private sealed class ReadinessGateHandler : HttpMessageHandler
+    {
+        private readonly Func<int, HttpResponseMessage> onReady;
+        private int readyCount;
+        private int syncCount;
+
+        public ReadinessGateHandler(Func<int, HttpResponseMessage> onReady) => this.onReady = onReady;
+
+        public int SyncCount => Volatile.Read(ref syncCount);
+        public TaskCompletionSource Probed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Synced { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            switch (request.RequestUri!.AbsolutePath)
+            {
+                case "/ready":
+                    var count = Interlocked.Increment(ref readyCount);
+                    try
+                    {
+                        return onReady(count);
+                    }
+                    finally
+                    {
+                        Probed.TrySetResult();
+                    }
+                case "/api/v1/session/sync":
+                    Interlocked.Increment(ref syncCount);
+                    var sync = await request.Content!.ReadFromJsonAsync<SessionSyncRequest>(WireJson.Options, ct);
+                    Synced.TrySetResult();
+                    return Json(new SessionSyncResponse("key", "test", SessionEpoch: sync!.SessionEpoch));
+                case "/api/v1/commands":
+                    return Json(new CommandBatch("key", Array.Empty<ServerCommand>()));
                 default:
                     return new HttpResponseMessage(HttpStatusCode.NotFound);
             }

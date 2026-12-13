@@ -17,6 +17,9 @@ internal sealed class BridgeHttpClient : IDisposable
         };
     }
 
+    public Task<SidecarProbe> ProbeReady(CancellationToken ct) =>
+        SidecarReadiness.ProbeAsync(client, ct);
+
     public Task<SessionSyncResponse> Sync(SessionSyncRequest request, CancellationToken ct) =>
         Send<SessionSyncResponse>(HttpMethod.Post, "/api/v1/session/sync", request, ct);
 

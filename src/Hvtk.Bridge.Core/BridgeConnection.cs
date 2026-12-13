@@ -10,6 +10,11 @@ public sealed class BridgeConnection : IDisposable
     private readonly Action<string> log;
     private WorldSession? current;
     private long lastEpoch;
+    private int state = (int)BridgeConnectionState.Connecting;
+
+    public BridgeConnectionState State => (BridgeConnectionState)Volatile.Read(ref state);
+
+    private void SetState(BridgeConnectionState next) => Volatile.Write(ref state, (int)next);
 
     public BridgeConnection(int port, Action<string> log, HttpMessageHandler? handler = null)
     {
@@ -76,6 +81,7 @@ public sealed class BridgeConnection : IDisposable
                 try
                 {
                     await Pump(session, ct).ConfigureAwait(false);
+                    SetState(BridgeConnectionState.Connected);
                     if (lastError != null)
                         log("Social sidecar connection restored.");
                     lastError = null;
@@ -88,14 +94,26 @@ public sealed class BridgeConnection : IDisposable
                 {
                     session.SyncRequest = session.SyncRequest with { SessionEpoch = NextEpoch(failure.CurrentEpoch.Value) };
                 }
+                catch (BridgeHttpFailure failure) when (failure.Code is "unsupported_protocol" or "incompatible_server")
+                {
+                    SetState(BridgeConnectionState.Incompatible);
+                    if (lastError != failure.Message)
+                        log($"Social sidecar incompatible: {failure.Message}");
+                    lastError = failure.Message;
+                    try { await Task.Delay(backoff, ct).ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+                    backoff = Math.Min(10_000, backoff * 2);
+                }
                 catch (BridgeHttpFailure failure) when (failure.Code == "session_required" || failure.Status == HttpStatusCode.NotFound)
                 {
+                    SetState(BridgeConnectionState.Unavailable);
                     session.ResetConnection();
                     await Task.Delay(backoff, lifetime).ConfigureAwait(false);
                     backoff = Math.Min(10_000, backoff * 2);
                 }
                 catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or BridgeHttpFailure)
                 {
+                    SetState(BridgeConnectionState.Unavailable);
                     if (lastError != ex.Message)
                         log($"Social sidecar unavailable: {ex.Message}");
                     lastError = ex.Message;
@@ -117,10 +135,23 @@ public sealed class BridgeConnection : IDisposable
         var epoch = session.SyncRequest.SessionEpoch!.Value;
         if (session.CampaignKey is not { } key)
         {
+            var probe = await http.ProbeReady(ct).ConfigureAwait(false);
+            if (probe.Result == SidecarProbeResult.Incompatible)
+            {
+                SetState(BridgeConnectionState.Incompatible);
+                throw new BridgeHttpFailure(HttpStatusCode.Conflict, "incompatible_server", null);
+            }
+            if (probe.Result == SidecarProbeResult.Unreachable)
+            {
+                SetState(BridgeConnectionState.Unavailable);
+                throw new HttpRequestException(probe.Detail);
+            }
+
             var response = await http.Sync(session.SyncRequest, ct).ConfigureAwait(false);
             if (response.SessionEpoch != epoch || string.IsNullOrWhiteSpace(response.CampaignKey))
                 throw new JsonException("The server does not support Social Engine session retries.");
             key = session.CampaignKey = response.CampaignKey;
+            SetState(BridgeConnectionState.Connected);
             log($"Social campaign connected ({response.ServerVersion}).");
         }
 
