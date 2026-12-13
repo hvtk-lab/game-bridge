@@ -34,17 +34,33 @@ if ((Invoke-Native dotnet @('--version')).Trim() -ne $inputs.dotnetSdk) {
     throw "Expected .NET SDK $($inputs.dotnetSdk)."
 }
 $uiProject = Join-Path $bridge 'src/Hvtk.Social.UI/Hvtk.Social.UI.csproj'
+$hostProject = Join-Path $bridge 'src/Hvtk.Sidecar.Host/Hvtk.Sidecar.Host.csproj'
 Invoke-Native dotnet @('test', (Join-Path $bridge 'tests/Hvtk.Bridge.Tests'), "-p:ContractFixtures=$($verified.Fixtures)", '-c', 'Release')
 Invoke-Native dotnet @('build', $uiProject, '-c', 'Release', '-p:ContinuousIntegrationBuild=true', "-p:GameRoot=$GameRoot")
+Invoke-Native dotnet @('build', $hostProject, '-c', 'Release', '-p:ContinuousIntegrationBuild=true', "-p:GameRoot=$GameRoot")
 $files = [ordered]@{}
 $uiOutput = Join-Path (Split-Path -Parent $uiProject) 'bin/Release/net6.0'
+$hostOutput = Join-Path (Split-Path -Parent $hostProject) 'bin/Release/net6.0'
 foreach ($name in @('Hvtk.Bridge.Core.dll', 'Hvtk.Bridge.Plugin.dll', 'Hvtk.Social.UI.dll')) {
-    $files["BepInEx/plugins/$name"] = Join-Path $uiOutput $name
+    $files["Plugins/$name"] = Join-Path $uiOutput $name
 }
+$files['Plugins/Hvtk.Sidecar.Host.dll'] = Join-Path $hostOutput 'Hvtk.Sidecar.Host.dll'
+$files['ModInfo.json'] = Join-Path $PSScriptRoot 'ModInfo.json'
+$files['tkplugin.json'] = Join-Path $PSScriptRoot 'tkplugin.json'
 $files['sidecar/bin/hero-ai-server.bat'] = Join-Path $sidecar 'bin/hero-ai-server.bat'
 $libraries = Get-ChildItem -LiteralPath (Join-Path $sidecar 'lib') -File -Filter '*.jar' | Sort-Object Name
 if (!$libraries) { throw 'The sidecar did not produce a JAR distribution.' }
 foreach ($jar in $libraries) { $files["sidecar/lib/$($jar.Name)"] = $jar.FullName }
+$runtimeRoot = Join-Path $sidecar 'runtime'
+if (!(Test-Path -LiteralPath (Join-Path $runtimeRoot 'bin/java.exe')) -or
+    !(Test-Path -LiteralPath (Join-Path $runtimeRoot 'legal/java.base/LICENSE'))) {
+    throw 'The sidecar distribution is missing its bundled Windows Java runtime or legal notices.'
+}
+$runtimeFiles = Get-ChildItem -LiteralPath $runtimeRoot -Recurse -File | Sort-Object FullName
+foreach ($file in $runtimeFiles) {
+    $relative = [IO.Path]::GetRelativePath($runtimeRoot, $file.FullName).Replace('\', '/')
+    $files["sidecar/runtime/$relative"] = $file.FullName
+}
 foreach ($repo in @('game-bridge', 'hero-ai-server', 'hero-ai-contract')) {
     $files["licenses/$repo.txt"] = Join-Path $bridge 'LICENSE'
 }

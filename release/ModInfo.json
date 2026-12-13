@@ -1,0 +1,10 @@
+[
+  {
+    "TKEditor": "20260923C",
+    "Date": "2026-12-13 00:00:00",
+    "Creator": "HVTK Lab",
+    "name": "Heroes Have Souls (Tình Nghĩa Giang Hồ)",
+    "remark": "Local AI social engine and in-game social journal (Alt+U / TKManager F10). Bundles its own Windows x64 Java 21 runtime; requires TKUIKit (界面前置) and BepInEx IL2CPP. Campaign data is stored separately from the Workshop folder.",
+    "strIDEnd": "hvtk1"
+  }
+]
