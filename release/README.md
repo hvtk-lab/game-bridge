@@ -5,6 +5,7 @@ The release workflow stages one asset per tag, for example `heroes-have-souls-0.
 ## Runner setup
 
 - Use a dedicated Windows x64 self-hosted release runner with the `hvtk-workshop-release` label. Keep it outside the pool used for PRs. Restrict access to the reviewed release workflow, or register a disposable runner only for an approved tag run. A label alone does not restrict access.
+- Run `./release/Start-ReleaseRunner.ps1` locally to register and launch a disposable `--ephemeral` runner against an approved tag run.
 - Create the `workshop-release` environment and restrict deployment and creation of `v*` tags to repository admins. Configure runner access before creating a release tag.
 - Install the .NET SDK pinned in [inputs.json](inputs.json), PowerShell 7.2+ and GitHub CLI with support for attestation verification. Building the package no longer requires Java or Gradle. Install the locked game build, BepInEx IL2CPP and TKUIKit from approved sources, generate the IL2CPP references, then set `HVTK_GAME_ROOT` to that installation. The build checks reference hashes and keeps the game, interop, and TKUIKit files out of the ZIP.
 - Update the lock file through review when changing upstream releases, supported game inputs, or toolchains. Players use the bundled `sidecar/runtime` Java 21 runtime and their own BepInEx/TKUIKit installation.
