@@ -5,9 +5,9 @@
     "sha256": "36e2cf27b5af6df0be401929db47f9b4164bc0140b120d86a65d96376986e1ae"
   },
   "server": {
-    "version": "0.2.0-beta01",
-    "commit": "fb0713e58c8ed923c9c2a2af9642efc97cfa1bfe",
-    "sha256": "c14f929371c0df432905446dcec534d0f1e5920bc61c95c5958582cc8823ff8f"
+    "version": "1.0.0-beta01",
+    "commit": "fbc5c705ded6eefdd3bd767257626ec002fca04a",
+    "sha256": "3799111f1626c596fa3358691ca5264893769ad244abb1f125f19e2675c4c19b"
   },
   "dotnetSdk": "10.0.404",
   "javaRuntime": 21,
