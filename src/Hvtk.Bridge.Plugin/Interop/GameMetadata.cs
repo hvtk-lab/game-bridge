@@ -2,7 +2,7 @@ using Hvtk.Bridge.Wire;
 using System.Globalization;
 using System.Text.Json;
 
-namespace Hvtk.Bridge.Game;
+namespace Hvtk.Bridge.Game.Interop;
 
 internal sealed record HeroMetadata(
     string Name,
