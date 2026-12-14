@@ -3,7 +3,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
-using Hvtk.Bridge.Game;
+using Hvtk.Bridge.Game.Lifecycle;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using BridgePlugin = Hvtk.Bridge.Game.Plugin;

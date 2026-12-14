@@ -2,7 +2,7 @@ using Hvtk.Bridge.Game.Commands;
 using Hvtk.Bridge.Game.Interop;
 using Hvtk.Bridge.Wire;
 using Hvtk.Bridge.Sync;
-namespace Hvtk.Bridge.Game;
+namespace Hvtk.Bridge.Game.Lifecycle;
 
 // Accessed by the optional Social UI on the game thread.
 public sealed class SocialSession
@@ -20,7 +20,9 @@ public sealed class SocialSession
     public string PlayerId { get; }
     public IReadOnlyList<(HeroRef Hero, bool InPlayerCircle)> Roster { get; internal set; } = Array.Empty<(HeroRef, bool)>();
     public BridgeConnectionState ConnectionState => connection.State;
-    public bool CanPresent => Plugin.ActiveSocialSession == this && WorldInterop.CanShowSocialUi();
+    private bool active = true;
+    internal void Invalidate() => active = false;
+    public bool CanPresent => active && WorldInterop.CanShowSocialUi();
 
     public Task<SocialJournal> ReadJournal(string? heroId, string[]? participantIds, CancellationToken cancellationToken) =>
         connection.ReadJournal(world, heroId, cancellationToken, participantIds);
