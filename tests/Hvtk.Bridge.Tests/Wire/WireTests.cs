@@ -1,3 +1,4 @@
+using Hvtk.Bridge.Wire;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;

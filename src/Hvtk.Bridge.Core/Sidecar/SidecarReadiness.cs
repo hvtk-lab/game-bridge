@@ -1,9 +1,10 @@
+using Hvtk.Bridge.Wire;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text.Json;
 
-namespace Hvtk.Bridge;
+namespace Hvtk.Bridge.Sidecar;
 
 public enum SidecarProbeResult
 {
@@ -13,14 +14,6 @@ public enum SidecarProbeResult
 }
 
 public readonly record struct SidecarProbe(SidecarProbeResult Result, ServerIdentity? Identity, string Detail);
-
-public enum BridgeConnectionState
-{
-    Connecting,
-    Connected,
-    Incompatible,
-    Unavailable,
-}
 
 public static class SidecarReadiness
 {

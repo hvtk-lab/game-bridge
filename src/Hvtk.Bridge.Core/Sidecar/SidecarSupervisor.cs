@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Hvtk.Bridge;
+namespace Hvtk.Bridge.Sidecar;
 
 public enum SidecarHostState
 {

@@ -1,3 +1,5 @@
+using Hvtk.Bridge.Wire;
+using Hvtk.Bridge.Sync;
 namespace Hvtk.Bridge.Game;
 
 // Accessed by the optional Social UI on the game thread.

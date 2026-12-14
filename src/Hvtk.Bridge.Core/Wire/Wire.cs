@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Hvtk.Bridge;
+namespace Hvtk.Bridge.Wire;
 
 public sealed record GameDate(int Year, int Month, int Day)
 {

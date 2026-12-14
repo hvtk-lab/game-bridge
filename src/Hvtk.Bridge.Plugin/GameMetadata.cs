@@ -1,3 +1,4 @@
+using Hvtk.Bridge.Wire;
 using System.Globalization;
 using System.Text.Json;
 

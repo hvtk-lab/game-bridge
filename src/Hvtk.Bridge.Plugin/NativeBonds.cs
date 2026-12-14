@@ -1,3 +1,4 @@
+using Hvtk.Bridge.Wire;
 using System.Reflection;
 using NativeList = Il2CppSystem.Collections.Generic.List<string>;
 using NativeBondList = Il2CppSystem.Collections.Generic.List<BLMMJJOKCIG>;

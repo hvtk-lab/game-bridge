@@ -1,3 +1,4 @@
+using Hvtk.Bridge.Wire;
 namespace Hvtk.Bridge.Game;
 
 internal sealed class GameWorld

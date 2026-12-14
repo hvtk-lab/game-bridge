@@ -1,4 +1,5 @@
-namespace Hvtk.Bridge;
+using Hvtk.Bridge.Wire;
+namespace Hvtk.Bridge.Sync;
 
 public sealed class WorldSession
 {

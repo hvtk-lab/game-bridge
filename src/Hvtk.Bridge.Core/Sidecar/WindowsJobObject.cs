@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Hvtk.Bridge;
+namespace Hvtk.Bridge.Sidecar;
 
 public sealed class WindowsJobObject : IDisposable
 {

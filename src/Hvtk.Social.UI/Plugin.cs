@@ -1,8 +1,8 @@
+using Hvtk.Bridge.Wire;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
-using Hvtk.Bridge;
 using Hvtk.Bridge.Game;
 using UnityEngine;
 using UnityEngine.EventSystems;

@@ -1,3 +1,5 @@
+using Hvtk.Bridge.Wire;
+using Hvtk.Bridge.Sync;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
