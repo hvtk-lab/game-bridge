@@ -1,3 +1,4 @@
+using Hvtk.Bridge.Game.Commands;
 using Hvtk.Bridge.Game.Interop;
 using Hvtk.Bridge.Wire;
 using Hvtk.Bridge.Sync;
@@ -37,5 +38,5 @@ public sealed class SocialSession
         world.PendingCommands().OfType<PromptPlayerChoice>().Any(command => command.CommandId == prompt.CommandId) &&
         WorldInterop.Date() is { } date && world.Enqueue(new PlayerDecision(prompt.CommandId, index, date));
 
-    public static string Render(LocalizedText text) => Plugin.Render(text);
+    public static string Render(LocalizedText text) => NotificationRenderer.Render(text);
 }

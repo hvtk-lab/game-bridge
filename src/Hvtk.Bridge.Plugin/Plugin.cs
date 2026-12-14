@@ -1,3 +1,5 @@
+using Hvtk.Bridge.Game.Capture;
+using Hvtk.Bridge.Game.Commands;
 using Hvtk.Bridge.Wire;
 using Hvtk.Bridge.Sync;
 using BepInEx;
@@ -14,7 +16,7 @@ public sealed class Plugin : BasePlugin
     public const string Id = "io.github.hvtklab.hero-social-bridge";
     private static Plugin? instance;
 
-    private readonly HashSet<(IntPtr Pointer, GameDate Date, int Side)> reportedBattles = new();
+    private readonly BattleEventCapturer battles = new();
     private ConfigEntry<string> scenario = null!;
     private ConfigEntry<string> branch = null!;
     private BridgeConnection? connection;
@@ -26,7 +28,7 @@ public sealed class Plugin : BasePlugin
     private IntPtr playerPointer;
     private string? playerId;
     private SocialSession? socialSession;
-    private SnapshotCapture? capture;
+    private SnapshotCapturer? capture;
     private long nextFrame;
     private bool frameSeen;
     private string? startupWait;
@@ -48,7 +50,7 @@ public sealed class Plugin : BasePlugin
         branch = settings.Bind("Campaign", "BranchId", "", "Optional identifier for otherwise identical campaigns.");
         connection = new BridgeConnection(port, message => Log.LogInfo(message));
         BindSimulationSettings(connection);
-        loadingMetadata = Task.Run(() => GameMetadata.Read(Paths.GameRootPath, message => Log.LogWarning(message)));
+        loadingMetadata = Task.Run(() => GameMetadataReader.Read(Paths.GameRootPath, message => Log.LogWarning(message)));
         instance = this;
 
         GameVersionInterop.Install(new Harmony(Id), Log, FramePostfix, LoadPostfix, ReportBattle);
@@ -181,16 +183,17 @@ public sealed class Plugin : BasePlugin
                 socialSession = new SocialSession(connection, session, playerId);
                 startupWait = null;
                 Log.LogInfo($"Social Bridge EnterWorld completed for {date.Year}-{date.Month:D2}-{date.Day:D2}; campaign sync queued.");
-                capture = new SnapshotCapture(date, ids);
+                capture = new SnapshotCapturer(date, ids);
             }
 
             stage = "processing the active world";
             if (observedDate != date)
-                reportedBattles.RemoveWhere(battle => battle.Date.GameDay < date.GameDay - 1);
+                battles.Prune(date);
             observedDate = date;
             CollectSnapshot(date, player);
             if (WorldInterop.CanShowSocialUi())
-                ApplyPending(session, player, date);
+                CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
+                    session.AppliedCommand, session.UnavailableCommand, Log.LogWarning);
             previousFrameError = null;
         }
         catch (Exception ex)
@@ -221,42 +224,18 @@ public sealed class Plugin : BasePlugin
         if (sentDate == date)
             return;
         if (capture?.Date != date)
-            capture = new SnapshotCapture(date, WorldInterop.RosterIds());
+            capture = new SnapshotCapturer(date, WorldInterop.RosterIds());
 
-        var current = capture;
-        var playerFaction = player.Faction;
-        var end = Math.Min(current.Index + 48, current.Ids.Count);
-        while (current.Index < end)
-        {
-            var id = current.Ids[current.Index++];
-            if (game!.Heroes.Snapshot(id, playerId!) is { } snapshot)
-            {
-                current.Heroes.Add(snapshot);
-                if (id != playerId)
-                    current.SocialRoster.Add((new HeroRef(id, snapshot.Name, snapshot.FactionId),
-                        HeroInterop.IsInPlayerCircle(snapshot, playerFaction)));
-            }
-        }
-        if (current.Index != current.Ids.Count)
+        if (!capture.Advance(game!.Heroes, playerId!, player))
             return;
-        if (current.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, current.Heroes)))
+        if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, capture.Heroes)))
         {
             sentDate = date;
-            socialSession!.Roster = current.SocialRoster.AsReadOnly();
+            socialSession!.Roster = capture.SocialRoster.AsReadOnly();
         }
         capture = null;
         if (sentDate != date)
             nextFrame = Environment.TickCount64 + 1_000;
-    }
-
-    private sealed class SnapshotCapture
-    {
-        public SnapshotCapture(GameDate date, List<string> ids) { Date = date; Ids = ids; }
-        public GameDate Date { get; }
-        public List<string> Ids { get; }
-        public List<HeroSnapshot> Heroes { get; } = new();
-        public List<(HeroRef Hero, bool InPlayerCircle)> SocialRoster { get; } = new();
-        public int Index { get; set; }
     }
 
     private void LeaveWorld()
@@ -267,7 +246,7 @@ public sealed class Plugin : BasePlugin
         observedDate = null;
         sentDate = null;
         capture = null;
-        reportedBattles.Clear();
+        battles.Clear();
     }
 
     public static SocialSession? ActiveSocialSession => instance?.socialSession;
@@ -276,94 +255,15 @@ public sealed class Plugin : BasePlugin
     {
         try
         {
-            if (session == null || battle == null ||
-                battle.Pointer == IntPtr.Zero || winner < 0 || winner >= battle.SideCount || WorldInterop.Date() is not { } date)
+            if (session == null)
                 return;
-            if (WorldInterop.Player?.Pointer != playerPointer || (observedDate != null && date.GameDay < observedDate.GameDay))
-                return;
-            foreach (var (side, ids) in battle.Participants())
-            {
-                if (!reportedBattles.Add((battle.Pointer, date, side)))
-                    continue;
-                if (!session.Enqueue(new BattleEnded(date, battle.CityId, battle.CityName,
-                        side == winner, ids.OrderBy(id => id, StringComparer.Ordinal).ToArray())))
+            foreach (var item in battles.Capture(battle, winner, playerPointer, observedDate))
+                if (!session.Enqueue(item))
                     Log.LogWarning("Social Bridge outbox full. A battle event was dropped.");
-            }
         }
         catch (Exception ex)
         {
             Log.LogWarning($"Social Bridge battle capture failed: {ex.Message}");
         }
-    }
-
-    private void ApplyPending(WorldSession world, PlayerHandle player, GameDate date)
-    {
-        var remaining = 4;
-        foreach (var command in world.PendingCommands())
-        {
-            try
-            {
-                if (command is PromptPlayerChoice prompt)
-                {
-                    if (prompt.Choices.Count == 0)
-                        throw new InvalidOperationException("The social prompt has no choices.");
-                    continue;
-                }
-                if (command is UnknownCommand unknown)
-                {
-                    world.UnavailableCommand(command.CommandId);
-                    Log.LogWarning($"Social Bridge received an unsupported command: {unknown.Type}");
-                    continue;
-                }
-                var applied = command switch
-                {
-                    AdjustRelationMetrics adjust => ApplyMetrics(adjust, player.Id),
-                    SetRelation relation => ApplyRelation(relation),
-                    ShowNotification notice => Notify(notice),
-                    _ => false,
-                };
-                if (!applied)
-                    continue;
-                world.AppliedCommand(command.CommandId, date.GameDay);
-            }
-            catch (Exception ex)
-            {
-                world.UnavailableCommand(command.CommandId);
-                Log.LogWarning($"Social command {command.CommandId} needs attention: {ex.Message}");
-            }
-            if (--remaining == 0)
-                break;
-        }
-    }
-
-    private static bool ApplyMetrics(AdjustRelationMetrics command, string player)
-    {
-        var partner = command.Pair.HeroA == player ? command.Pair.HeroB : command.Pair.HeroA;
-        if (command.Pair.HeroA != player && command.Pair.HeroB != player)
-            throw new InvalidOperationException("Native metric commands require a player–NPC pair.");
-        return WorldInterop.ApplyMetrics(partner, player, command.Delta);
-    }
-
-    private bool ApplyRelation(SetRelation command)
-    {
-        if (command.RelationType is not (HeroRelationType.SWORN_SIBLING or HeroRelationType.SPOUSE))
-            return true;
-        return game!.ApplyBond(command.Pair.HeroA, command.Pair.HeroB, command.RelationType);
-    }
-
-    private static bool Notify(ShowNotification notice)
-    {
-        WorldInterop.ShowToast($"{Render(notice.Title)}\n{Render(notice.Message)}");
-        return true;
-    }
-
-    internal static string Render(LocalizedText text)
-    {
-        if (!string.IsNullOrWhiteSpace(text.FallbackText))
-            return text.FallbackText;
-        var args = text.Params.Values.Select(value => value.Value ?? value.FallbackName ?? value.HeroId ?? value.CityId ?? value.FactionId);
-        var label = text.TemplateKey.Split('.').Last().Replace('_', ' ');
-        var details = string.Join(", ", args.Where(value => !string.IsNullOrWhiteSpace(value)));
-        return details.Length == 0 ? label : $"{label} · {details}";
     }
 }
