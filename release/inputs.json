@@ -5,7 +5,7 @@
     "sha256": "c41fa12aa331353d40b606a9cf33f5e49d03f087050cf05cf79dafe6778ffad7"
   },
   "server": {
-    "version": "1.1.0-beta01",
+    "version": "1.1.0",
     "commit": "0a7fbb257f5a0d8072fffea61da41cb2f8d58c00",
     "sha256": "6981f772a61e3ea72a30e39e103bfd16b8403ec6e61a778b176e5ce4c9399dfa"
   },
