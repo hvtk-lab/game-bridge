@@ -30,6 +30,7 @@ internal static class GameVersionInterop
         Patch(typeof(Wa_Controller), nameof(Wa_Controller.EndWar), new[] { typeof(int) }, nameof(EndWarPrefix), prefix: true);
         Patch(typeof(Wa_BattleFieldCtrl), nameof(Wa_BattleFieldCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix));
         Patch(typeof(Wa_BattleFieldRoundCtrl), nameof(Wa_BattleFieldRoundCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix));
+        Patch(typeof(BKEDHFGELMK), nameof(BKEDHFGELMK.OGKPFMILMOF), new[] { typeof(int), typeof(bool) }, nameof(MapBattleEndPrefix), prefix: true);
         Patch(typeof(PFGMMOAKHML), nameof(PFGMMOAKHML.EEHOLPAEBDE), new[] { typeof(int) }, nameof(LoadPostfix));
 
         void Patch(Type type, string method, Type[] args, string hook, bool prefix = false)
@@ -59,6 +60,7 @@ internal static class GameVersionInterop
     private static void LoadPostfix(bool __result) => loaded?.Invoke(__result);
     private static void EndWarPrefix(int __0) => Report(Wa_Controller.m_warInfo, __0);
     private static void BattleEndPostfix(BKEDHFGELMK __0, int __1) => Report(__0, __1);
+    private static void MapBattleEndPrefix(BKEDHFGELMK __instance, int __0) => Report(__instance, __0);
 
     private static void Report(BKEDHFGELMK? battle, int winner) =>
         report?.Invoke(battle == null ? null : new BattleInterop(battle), winner);
