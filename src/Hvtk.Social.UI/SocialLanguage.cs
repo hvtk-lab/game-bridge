@@ -1,8 +1,8 @@
+using Hvtk.Bridge.Wire;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Hvtk.Bridge;
-using Hvtk.Bridge.Game;
+using SocialSession = Hvtk.Bridge.Game.Lifecycle.SocialSession;
 
 namespace Hvtk.Social.UI;
 
@@ -41,13 +41,12 @@ internal sealed class SocialLanguage
         return catalog.GetValueOrDefault(key, key);
     }
 
-    // UI_SettingUI.DropdownLanguageChange writes the selected native enum here.
-    public static LanguageChoice GameLanguage() => KOGPOGOOCEH.PEKODDNGKOH switch
+    public static LanguageChoice GameLanguage() => SocialSession.CurrentGameLanguage switch
     {
-        JGGHOCOHFOI.Chinese => LanguageChoice.SimplifiedChinese,
-        JGGHOCOHFOI.ChineseTc => LanguageChoice.TraditionalChinese,
-        JGGHOCOHFOI.Japanese => LanguageChoice.Japanese,
-        JGGHOCOHFOI.Korean => LanguageChoice.Korean,
+        "zh-Hans" => LanguageChoice.SimplifiedChinese,
+        "zh-Hant" => LanguageChoice.TraditionalChinese,
+        "ja" => LanguageChoice.Japanese,
+        "ko" => LanguageChoice.Korean,
         _ => LanguageChoice.English,
     };
 

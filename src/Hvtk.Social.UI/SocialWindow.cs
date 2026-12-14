@@ -1,6 +1,7 @@
+using Hvtk.Bridge.Wire;
+using BridgeConnectionState = Hvtk.Bridge.Sync.BridgeConnectionState;
 using System.Globalization;
 using System.Text;
-using Hvtk.Bridge;
 using UnityEngine;
 using UnityEngine.UI;
 

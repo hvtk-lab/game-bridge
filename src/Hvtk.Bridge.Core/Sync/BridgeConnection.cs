@@ -1,7 +1,17 @@
+using Hvtk.Bridge.Wire;
+using Hvtk.Bridge.Sidecar;
 using System.Net;
 using System.Text.Json;
 
-namespace Hvtk.Bridge;
+namespace Hvtk.Bridge.Sync;
+
+public enum BridgeConnectionState
+{
+    Connecting,
+    Connected,
+    Incompatible,
+    Unavailable,
+}
 
 public sealed class BridgeConnection : IDisposable
 {

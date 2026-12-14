@@ -1,8 +1,8 @@
+using Hvtk.Bridge.Sidecar;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
-using Hvtk.Bridge;
 
 namespace Hvtk.Sidecar.Host;
 

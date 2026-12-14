@@ -1,10 +1,11 @@
+using Hvtk.Bridge.Wire;
 using System.Reflection;
 using NativeList = Il2CppSystem.Collections.Generic.List<string>;
 using NativeBondList = Il2CppSystem.Collections.Generic.List<BLMMJJOKCIG>;
 
-namespace Hvtk.Bridge.Game;
+namespace Hvtk.Bridge.Game.Interop;
 
-internal sealed class NativeBonds
+internal sealed class BondInterop
 {
     private readonly GameMetadata metadata;
     private Binding? sworn;
@@ -12,7 +13,7 @@ internal sealed class NativeBonds
 
     private sealed record Binding(PropertyInfo? State, PropertyInfo? Hero);
 
-    public NativeBonds(GameMetadata metadata) => this.metadata = metadata;
+    public BondInterop(GameMetadata metadata) => this.metadata = metadata;
 
     public void Discover(IReadOnlyList<string> heroIds)
     {
@@ -27,7 +28,7 @@ internal sealed class NativeBonds
         {
             if (!metadata.Heroes.TryGetValue(id, out var hero))
                 continue;
-            var gameHero = GameWorld.FindHero(id);
+            var gameHero = WorldInterop.FindHero(id);
             if (gameHero?.AMPFPDCFKML == null)
                 continue;
             foreach (var (partner, relation) in hero.Relations)

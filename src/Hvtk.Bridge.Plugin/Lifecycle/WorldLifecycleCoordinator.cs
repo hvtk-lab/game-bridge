@@ -1,0 +1,212 @@
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using Hvtk.Bridge.Game.Capture;
+using Hvtk.Bridge.Game.Commands;
+using Hvtk.Bridge.Game.Interop;
+using Hvtk.Bridge.Sync;
+using Hvtk.Bridge.Wire;
+
+namespace Hvtk.Bridge.Game.Lifecycle;
+
+internal sealed class WorldLifecycleCoordinator
+{
+    private readonly ManualLogSource log;
+    private readonly BattleEventCapturer battles = new();
+    private readonly ConfigEntry<string> scenario;
+    private readonly ConfigEntry<string> branch;
+    private readonly BridgeConnection connection;
+    private readonly Task<GameMetadata> loadingMetadata;
+    private WorldInterop? game;
+    private WorldSession? session;
+    private GameDate? observedDate;
+    private GameDate? sentDate;
+    private IntPtr playerPointer;
+    private string? playerId;
+    private SocialSession? socialSession;
+    private SnapshotCapturer? capture;
+    private long nextFrame;
+    private bool frameSeen;
+    private string? startupWait;
+    private string? previousFrameError;
+
+    public WorldLifecycleCoordinator(BridgeConnection connection, ConfigEntry<string> scenario,
+        ConfigEntry<string> branch, Task<GameMetadata> loadingMetadata, ManualLogSource log)
+    {
+        this.connection = connection;
+        this.scenario = scenario;
+        this.branch = branch;
+        this.loadingMetadata = loadingMetadata;
+        this.log = log;
+    }
+
+    public SocialSession? ActiveSocialSession => socialSession;
+
+    public void SaveLoaded(bool success)
+    {
+        if (!success)
+            return;
+        log.LogInfo("Social Bridge save loaded; waiting for EventSystem.Update.");
+        frameSeen = false;
+        startupWait = null;
+        LeaveWorld();
+    }
+
+    public void Frame()
+    {
+        if (!frameSeen)
+        {
+            frameSeen = true;
+            log.LogInfo("Social Bridge Frame reached from EventSystem.Update.");
+        }
+        var now = Environment.TickCount64;
+        if (now < nextFrame)
+            return;
+        nextFrame = now + (capture == null ? 100 : 1);
+        var stage = "loading game metadata";
+        try
+        {
+            if (game == null)
+            {
+                if (!loadingMetadata.IsCompletedSuccessfully)
+                {
+                    var status = loadingMetadata.Exception?.GetBaseException().Message
+                        ?? loadingMetadata.Status.ToString();
+                    ReportStartupWait($"game metadata ({status})");
+                    return;
+                }
+                game = new WorldInterop(loadingMetadata.GetAwaiter().GetResult());
+            }
+            stage = "checking the player";
+            var player = WorldInterop.Player;
+            if (player == null)
+            {
+                WaitForWorld("player (WorldInterop.Player)");
+                return;
+            }
+            stage = "reading the game date";
+            var date = WorldInterop.Date();
+            if (date == null)
+            {
+                WaitForWorld("valid game date");
+                return;
+            }
+            stage = "checking the player's state";
+            if (!player.HasState)
+            {
+                WaitForWorld("player state");
+                return;
+            }
+            stage = "checking the hero roster";
+            if (!WorldInterop.HasRoster)
+            {
+                WaitForWorld("hero roster");
+                return;
+            }
+            if (session == null || player.Pointer != playerPointer || player.Id != playerId ||
+                (observedDate != null && date.GameDay < observedDate.GameDay))
+            {
+                stage = "clearing the previous world";
+                LeaveWorld();
+                stage = "reading the campaign identity";
+                var campaign = game.Campaign(player, scenario.Value, branch.Value, out var missingIdentity);
+                if (campaign == null)
+                {
+                    ReportStartupWait(missingIdentity);
+                    nextFrame = now + 1_000;
+                    return;
+                }
+
+                playerId = campaign.PlayerId;
+                playerPointer = player.Pointer;
+                stage = "reading the roster IDs";
+                var ids = WorldInterop.RosterIds();
+                stage = "discovering native bonds";
+                game.BindBonds(ids);
+                stage = "entering the world";
+                session = connection.EnterWorld(campaign, date, new HeroRef(playerId, campaign.PlayerName, player.Faction));
+                socialSession = new SocialSession(connection, session, playerId);
+                startupWait = null;
+                log.LogInfo($"Social Bridge EnterWorld completed for {date.Year}-{date.Month:D2}-{date.Day:D2}; campaign sync queued.");
+                capture = new SnapshotCapturer(date, ids);
+            }
+
+            stage = "processing the active world";
+            if (observedDate != date)
+                battles.Prune(date);
+            observedDate = date;
+            CollectSnapshot(date, player);
+            if (WorldInterop.CanShowSocialUi())
+                CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
+                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning);
+            previousFrameError = null;
+        }
+        catch (Exception ex)
+        {
+            var error = $"{stage}: {ex.Message}";
+            if (previousFrameError != error)
+                log.LogWarning($"Social Bridge game update failed while {error}");
+            previousFrameError = error;
+        }
+    }
+
+    private void WaitForWorld(string reason)
+    {
+        if (session != null)
+            LeaveWorld();
+        ReportStartupWait(reason);
+    }
+
+    private void ReportStartupWait(string reason)
+    {
+        if (startupWait != reason)
+            log.LogInfo($"Social Bridge Frame waiting for {reason}.");
+        startupWait = reason;
+    }
+
+    private void CollectSnapshot(GameDate date, PlayerHandle player)
+    {
+        if (sentDate == date)
+            return;
+        if (capture?.Date != date)
+            capture = new SnapshotCapturer(date, WorldInterop.RosterIds());
+
+        if (!capture.Advance(game!.Heroes, playerId!, player))
+            return;
+        if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, capture.Heroes)))
+        {
+            sentDate = date;
+            socialSession!.Roster = capture.SocialRoster.AsReadOnly();
+        }
+        capture = null;
+        if (sentDate != date)
+            nextFrame = Environment.TickCount64 + 1_000;
+    }
+
+    public void LeaveWorld()
+    {
+        socialSession?.Invalidate();
+        socialSession = null;
+        connection.LeaveWorld();
+        session = null;
+        observedDate = null;
+        sentDate = null;
+        capture = null;
+        battles.Clear();
+    }
+
+    public void ReportBattle(BattleInterop? battle, int winner)
+    {
+        try
+        {
+            if (session == null)
+                return;
+            foreach (var item in battles.Capture(battle, winner, playerPointer, observedDate))
+                if (!session.Enqueue(item))
+                    log.LogWarning("Social Bridge outbox full. A battle event was dropped.");
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning($"Social Bridge battle capture failed: {ex.Message}");
+        }
+    }
+}

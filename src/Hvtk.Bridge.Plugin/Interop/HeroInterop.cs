@@ -1,51 +1,17 @@
-namespace Hvtk.Bridge.Game;
+using Hvtk.Bridge.Wire;
 
-internal sealed class GameWorld
+namespace Hvtk.Bridge.Game.Interop;
+
+internal sealed class HeroInterop
 {
     private readonly GameMetadata metadata;
-    private readonly NativeBonds bonds;
+    private readonly BondInterop bonds;
 
-    public GameWorld(GameMetadata metadata)
+    public HeroInterop(GameMetadata metadata, BondInterop bonds)
     {
         this.metadata = metadata;
-        bonds = new NativeBonds(metadata);
+        this.bonds = bonds;
     }
-
-    public static COAEICEFHJA? Player => FDJBDOAONLG.MLPIBOOODNN;
-
-    public static GameDate? Date()
-    {
-        var year = FDJBDOAONLG.BPKIPEOHPLF();
-        var month = FDJBDOAONLG.JMBMOLPLHEE();
-        var day = FDJBDOAONLG.HEFHGCJOGCE();
-        return year > 0 && month is >= 1 and <= 12 && day is >= 1 and <= 31 ? new GameDate(year, month, day) : null;
-    }
-
-    public CampaignRef? Campaign(COAEICEFHJA player, string scenarioOverride, string branch, out string missingIdentity)
-    {
-        var id = player.GNBJMIDPNMF;
-        if (string.IsNullOrWhiteSpace(id))
-        {
-            missingIdentity = "player ID";
-            return null;
-        }
-        var scenario = EmptyAsNull(scenarioOverride) ?? ScenarioId();
-        if (scenario == null)
-        {
-            missingIdentity = "scenario ID";
-            return null;
-        }
-        var birthYear = BirthYear(player);
-        if (birthYear == null)
-        {
-            missingIdentity = "player birth year";
-            return null;
-        }
-        missingIdentity = "";
-        return new CampaignRef(id, scenario, Name(player), birthYear.Value, EmptyAsNull(branch));
-    }
-
-    private static string? ScenarioId() => EmptyAsNull(FDJBDOAONLG.MAFILNACDDD?.ICNMNMIAOIJ?.GNBJMIDPNMF);
 
     public static string? Faction(COAEICEFHJA hero) =>
         EmptyAsNull(hero.AMPFPDCFKML?.FCCCAEMCIEL) ?? EmptyAsNull(hero.GPNPGELJFAB) ?? EmptyAsNull(hero.BBNKDAGGIIO);
@@ -60,24 +26,6 @@ internal sealed class GameWorld
         EmptyAsNull(hero.JMJGHPPALCM(false, false)) ??
         EmptyAsNull(metadata.Heroes.GetValueOrDefault(hero.GNBJMIDPNMF)?.Name) ?? hero.GNBJMIDPNMF;
 
-    public static COAEICEFHJA? FindHero(string id) =>
-        OOAOLFDEOIM.DBFAOPOHEEP is { } heroes && heroes.TryGetValue(id, out var hero) ? hero : null;
-
-    public static List<string> RosterIds()
-    {
-        var ids = new List<string>();
-        if (OOAOLFDEOIM.DBFAOPOHEEP is not { } heroes)
-            return ids;
-        foreach (var entry in heroes)
-            if (!string.IsNullOrWhiteSpace(entry.Key))
-                ids.Add(entry.Key);
-        return ids;
-    }
-
-    public void BindBonds(IReadOnlyList<string> ids) => bonds.Discover(ids);
-
-    public bool ApplyBond(COAEICEFHJA first, COAEICEFHJA second, HeroRelationType type) => bonds.Apply(first, second, type);
-
     public static bool Eligible(COAEICEFHJA? hero) =>
         hero?.AMPFPDCFKML?.PAEABACMIMN == DODGGDOMKIB.Show &&
         hero.DEDODPGACMI is GCGMAMKECGM.Adviser or GCGMAMKECGM.General or GCGMAMKECGM.Commander
@@ -85,7 +33,7 @@ internal sealed class GameWorld
 
     public HeroSnapshot? Snapshot(string id, string playerId)
     {
-        var hero = FindHero(id);
+        var hero = WorldInterop.FindHero(id);
         if (hero == null || (id != playerId && (!Eligible(hero) || Condition(id, "3/NPC被俘虏/=/是/3/0/0/"))))
             return null;
 
@@ -119,7 +67,7 @@ internal sealed class GameWorld
             FactionId = Faction(hero),
             CityId = city,
             ProvinceId = city == null ? null : metadata.Provinces.GetValueOrDefault(city),
-            NativePlayerMetrics = id == playerId ? new RelationMetrics() : NativeMetrics.Read(hero, playerId),
+            NativePlayerMetrics = id == playerId ? new RelationMetrics() : Read(hero, playerId),
             PlayerRelation = playerRelation,
             Gender = baseline?.Gender ?? (Condition(id, "3/NPC性别/=/女/3/0/0/") ? HeroGender.FEMALE : HeroGender.UNKNOWN),
             Age = birth.HasValue ? Math.Max(0, hero.OEGMGBBFGDB(false)) : null,
@@ -138,13 +86,13 @@ internal sealed class GameWorld
         if (hero.AEGOGDEFHJD(playerId, ref value) == NOEGKGAGHIA.Brothership)
             return true;
 
-        var player = Player;
+        var player = WorldInterop.Player?.Native;
         value = 0;
         return player?.GNBJMIDPNMF == playerId &&
             player.AEGOGDEFHJD(hero.GNBJMIDPNMF, ref value) == NOEGKGAGHIA.Brothership;
     }
 
-    private int? BirthYear(COAEICEFHJA hero)
+    internal int? BirthYear(COAEICEFHJA hero)
     {
         if (hero.OEPFNMMMPOI > 0)
             return hero.OEPFNMMMPOI;
@@ -153,11 +101,35 @@ internal sealed class GameWorld
         return null;
     }
 
-    public static bool CanShowSocialUi() =>
-        Player != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
-
     private static bool Condition(string id, string expression) =>
         CNEEFPNMABM.AEALBPBCFNL(expression, ICOAFCDEMMP.Other, id, "");
 
     private static string? EmptyAsNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    // These fields and mutators back the installed build's four player relation counters.
+    public static RelationMetrics Read(COAEICEFHJA npc, string playerId) =>
+        new(npc.AEGOGDEFHJD(playerId), npc.CKPOBNJJCOL, npc.FFNKNEOPCEI, npc.LEGJPLMMDKJ);
+
+    public static void Apply(COAEICEFHJA npc, string playerId, RelationMetrics delta)
+    {
+        var originalFavor = npc.AEGOGDEFHJD(playerId);
+        if (delta.Respect != 0)
+            npc.DMKBMLDFPNF(delta.Respect, false);
+        if (delta.Gratitude != 0)
+            npc.DIDALFKPLKP(delta.Gratitude, false);
+        if (delta.Approval != 0)
+            npc.BNFCIGPNOKO(delta.Approval, false);
+
+        var residualFavor = delta.Favor - (npc.AEGOGDEFHJD(playerId) - originalFavor);
+        if (residualFavor != 0)
+            npc.NNFFLLGBNGB(0f, residualFavor, false);
+    }
+}
+
+internal sealed record PlayerHandle(COAEICEFHJA Native)
+{
+    public string Id => Native.GNBJMIDPNMF;
+    public IntPtr Pointer => Native.Pointer;
+    public bool HasState => Native.AMPFPDCFKML != null;
+    public string? Faction => HeroInterop.Faction(Native);
 }

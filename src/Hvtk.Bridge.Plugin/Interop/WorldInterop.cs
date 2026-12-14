@@ -1,0 +1,109 @@
+using Hvtk.Bridge.Wire;
+
+namespace Hvtk.Bridge.Game.Interop;
+
+internal sealed class WorldInterop
+{
+    public HeroInterop Heroes { get; }
+    private readonly BondInterop bonds;
+
+    public WorldInterop(GameMetadata metadata)
+    {
+        bonds = new BondInterop(metadata);
+        Heroes = new HeroInterop(metadata, bonds);
+    }
+
+    public static PlayerHandle? Player => FDJBDOAONLG.MLPIBOOODNN is { } hero ? new PlayerHandle(hero) : null;
+    public static bool HasRoster => OOAOLFDEOIM.DBFAOPOHEEP != null;
+
+    public static GameDate? Date()
+    {
+        var year = FDJBDOAONLG.BPKIPEOHPLF();
+        var month = FDJBDOAONLG.JMBMOLPLHEE();
+        var day = FDJBDOAONLG.HEFHGCJOGCE();
+        return year > 0 && month is >= 1 and <= 12 && day is >= 1 and <= 31 ? new GameDate(year, month, day) : null;
+    }
+
+    public CampaignRef? Campaign(PlayerHandle player, string scenarioOverride, string branch, out string missingIdentity)
+    {
+        var id = player.Id;
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            missingIdentity = "player ID";
+            return null;
+        }
+        var scenario = EmptyAsNull(scenarioOverride) ?? ScenarioId();
+        if (scenario == null)
+        {
+            missingIdentity = "scenario ID";
+            return null;
+        }
+        var birthYear = Heroes.BirthYear(player.Native);
+        if (birthYear == null)
+        {
+            missingIdentity = "player birth year";
+            return null;
+        }
+        missingIdentity = "";
+        return new CampaignRef(id, scenario, Heroes.Name(player.Native), birthYear.Value, EmptyAsNull(branch));
+    }
+
+    private static string? ScenarioId() => EmptyAsNull(FDJBDOAONLG.MAFILNACDDD?.ICNMNMIAOIJ?.GNBJMIDPNMF);
+
+    public static COAEICEFHJA? FindHero(string id) =>
+        OOAOLFDEOIM.DBFAOPOHEEP is { } heroes && heroes.TryGetValue(id, out var hero) ? hero : null;
+
+    public static List<string> RosterIds()
+    {
+        var ids = new List<string>();
+        if (OOAOLFDEOIM.DBFAOPOHEEP is not { } heroes)
+            return ids;
+        foreach (var entry in heroes)
+            if (!string.IsNullOrWhiteSpace(entry.Key))
+                ids.Add(entry.Key);
+        return ids;
+    }
+
+    public void BindBonds(IReadOnlyList<string> ids) => bonds.Discover(ids);
+
+    public static bool CanShowSocialUi() =>
+        FDJBDOAONLG.MLPIBOOODNN != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
+
+    private static string? EmptyAsNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    public static RelationMetrics? ReadMetrics(string heroId, string playerId) =>
+        FindHero(heroId) is { AMPFPDCFKML: not null } hero ? HeroInterop.Read(hero, playerId) : null;
+
+    public static bool ApplyMetrics(string partner, string player, RelationMetrics delta)
+    {
+        var npc = FindHero(partner);
+        if (npc?.AMPFPDCFKML == null)
+            return false;
+        HeroInterop.Apply(npc, player, delta);
+        return true;
+    }
+
+    public bool ApplyBond(string firstId, string secondId, HeroRelationType type)
+    {
+        var first = FindHero(firstId);
+        var second = FindHero(secondId);
+        if (first?.AMPFPDCFKML == null || second?.AMPFPDCFKML == null)
+            return false;
+        if (!bonds.Apply(first, second, type))
+            throw new InvalidOperationException($"Persistent {type} bindings could not be verified.");
+        return true;
+    }
+
+    public static void ShowToast(string message) =>
+        JGPEBEJLCDM.JHHJANLFFIO(message, 4.5f, false, false, false);
+
+    // UI_SettingUI.DropdownLanguageChange writes the selected native enum here.
+    public static string CurrentLanguage => KOGPOGOOCEH.PEKODDNGKOH switch
+    {
+        JGGHOCOHFOI.Chinese => "zh-Hans",
+        JGGHOCOHFOI.ChineseTc => "zh-Hant",
+        JGGHOCOHFOI.Japanese => "ja",
+        JGGHOCOHFOI.Korean => "ko",
+        _ => "en",
+    };
+}

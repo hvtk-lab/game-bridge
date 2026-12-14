@@ -1,9 +1,9 @@
+using Hvtk.Bridge.Wire;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
-using Hvtk.Bridge;
-using Hvtk.Bridge.Game;
+using SocialSession = Hvtk.Bridge.Game.Lifecycle.SocialSession;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using BridgePlugin = Hvtk.Bridge.Game.Plugin;

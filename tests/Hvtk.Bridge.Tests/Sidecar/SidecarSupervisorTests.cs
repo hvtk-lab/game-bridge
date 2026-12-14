@@ -1,3 +1,5 @@
+using Hvtk.Bridge.Wire;
+using Hvtk.Bridge.Sidecar;
 using System.Diagnostics;
 using Xunit;
 

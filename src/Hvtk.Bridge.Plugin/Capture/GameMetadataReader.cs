@@ -1,22 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
+using Hvtk.Bridge.Game.Interop;
+using Hvtk.Bridge.Wire;
 
-namespace Hvtk.Bridge.Game;
+namespace Hvtk.Bridge.Game.Capture;
 
-internal sealed record HeroMetadata(
-    string Name,
-    int BirthYear,
-    HeroGender Gender,
-    HeroStats Stats,
-    bool IsCivil,
-    IReadOnlyDictionary<string, HeroRelationType> Relations,
-    IReadOnlyDictionary<string, int> HistoricalAffinity);
-
-internal sealed class GameMetadata
+internal static class GameMetadataReader
 {
-    public Dictionary<string, HeroMetadata> Heroes { get; } = new(StringComparer.Ordinal);
-    public Dictionary<string, string> Provinces { get; } = new(StringComparer.Ordinal);
-
     public static GameMetadata Read(string root, Action<string> log)
     {
         var path = Path.Combine(root, "ThreeKingdom_Data", "StreamingAssets", "Json");
