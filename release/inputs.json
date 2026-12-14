@@ -7,7 +7,7 @@
   "server": {
     "version": "1.1.0",
     "commit": "0a7fbb257f5a0d8072fffea61da41cb2f8d58c00",
-    "sha256": "6981f772a61e3ea72a30e39e103bfd16b8403ec6e61a778b176e5ce4c9399dfa"
+    "sha256": "929b4eb7301668205d5967a79c90e9c8dbfb0f2d377c1ab5c01d74ba45a65f7b"
   },
   "dotnetSdk": "10.0.404",
   "javaRuntime": 21,
