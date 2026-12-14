@@ -1,0 +1,25 @@
+# Agent Instructions — `game-bridge`
+
+*Repository-specific instructions for `hvtk-lab/game-bridge` only.*
+
+## 1. Governance & Context
+1. **Org Constitution & Workflow**: `hvtk-lab/.github` ([`CONSTITUTION.md`](https://github.com/hvtk-lab/.github/blob/main/CONSTITUTION.md), [`WORKFLOW.md`](https://github.com/hvtk-lab/.github/blob/main/WORKFLOW.md))
+2. **Hero AI Architecture & Feature Map**: [`hero-ai-contract/docs/README.md`](../hero-ai-contract/docs/README.md)
+3. **Workshop Release Process**: [`release/README.md`](release/README.md)
+
+## 2. Boundary Invariants (`game-bridge`)
+- **`Hvtk.Bridge.Core`** must stay pure C# (`net6.0`, organized into `Wire/`, `Sync/`, `Sidecar/`) with zero Unity, BepInEx, Harmony, IL2CPP, or TKUIKit dependencies.
+- **`Hvtk.Bridge.Plugin/Interop/`** is the sole Anti-Corruption Layer allowed to reference obfuscated 11-letter IL2CPP identifiers (`\b[A-Z]{11}\b`) or `Assembly-CSharp.dll` internals; `Capture/`, `Commands/`, and `Lifecycle/` stay clean and one-way.
+- **`Hvtk.Sidecar.Host`** and **`Hvtk.Social.UI`** remain separate BepInEx plugins (`Social.UI` talks to Bridge only through `SocialSession` / `Plugin.ActiveSocialSession`, with zero `Assembly-CSharp.dll` dependency).
+- Keep BepInEx plugin GUIDs, wire JSON (`fixtures/v1`), and Steam Workshop packaging free of test/Roslyn assemblies; all boundaries are enforced by Roslyn + `.csproj` XML tests in `tests/Hvtk.Bridge.Tests/Architecture/`.
+
+## 3. Build & Verification Commands
+```powershell
+dotnet test tests/Hvtk.Bridge.Tests/Hvtk.Bridge.Tests.csproj
+```
+When `$env:HVTK_GAME_ROOT` points to a local BepInEx IL2CPP game install, also verify all 3 plugins compile cleanly:
+```powershell
+dotnet build src/Hvtk.Bridge.Plugin/Hvtk.Bridge.Plugin.csproj
+dotnet build src/Hvtk.Sidecar.Host/Hvtk.Sidecar.Host.csproj
+dotnet build src/Hvtk.Social.UI/Hvtk.Social.UI.csproj
+```
