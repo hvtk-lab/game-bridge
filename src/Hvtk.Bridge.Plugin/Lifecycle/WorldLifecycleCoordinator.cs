@@ -10,6 +10,7 @@ namespace Hvtk.Bridge.Game.Lifecycle;
 
 internal sealed class WorldLifecycleCoordinator
 {
+    private readonly ManualLogSource log;
     private readonly BattleEventCapturer battles = new();
     private readonly ConfigEntry<string> scenario;
     private readonly ConfigEntry<string> branch;
@@ -27,8 +28,6 @@ internal sealed class WorldLifecycleCoordinator
     private bool frameSeen;
     private string? startupWait;
     private string? previousFrameError;
-
-    private readonly ManualLogSource log;
 
     public WorldLifecycleCoordinator(BridgeConnection connection, ConfigEntry<string> scenario,
         ConfigEntry<string> branch, Task<GameMetadata> loadingMetadata, ManualLogSource log)

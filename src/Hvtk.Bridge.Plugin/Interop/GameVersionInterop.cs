@@ -8,7 +8,6 @@ namespace Hvtk.Bridge.Game.Interop;
 internal static class GameVersionInterop
 {
     private const string SupportedGameHash = "862f9bcd62ae301e035e7df8e2a14935";
-    private static readonly Type[] BattleArguments = { typeof(BKEDHFGELMK), typeof(int) };
 
     private static Action? frame;
     private static Action<bool>? loaded;
@@ -23,13 +22,14 @@ internal static class GameVersionInterop
     public static void Install(Harmony harmony, ManualLogSource log, Action onFrame,
         Action<bool> onLoaded, Action<BattleInterop?, int> onBattle)
     {
+        Type[] battleArguments = { typeof(BKEDHFGELMK), typeof(int) };
         frame = onFrame;
         loaded = onLoaded;
         report = onBattle;
         Patch(typeof(EventSystem), "Update", Type.EmptyTypes, nameof(FramePostfix));
         Patch(typeof(Wa_Controller), nameof(Wa_Controller.EndWar), new[] { typeof(int) }, nameof(EndWarPrefix), prefix: true);
-        Patch(typeof(Wa_BattleFieldCtrl), nameof(Wa_BattleFieldCtrl.SetEndWarInfo), BattleArguments, nameof(BattleEndPostfix));
-        Patch(typeof(Wa_BattleFieldRoundCtrl), nameof(Wa_BattleFieldRoundCtrl.SetEndWarInfo), BattleArguments, nameof(BattleEndPostfix));
+        Patch(typeof(Wa_BattleFieldCtrl), nameof(Wa_BattleFieldCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix));
+        Patch(typeof(Wa_BattleFieldRoundCtrl), nameof(Wa_BattleFieldRoundCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix));
         Patch(typeof(PFGMMOAKHML), nameof(PFGMMOAKHML.EEHOLPAEBDE), new[] { typeof(int) }, nameof(LoadPostfix));
 
         void Patch(Type type, string method, Type[] args, string hook, bool prefix = false)

@@ -2,7 +2,7 @@ using Hvtk.Bridge.Wire;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Hvtk.Bridge.Game.Lifecycle;
+using SocialSession = Hvtk.Bridge.Game.Lifecycle.SocialSession;
 
 namespace Hvtk.Social.UI;
 
