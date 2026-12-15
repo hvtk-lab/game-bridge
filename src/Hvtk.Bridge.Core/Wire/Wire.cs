@@ -23,11 +23,32 @@ public sealed record SocialSettings(
     string ConflictLevel = "NORMAL");
 public sealed record RelationMetrics(int Favor = 0, int Respect = 0, int Gratitude = 0, int Approval = 0);
 public sealed record SocialRelationship(HeroRef HeroA, HeroRef HeroB, HeroRelationType RelationType, RelationMetrics Metrics);
-public sealed record SocialEvent(long Id, GameDate Date, string Category, string Description, LocalizedText? LocalizedDescription = null);
+public sealed record SocialEvent(
+    long Id,
+    GameDate Date,
+    string Category,
+    string Description,
+    LocalizedText? LocalizedDescription = null,
+    string? PrimaryReasonCode = null,
+    IReadOnlyList<string>? ReasonDetails = null)
+{
+    public IReadOnlyList<string> ReasonDetails { get; init; } = ReasonDetails ?? Array.Empty<string>();
+}
 public sealed record SocialJournal
 {
     public IReadOnlyList<SocialRelationship> Relationships { get; init; } = Array.Empty<SocialRelationship>();
     public IReadOnlyList<SocialEvent> RecentEvents { get; init; } = Array.Empty<SocialEvent>();
+    public bool IsCrush { get; init; }
+    public IReadOnlyList<string> CrushHeroIds { get; init; } = Array.Empty<string>();
+}
+public sealed record SetPlayerCrushRequest(string HeroId, bool IsCrush);
+public sealed record PlayerCrushStatus(string HeroId, bool IsCrush, IReadOnlyList<string>? CrushHeroIds = null)
+{
+    public IReadOnlyList<string> CrushHeroIds { get; init; } = CrushHeroIds ?? Array.Empty<string>();
+}
+public sealed record PlayerCrushes(IReadOnlyList<string>? CrushHeroIds = null)
+{
+    public IReadOnlyList<string> CrushHeroIds { get; init; } = CrushHeroIds ?? Array.Empty<string>();
 }
 public sealed record HeroPair(string HeroA, string HeroB);
 public enum HeroRelationType

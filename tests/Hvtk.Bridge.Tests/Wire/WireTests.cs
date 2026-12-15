@@ -44,6 +44,61 @@ public sealed class WireTests
         Assert.Equal("journal.harmony", localized.TemplateKey);
         Assert.Equal("Lỗ Hưng", localized.Params["first"].FallbackName);
         Assert.Equal("24", localized.Params["delta"].Value);
+
+        var legacyJournal = JsonSerializer.Deserialize<SocialJournal>(json, WireJson.Options)!;
+        Assert.False(legacyJournal.IsCrush);
+        Assert.Empty(legacyJournal.CrushHeroIds);
+
+        const string crushJson = """{"isCrush":true,"crushHeroIds":["hero_a","hero_b"]}""";
+        var crushJournal = JsonSerializer.Deserialize<SocialJournal>(crushJson, WireJson.Options)!;
+        Assert.True(crushJournal.IsCrush);
+        Assert.Equal(new[] { "hero_a", "hero_b" }, crushJournal.CrushHeroIds);
+    }
+
+    [Fact]
+    public void ReadsSocialEventReasonFieldsAndDefaultsLegacyPayloads()
+    {
+        const string json = """
+            {"recentEvents":[
+              {"id":1,"date":{"year":190,"month":3,"day":15},"category":"SOCIAL","description":"Legacy event"},
+              {"id":2,"date":{"year":190,"month":4,"day":1},"category":"MILESTONE","description":"Sworn oath",
+               "primaryReasonCode":"SWORN_FORMED","reasonDetails":["points=1120","compat=28"]}
+            ]}
+            """;
+
+        var journal = JsonSerializer.Deserialize<SocialJournal>(json, WireJson.Options)!;
+        Assert.Equal(2, journal.RecentEvents.Count);
+
+        Assert.Null(journal.RecentEvents[0].PrimaryReasonCode);
+        Assert.Empty(journal.RecentEvents[0].ReasonDetails);
+
+        Assert.Equal("SWORN_FORMED", journal.RecentEvents[1].PrimaryReasonCode);
+        Assert.Equal(new[] { "points=1120", "compat=28" }, journal.RecentEvents[1].ReasonDetails);
+
+        var reserialized = JsonSerializer.Serialize(journal.RecentEvents[1], WireJson.Options);
+        var roundTripped = JsonSerializer.Deserialize<SocialEvent>(reserialized, WireJson.Options)!;
+        Assert.Equal("SWORN_FORMED", roundTripped.PrimaryReasonCode);
+        Assert.Equal(new[] { "points=1120", "compat=28" }, roundTripped.ReasonDetails);
+    }
+
+    [Fact]
+    public void RoundTripsPlayerCrushPayloads()
+    {
+        var reqJson = JsonSerializer.Serialize(new SetPlayerCrushRequest("hero_diaochan", true), WireJson.Options);
+        Assert.Contains("\"heroId\":\"hero_diaochan\"", reqJson);
+        Assert.Contains("\"isCrush\":true", reqJson);
+
+        var status = JsonSerializer.Deserialize<PlayerCrushStatus>(
+            """{"heroId":"hero_diaochan","isCrush":true,"crushHeroIds":["hero_diaochan"]}""",
+            WireJson.Options)!;
+        Assert.Equal("hero_diaochan", status.HeroId);
+        Assert.True(status.IsCrush);
+        Assert.Equal(new[] { "hero_diaochan" }, status.CrushHeroIds);
+
+        var list = JsonSerializer.Deserialize<PlayerCrushes>(
+            """{"crushHeroIds":["hero_diaochan"]}""",
+            WireJson.Options)!;
+        Assert.Equal(new[] { "hero_diaochan" }, list.CrushHeroIds);
     }
 
     [Fact]
