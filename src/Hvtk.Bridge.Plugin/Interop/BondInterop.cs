@@ -8,23 +8,86 @@ namespace Hvtk.Bridge.Game.Interop;
 
 internal sealed class BondInterop
 {
+    private const int MaxSamples = 12;
+    private static readonly Type[] StatePropertyTypes = { typeof(NativeList), typeof(NativeDict) };
+
     private readonly GameMetadata metadata;
     private Binding? sworn;
     private Binding? spouses;
 
     private sealed record Binding(PropertyInfo? State, PropertyInfo? Hero);
 
+    public BondBindingHealth? SwornHealth { get; private set; }
+    public BondBindingHealth? SpouseHealth { get; private set; }
+
     public BondInterop(GameMetadata metadata) => this.metadata = metadata;
 
     public void Discover(IReadOnlyList<string> heroIds, Action<string>? log = null)
     {
-        sworn = Find(HeroRelationType.SWORN_SIBLING, heroIds, null, log);
-        spouses = Find(HeroRelationType.SPOUSE, heroIds, sworn, log);
+        sworn = Find(HeroRelationType.SWORN_SIBLING, heroIds, null, log, out var swornHealth);
+        SwornHealth = swornHealth;
+        spouses = Find(HeroRelationType.SPOUSE, heroIds, sworn, log, out var spouseHealth);
+        SpouseHealth = spouseHealth;
     }
 
-    private Binding Find(HeroRelationType type, IReadOnlyList<string> ids, Binding? excluded, Action<string>? log)
+    private Binding Find(
+        HeroRelationType type,
+        IReadOnlyList<string> ids,
+        Binding? excluded,
+        Action<string>? log,
+        out BondBindingHealth health)
     {
-        var nativeSamples = new List<(COAEICEFHJA Hero, string Partner)>();
+        var metadataSamples = CollectMetadataSamples(type, ids);
+        IReadOnlyList<(COAEICEFHJA Hero, string Partner)>? cachedFallbackSamples = null;
+        IReadOnlyList<(COAEICEFHJA Hero, string Partner)> GetFallbackSamples() =>
+            cachedFallbackSamples ??= type == HeroRelationType.SWORN_SIBLING
+                ? CollectSwornFallbackSamples(ids, metadataSamples, excluded)
+                : CollectSpouseFallbackSamples(ids, metadataSamples);
+
+        var excludedState = excluded?.State == null ? Array.Empty<PropertyInfo>() : new[] { excluded.State };
+        var stateMatch = RuntimeFieldMatcher.DiscoverProperty(
+            typeof(DCPAPDEEPKC),
+            StatePropertyTypes,
+            metadataSamples,
+            static (property, sample) => MatchesState(property, sample.Hero.AMPFPDCFKML, sample.Partner),
+            excludedState,
+            GetFallbackSamples);
+
+        var heroMatch = RuntimeFieldMatcher.DiscoverProperty(
+            typeof(COAEICEFHJA),
+            typeof(NativeBondList),
+            metadataSamples,
+            static (property, sample) => MatchesHeroList(property, sample.Hero, sample.Partner),
+            excluded?.Hero,
+            GetFallbackSamples);
+
+        var overallMode = stateMatch.Property == null
+            ? DiscoveryMode.Unverified
+            : stateMatch.Mode;
+
+        health = new BondBindingHealth(
+            type,
+            overallMode,
+            stateMatch.Property?.Name,
+            stateMatch.Property?.PropertyType.Name,
+            heroMatch.Property?.Name,
+            Math.Max(metadataSamples.Count, Math.Max(stateMatch.SampleCount, heroMatch.SampleCount)),
+            stateMatch.Score,
+            heroMatch.Score);
+
+        log?.Invoke($"BondInterop.Discover({type}): mode={RuntimeFieldMatcher.FormatMode(overallMode)}, " +
+            $"metaSamples={metadataSamples.Count}, " +
+            $"state={stateMatch.Property?.Name ?? "<none>"} ({stateMatch.Property?.PropertyType.Name ?? "-"}, " +
+            $"{RuntimeFieldMatcher.FormatMode(stateMatch.Mode)}, score={stateMatch.Score}/{stateMatch.SampleCount}) [{stateMatch.Diagnostics}], " +
+            $"hero={heroMatch.Property?.Name ?? "<none>"} ({RuntimeFieldMatcher.FormatMode(heroMatch.Mode)}, " +
+            $"score={heroMatch.Score}/{heroMatch.SampleCount}) [{heroMatch.Diagnostics}]");
+
+        return new Binding(stateMatch.Property, heroMatch.Property);
+    }
+
+    private List<(COAEICEFHJA Hero, string Partner)> CollectMetadataSamples(HeroRelationType type, IReadOnlyList<string> ids)
+    {
+        var samples = new List<(COAEICEFHJA Hero, string Partner)>();
         foreach (var id in ids)
         {
             if (!metadata.Heroes.TryGetValue(id, out var hero))
@@ -35,43 +98,176 @@ internal sealed class BondInterop
             foreach (var (partner, relation) in hero.Relations)
             {
                 if (relation == type)
-                    nativeSamples.Add((gameHero, partner));
+                    samples.Add((gameHero, partner));
+                if (samples.Count >= MaxSamples)
+                    return samples;
             }
-            if (nativeSamples.Count >= 12)
-                break;
         }
-
-        var state = Match(typeof(DCPAPDEEPKC), typeof(NativeList), excluded?.State, property =>
-            nativeSamples.Count(sample => property.GetValue(sample.Hero.AMPFPDCFKML) is NativeList list
-                && list.Contains(sample.Partner)), out var stateDiag);
-        if (state == null)
-        {
-            state = Match(typeof(DCPAPDEEPKC), typeof(NativeDict), excluded?.State, property =>
-                nativeSamples.Count(sample => property.GetValue(sample.Hero.AMPFPDCFKML) is NativeDict dict
-                    && dict.ContainsKey(sample.Partner)), out var dictDiag);
-            stateDiag = $"list:[{stateDiag}] dict:[{dictDiag}]";
-        }
-        var heroList = Match(typeof(COAEICEFHJA), typeof(NativeBondList), excluded?.Hero, property =>
-            nativeSamples.Count(sample => property.GetValue(sample.Hero) is NativeBondList list
-                && Contains(list, sample.Partner)), out var heroDiag);
-        log?.Invoke($"BondInterop.Discover({type}): samples={nativeSamples.Count}, " +
-            $"state={state?.Name ?? "<none>"} ({state?.PropertyType.Name ?? "-"}) [{stateDiag}], " +
-            $"hero={heroList?.Name ?? "<none>"} [{heroDiag}]");
-        return new Binding(state, heroList);
+        return samples;
     }
 
-    private static PropertyInfo? Match(Type owner, Type listType, PropertyInfo? excluded, Func<PropertyInfo, int> matches, out string diag)
+    private static List<(COAEICEFHJA Hero, string Partner)> CollectSwornFallbackSamples(
+        IReadOnlyList<string> ids,
+        IReadOnlyList<(COAEICEFHJA Hero, string Partner)> metadataSamples,
+        Binding? excluded)
     {
-        var all = owner.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p => p.PropertyType == listType && p.CanRead && p != excluded)
-            .Select(p => (Property: p, Score: matches(p)))
-            .OrderByDescending(p => p.Score)
-            .ToArray();
-        diag = string.Join(", ", all.Take(5).Select(c => $"{c.Property.Name}={c.Score}"));
-        var candidates = all.Where(p => p.Score >= 2).Take(2).ToArray();
-        return candidates.Length == 0 || (candidates.Length == 2 && candidates[0].Score == candidates[1].Score)
-            ? null : candidates[0].Property;
+        var samples = new List<(COAEICEFHJA Hero, string Partner)>();
+        var seen = new HashSet<(string HeroId, string PartnerId)>();
+        foreach (var sample in metadataSamples)
+        {
+            var heroId = sample.Hero.GNBJMIDPNMF;
+            if (!string.IsNullOrWhiteSpace(heroId) && !string.IsNullOrWhiteSpace(sample.Partner) &&
+                seen.Add((heroId, sample.Partner)))
+            {
+                samples.Add(sample);
+            }
+            if (!string.IsNullOrWhiteSpace(heroId) &&
+                WorldInterop.FindHero(sample.Partner) is { AMPFPDCFKML: not null } partnerHero &&
+                IsBrothership(partnerHero, heroId) &&
+                seen.Add((sample.Partner, heroId)))
+            {
+                samples.Add((partnerHero, heroId));
+            }
+            if (samples.Count >= MaxSamples)
+                return samples;
+        }
+
+        var excludedState = excluded?.State == null ? Array.Empty<PropertyInfo>() : new[] { excluded.State };
+        var excludedHero = excluded?.Hero == null ? Array.Empty<PropertyInfo>() : new[] { excluded.Hero };
+        var stateCandidates = RuntimeFieldMatcher.CandidateProperties(typeof(DCPAPDEEPKC), StatePropertyTypes, excludedState);
+        var heroCandidates = RuntimeFieldMatcher.CandidateProperties(typeof(COAEICEFHJA), new[] { typeof(NativeBondList) }, excludedHero);
+
+        foreach (var id in ids)
+        {
+            if (samples.Count >= MaxSamples)
+                break;
+            var hero = WorldInterop.FindHero(id);
+            if (hero?.AMPFPDCFKML == null)
+                continue;
+
+            var partnerIds = CollectCandidatePartnerIds(hero, stateCandidates, heroCandidates);
+            foreach (var partnerId in partnerIds)
+            {
+                if (partnerId == id || !IsBrothership(hero, partnerId))
+                    continue;
+                if (seen.Add((id, partnerId)))
+                    samples.Add((hero, partnerId));
+                if (samples.Count < MaxSamples &&
+                    WorldInterop.FindHero(partnerId) is { AMPFPDCFKML: not null } partnerHero &&
+                    IsBrothership(partnerHero, id) &&
+                    seen.Add((partnerId, id)))
+                {
+                    samples.Add((partnerHero, id));
+                }
+                if (samples.Count >= MaxSamples)
+                    break;
+            }
+        }
+        return samples;
     }
+
+    private static List<(COAEICEFHJA Hero, string Partner)> CollectSpouseFallbackSamples(
+        IReadOnlyList<string> ids,
+        IReadOnlyList<(COAEICEFHJA Hero, string Partner)> metadataSamples)
+    {
+        var samples = new List<(COAEICEFHJA Hero, string Partner)>();
+        var seen = new HashSet<(string HeroId, string PartnerId)>();
+        foreach (var sample in metadataSamples)
+        {
+            var heroId = sample.Hero.GNBJMIDPNMF;
+            if (!string.IsNullOrWhiteSpace(heroId) && !string.IsNullOrWhiteSpace(sample.Partner) &&
+                seen.Add((heroId, sample.Partner)))
+            {
+                samples.Add(sample);
+            }
+            if (samples.Count >= MaxSamples)
+                return samples;
+        }
+
+        var player = WorldInterop.Player;
+        if (player is not { HasState: true } || string.IsNullOrWhiteSpace(player.Id))
+            return samples;
+
+        foreach (var id in ids)
+        {
+            if (samples.Count >= MaxSamples)
+                break;
+            if (id == player.Id || !HeroInterop.IsNativePlayerSpouse(id))
+                continue;
+            if (seen.Add((player.Id, id)))
+                samples.Add((player.Native, id));
+            if (samples.Count < MaxSamples &&
+                WorldInterop.FindHero(id) is { AMPFPDCFKML: not null } spouseHero &&
+                seen.Add((id, player.Id)))
+            {
+                samples.Add((spouseHero, player.Id));
+            }
+        }
+        return samples;
+    }
+
+    private static HashSet<string> CollectCandidatePartnerIds(
+        COAEICEFHJA hero,
+        PropertyInfo[] stateCandidates,
+        PropertyInfo[] heroCandidates)
+    {
+        var partners = new HashSet<string>(StringComparer.Ordinal);
+        var state = hero.AMPFPDCFKML;
+        if (state != null)
+        {
+            for (var i = 0; i < stateCandidates.Length; i++)
+            {
+                if (!RuntimeFieldMatcher.TryGetValue<object>(stateCandidates[i], state, out var raw))
+                    continue;
+                if (raw is NativeList list && list.Count > 0)
+                {
+                    for (var j = 0; j < list.Count; j++)
+                        if (!string.IsNullOrWhiteSpace(list[j]))
+                            partners.Add(list[j]);
+                }
+                else if (raw is NativeDict dict && dict.Count > 0)
+                {
+                    foreach (var entry in dict)
+                        if (!string.IsNullOrWhiteSpace(entry.Key))
+                            partners.Add(entry.Key);
+                }
+            }
+        }
+
+        for (var i = 0; i < heroCandidates.Length; i++)
+        {
+            if (!RuntimeFieldMatcher.TryGetValue<NativeBondList>(heroCandidates[i], hero, out var list) ||
+                list == null || list.Count == 0)
+                continue;
+            for (var j = 0; j < list.Count; j++)
+                if (!string.IsNullOrWhiteSpace(list[j]?.GNBJMIDPNMF))
+                    partners.Add(list[j].GNBJMIDPNMF);
+        }
+        return partners;
+    }
+
+    private static bool IsBrothership(COAEICEFHJA hero, string partnerId)
+    {
+        var value = 0;
+        return hero.AEGOGDEFHJD(partnerId, ref value) == NOEGKGAGHIA.Brothership;
+    }
+
+    private static bool MatchesState(PropertyInfo property, DCPAPDEEPKC? state, string partnerId)
+    {
+        if (state == null || !RuntimeFieldMatcher.TryGetValue<object>(property, state, out var raw))
+            return false;
+        return raw switch
+        {
+            NativeList list => list.Contains(partnerId),
+            NativeDict dict => dict.ContainsKey(partnerId),
+            _ => false,
+        };
+    }
+
+    private static bool MatchesHeroList(PropertyInfo property, COAEICEFHJA hero, string partnerId) =>
+        RuntimeFieldMatcher.TryGetValue<NativeBondList>(property, hero, out var list) &&
+        list != null &&
+        Contains(list, partnerId);
 
     public Dictionary<string, HeroRelationType> Read(COAEICEFHJA hero, HeroMetadata? baseline)
     {

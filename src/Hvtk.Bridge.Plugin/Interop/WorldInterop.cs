@@ -4,11 +4,13 @@ namespace Hvtk.Bridge.Game.Interop;
 
 internal sealed class WorldInterop
 {
+    private readonly GameMetadata metadata;
     public HeroInterop Heroes { get; }
     private readonly BondInterop bonds;
 
     public WorldInterop(GameMetadata metadata)
     {
+        this.metadata = metadata;
         bonds = new BondInterop(metadata);
         Heroes = new HeroInterop(metadata, bonds);
     }
@@ -65,6 +67,82 @@ internal sealed class WorldInterop
     }
 
     public void BindBonds(IReadOnlyList<string> ids, Action<string>? log = null) => bonds.Discover(ids, log);
+
+    public InteropHealthReport CheckHealth(PlayerHandle player, GameDate date, IReadOnlyList<string> ids, string? scenarioId)
+    {
+        var eligibleCount = 0;
+        var worldProbeOk = true;
+        string? worldProbeError = null;
+        try
+        {
+            if (!HasRoster)
+                throw new InvalidOperationException("roster-null");
+            for (var i = 0; i < ids.Count; i++)
+            {
+                if (HeroInterop.Eligible(FindHero(ids[i])))
+                    eligibleCount++;
+            }
+        }
+        catch (Exception ex)
+        {
+            worldProbeOk = false;
+            worldProbeError = ex.Message;
+        }
+
+        var heroProbeOk = true;
+        string? heroProbeError = null;
+        try
+        {
+            _ = HeroInterop.Read(player.Native, player.Id);
+            _ = Heroes.Name(player.Native);
+            _ = Heroes.BirthYear(player.Native);
+        }
+        catch (Exception ex)
+        {
+            heroProbeOk = false;
+            heroProbeError = ex.Message;
+        }
+
+        var uiProbeOk = true;
+        var canShowSocialUi = false;
+        var language = "unknown";
+        var toastBindingReady = false;
+        string? uiProbeError = null;
+        try
+        {
+            canShowSocialUi = CanShowSocialUi();
+            language = CurrentLanguage;
+            toastBindingReady = typeof(JGPEBEJLCDM).GetMethods()
+                .Any(m => m.Name == nameof(JGPEBEJLCDM.JHHJANLFFIO));
+        }
+        catch (Exception ex)
+        {
+            uiProbeOk = false;
+            uiProbeError = ex.Message;
+        }
+
+        return new InteropHealthReport(
+            GameVersionInterop.LastHookHealth,
+            player.Id,
+            player.HasState,
+            scenarioId ?? ScenarioId(),
+            $"{date.Year}-{date.Month:D2}-{date.Day:D2}",
+            ids.Count,
+            eligibleCount,
+            metadata.Heroes.Count,
+            metadata.Provinces.Count,
+            worldProbeOk,
+            worldProbeError,
+            heroProbeOk,
+            heroProbeError,
+            uiProbeOk,
+            canShowSocialUi,
+            language,
+            toastBindingReady,
+            uiProbeError,
+            bonds.SwornHealth,
+            bonds.SpouseHealth);
+    }
 
     public static bool CanShowSocialUi() =>
         FDJBDOAONLG.MLPIBOOODNN != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
