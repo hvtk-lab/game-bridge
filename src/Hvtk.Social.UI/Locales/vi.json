@@ -4,7 +4,7 @@
   "mode.army": "giao chiến",
   "title": "Tình Nghĩa Giang Hồ",
   "journalHeading": "Nhật ký chiến dịch",
-  "lookupHeading": "Tra cứu quan hệ với nhân vật chính",
+  "lookupHeading": "Tra cứu quan hệ tướng",
   "lookup": "Tra cứu",
   "journal": "Nhật ký",
   "close": "Đóng",
@@ -76,5 +76,13 @@
   "social.rival.choice.reject": "Từ chối lời cầu thân của {suitor}",
   "crush.mark": "Đánh dấu người thương",
   "crush.unmark": "Bỏ đánh dấu người thương",
-  "crush.badge": "Người thương"
+  "crush.badge": "Người thương",
+  "lookup.withPlayer": "Với nhân vật chính",
+  "lookup.self": "Bạn (Nhân vật chính)",
+  "lookup.noPlayerBond": "{0} (chưa có gắn kết được ghi nhận)",
+  "lookup.npcConnections": "Quan hệ với các tướng khác",
+  "lookup.npcConnection": "{0} — {1} ({2})",
+  "lookup.noNpcConnections": "Chưa có quan hệ nào với các tướng khác.",
+  "lookup.moreNpcConnections": "... và {0} mối quan hệ khác",
+  "lookup.recentEvents": "Sự kiện gần đây"
 }

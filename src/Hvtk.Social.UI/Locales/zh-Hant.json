@@ -4,7 +4,7 @@
   "mode.army": "戰鬥",
   "title": "情義江湖",
   "journalHeading": "戰役日誌",
-  "lookupHeading": "查詢與主角的關係",
+  "lookupHeading": "查詢武將關係",
   "lookup": "查詢",
   "journal": "日誌",
   "close": "關閉",
@@ -76,5 +76,13 @@
   "social.rival.choice.reject": "拒絕{suitor}的求愛",
   "crush.mark": "設為心上人",
   "crush.unmark": "取消心上人",
-  "crush.badge": "心上人"
+  "crush.badge": "心上人",
+  "lookup.withPlayer": "與主角關係",
+  "lookup.self": "你（主角）",
+  "lookup.noPlayerBond": "{0}（尚無記錄的羈絆）",
+  "lookup.npcConnections": "已知武將關係",
+  "lookup.npcConnection": "{0} — {1}（{2}）",
+  "lookup.noNpcConnections": "暫無已知的武將間關係。",
+  "lookup.moreNpcConnections": "……另有 {0} 項",
+  "lookup.recentEvents": "近期事件"
 }

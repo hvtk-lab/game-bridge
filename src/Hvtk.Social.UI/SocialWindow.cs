@@ -388,7 +388,6 @@ internal sealed class SocialWindow
 
     private void Render()
     {
-        var events = data?.RecentEvents ?? Array.Empty<SocialEvent>();
         var pages = Math.Max(1, journalTab ? journalPages.Count : (matches.Length + HeroesPerPage - 1) / HeroesPerPage);
         page = Math.Clamp(page, 0, pages - 1);
         pageLabel.text = language.Text("page", page + 1, pages);
@@ -428,13 +427,18 @@ internal sealed class SocialWindow
             return;
         }
 
-        var relation = data?.Relationships.FirstOrDefault();
-        var detail = status ?? (relation == null ? language.Text("noRelation") : language.Relation(relation.RelationType));
-        var metrics = readNativeMetrics(selected.HeroId);
-        var points = metrics == null ? language.Text("noMetrics") : DescribeMetrics(metrics);
-        var recent = events.FirstOrDefault();
-        var header = IsSelectedCrush() ? $"{selected.Name}  ·  {language.Text("crush.badge")}" : selected.Name;
-        content.text = $"{header}\n\n{detail}\n{points}" + (recent == null ? "" : $"\n\n{language.Text("recent")}\n{EventLine(recent)}");
+        var metrics = selected.HeroId == playerId ? null : readNativeMetrics(selected.HeroId);
+        content.text = LookupDetailFormatter.RenderDetail(
+            selected,
+            playerId,
+            IsSelectedCrush(),
+            data,
+            status,
+            metrics,
+            FindName,
+            language.Relation,
+            language.Text,
+            EventLine);
     }
 
     private InputField AddSearch()
@@ -489,12 +493,6 @@ internal sealed class SocialWindow
         BridgeConnectionState.Unavailable => language.Text("status.unavailable"),
         _ => language.Text("status.connecting"),
     };
-
-    private string DescribeMetrics(RelationMetrics metrics)
-    {
-        var total = metrics.Favor + metrics.Respect + metrics.Gratitude + metrics.Approval;
-        return language.Text("metrics", total, metrics.Favor, metrics.Respect, metrics.Gratitude, metrics.Approval);
-    }
 
     private static string Fold(string text)
     {

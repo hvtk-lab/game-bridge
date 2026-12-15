@@ -4,7 +4,7 @@
   "mode.army": "battle",
   "title": "Social Journal",
   "journalHeading": "Campaign journal",
-  "lookupHeading": "Relationships with the player",
+  "lookupHeading": "Officer relationships",
   "lookup": "Lookup",
   "journal": "Journal",
   "close": "Close",
@@ -76,5 +76,13 @@
   "social.rival.choice.reject": "Reject {suitor}'s proposal",
   "crush.mark": "Mark as Crush",
   "crush.unmark": "Unmark Crush",
-  "crush.badge": "Crush"
+  "crush.badge": "Crush",
+  "lookup.withPlayer": "With Player",
+  "lookup.self": "You (Player)",
+  "lookup.noPlayerBond": "{0} (no tracked bond yet)",
+  "lookup.npcConnections": "Known NPC Connections",
+  "lookup.npcConnection": "{0} — {1} ({2})",
+  "lookup.noNpcConnections": "No known NPC connections yet.",
+  "lookup.moreNpcConnections": "... and {0} more",
+  "lookup.recentEvents": "Recent events"
 }
