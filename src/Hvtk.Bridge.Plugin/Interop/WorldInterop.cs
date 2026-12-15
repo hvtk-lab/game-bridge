@@ -66,6 +66,9 @@ internal sealed class WorldInterop
 
     public void BindBonds(IReadOnlyList<string> ids, Action<string>? log = null) => bonds.Discover(ids, log);
 
+    public int HealPlayerBondStages(string playerId, IReadOnlyList<string> ids, Action<string>? log = null) =>
+        bonds.HealPlayerBondStages(playerId, ids, log);
+
     public static bool CanShowSocialUi() =>
         FDJBDOAONLG.MLPIBOOODNN != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
 
@@ -89,7 +92,8 @@ internal sealed class WorldInterop
         var second = FindHero(secondId);
         if (first?.AMPFPDCFKML == null || second?.AMPFPDCFKML == null)
             return false;
-        if (!bonds.Apply(first, second, type, log))
+        var playerId = Player?.Id;
+        if (!bonds.Apply(first, second, type, playerId, log))
             throw new InvalidOperationException($"Persistent {type} bindings could not be verified.");
         return true;
     }
