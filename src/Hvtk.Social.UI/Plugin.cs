@@ -138,8 +138,8 @@ public sealed class Plugin : BasePlugin
                      (manager != null ? ChoiceWindow.Current == manager : toggle && ChoiceWindow.Current == null))
             {
                 ResolveLanguage();
-                window = new SocialWindow(active.Roster, active.PlayerId, active.ReadJournal, active.ReadMetrics,
-                    () => active.ConnectionState, language, LanguageLabel, CycleLanguage);
+                window = new SocialWindow(active.Roster, active.PlayerId, active.ReadJournal, active.ReadCrushes,
+                    active.SetCrush, active.ReadMetrics, () => active.ConnectionState, language, LanguageLabel, CycleLanguage);
             }
             lastError = null;
         }

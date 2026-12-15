@@ -28,6 +28,17 @@ public sealed record SocialJournal
 {
     public IReadOnlyList<SocialRelationship> Relationships { get; init; } = Array.Empty<SocialRelationship>();
     public IReadOnlyList<SocialEvent> RecentEvents { get; init; } = Array.Empty<SocialEvent>();
+    public bool IsCrush { get; init; }
+    public IReadOnlyList<string> CrushHeroIds { get; init; } = Array.Empty<string>();
+}
+public sealed record SetPlayerCrushRequest(string HeroId, bool IsCrush);
+public sealed record PlayerCrushStatus(string HeroId, bool IsCrush, IReadOnlyList<string>? CrushHeroIds = null)
+{
+    public IReadOnlyList<string> CrushHeroIds { get; init; } = CrushHeroIds ?? Array.Empty<string>();
+}
+public sealed record PlayerCrushes(IReadOnlyList<string>? CrushHeroIds = null)
+{
+    public IReadOnlyList<string> CrushHeroIds { get; init; } = CrushHeroIds ?? Array.Empty<string>();
 }
 public sealed record HeroPair(string HeroA, string HeroB);
 public enum HeroRelationType

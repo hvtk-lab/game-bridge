@@ -28,6 +28,12 @@ public sealed class SocialSession
     public Task<SocialJournal> ReadJournal(string? heroId, string[]? participantIds, CancellationToken cancellationToken) =>
         connection.ReadJournal(world, heroId, cancellationToken, participantIds);
 
+    public Task<PlayerCrushes> ReadCrushes(CancellationToken cancellationToken) =>
+        connection.ReadCrushes(world, cancellationToken);
+
+    public Task<PlayerCrushStatus> SetCrush(string heroId, bool isCrush, CancellationToken cancellationToken) =>
+        connection.SetCrush(world, heroId, isCrush, cancellationToken);
+
     public RelationMetrics? ReadMetrics(string heroId) =>
         CanPresent ? WorldInterop.ReadMetrics(heroId, PlayerId) : null;
 

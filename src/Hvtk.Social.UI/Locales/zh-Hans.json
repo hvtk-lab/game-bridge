@@ -59,6 +59,7 @@
   "journal.rival_lost": "{suitor}赢得{mode}（{rivalScore}比{playerScore}），也赢得了{crush}的芳心。",
   "journal.rival_declined": "{crush}拒绝了{suitor}，选择了你。",
   "journal.rival_chosen": "{crush}选择了{suitor}。",
+  "journal.rival_rejected": "你拒绝了{suitor}对{crush}的追求。",
   "social.proposal.accept": "接受",
   "social.proposal.decline": "婉拒",
   "social.proposal.sworn.title": "结义邀请",
@@ -71,5 +72,9 @@
   "social.rival.body": "{suitor}正在追求{crush}。你要如何回应？",
   "social.rival.choice.let_decide": "让{crush}决定",
   "social.rival.choice.contest": "发起{mode}挑战",
-  "social.rival.choice.bless": "祝福两人"
+  "social.rival.choice.bless": "祝福两人",
+  "social.rival.choice.reject": "拒绝{suitor}的求爱",
+  "crush.mark": "设为心上人",
+  "crush.unmark": "取消心上人",
+  "crush.badge": "心上人"
 }

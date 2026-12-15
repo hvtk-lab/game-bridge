@@ -14,7 +14,10 @@ internal sealed class SocialWindow
     private const int JournalInset = 56;
     private static readonly Color Muted = new(0.78f, 0.75f, 0.68f);
     private readonly (HeroRef Hero, bool InPlayerCircle, string SearchName)[] roster;
+    private readonly string playerId;
     private readonly Func<string?, string[]?, CancellationToken, Task<SocialJournal>> read;
+    private readonly Func<CancellationToken, Task<PlayerCrushes>> readCrushes;
+    private readonly Func<string, bool, CancellationToken, Task<PlayerCrushStatus>> setCrush;
     private readonly string[] playerCircleIds;
     private readonly Func<string, RelationMetrics?> readNativeMetrics;
     private readonly Func<BridgeConnectionState> readConnectionState;
@@ -25,6 +28,8 @@ internal sealed class SocialWindow
     private object? window;
     private InputField? search;
     private Text? factionButtonLabel;
+    private Button? crushButton;
+    private Text? crushButtonLabel;
     private Text content = null!;
     private Text statusLabel = null!;
     private Text pageLabel = null!;
@@ -40,21 +45,29 @@ internal sealed class SocialWindow
     private JournalScope journalScope = JournalScope.PlayerCircle;
     private bool filterPlayerCircle = true;
     private readonly List<string> journalPages = new();
+    private readonly HashSet<string> crushHeroIds = new(StringComparer.Ordinal);
     private int page;
     private CancellationTokenSource? requestCancellation;
     private Task<SocialJournal>? request;
+    private CancellationTokenSource? crushesCancellation;
+    private Task<PlayerCrushes>? crushesRequest;
+    private CancellationTokenSource? crushUpdateCancellation;
+    private Task<PlayerCrushStatus>? crushUpdateRequest;
     private SocialJournal? data;
 
     public SocialWindow(
         IEnumerable<(HeroRef Hero, bool InPlayerCircle)> heroes,
         string playerId,
         Func<string?, string[]?, CancellationToken, Task<SocialJournal>> read,
+        Func<CancellationToken, Task<PlayerCrushes>> readCrushes,
+        Func<string, bool, CancellationToken, Task<PlayerCrushStatus>> setCrush,
         Func<string, RelationMetrics?> readNativeMetrics,
         Func<BridgeConnectionState> readConnectionState,
         SocialLanguage language,
         Func<string> languageLabel,
         Action changeLanguage)
     {
+        this.playerId = playerId;
         this.language = language;
         this.languageLabel = languageLabel;
         this.changeLanguage = changeLanguage;
@@ -64,7 +77,10 @@ internal sealed class SocialWindow
         names = roster.ToDictionary(entry => entry.Hero.HeroId, entry => entry.Hero.Name, StringComparer.Ordinal);
         playerCircleIds = roster.Where(entry => entry.InPlayerCircle).Select(entry => entry.Hero.HeroId).Append(playerId).ToArray();
         this.read = read;
+        this.readCrushes = readCrushes;
+        this.setCrush = setCrush;
         this.readNativeMetrics = readNativeMetrics;
+        LoadCrushes();
         Show();
     }
 
@@ -86,19 +102,58 @@ internal sealed class SocialWindow
         if (request is { IsCompleted: true } completed)
         {
             if (completed.IsCompletedSuccessfully)
+            {
                 data = completed.Result;
+                SyncCrushes(data.CrushHeroIds);
+                if (selected != null)
+                {
+                    if (data.IsCrush) crushHeroIds.Add(selected.HeroId);
+                    else if (data.CrushHeroIds.Count > 0) crushHeroIds.Remove(selected.HeroId);
+                }
+            }
             else
             {
                 _ = completed.Exception;
-                error = readConnectionState() == BridgeConnectionState.Incompatible
-                    ? language.Text("status.incompatible")
-                    : language.Text("failed");
+                error = FailureText();
             }
             request = null;
             requestCancellation?.Dispose();
             requestCancellation = null;
             if (journalTab)
                 LayoutJournal();
+            Render();
+        }
+        if (crushesRequest is { IsCompleted: true } completedCrushes)
+        {
+            if (completedCrushes.IsCompletedSuccessfully)
+                SyncCrushes(completedCrushes.Result.CrushHeroIds);
+            else
+                _ = completedCrushes.Exception;
+            crushesRequest = null;
+            crushesCancellation?.Dispose();
+            crushesCancellation = null;
+            Render();
+        }
+        if (crushUpdateRequest is { IsCompleted: true } completedCrushUpdate)
+        {
+            if (completedCrushUpdate.IsCompletedSuccessfully)
+            {
+                var result = completedCrushUpdate.Result;
+                SyncCrushes(result.CrushHeroIds);
+                if (result.IsCrush) crushHeroIds.Add(result.HeroId);
+                else crushHeroIds.Remove(result.HeroId);
+                if (data != null && selected?.HeroId == result.HeroId)
+                    data = data with { IsCrush = result.IsCrush, CrushHeroIds = result.CrushHeroIds };
+                error = null;
+            }
+            else
+            {
+                _ = completedCrushUpdate.Exception;
+                error = FailureText();
+            }
+            crushUpdateRequest = null;
+            crushUpdateCancellation?.Dispose();
+            crushUpdateCancellation = null;
             Render();
         }
         var currentState = readConnectionState();
@@ -134,6 +189,9 @@ internal sealed class SocialWindow
             ChoiceWindow.Close(window);
         window = ChoiceWindow.Open(language.Text("title"), 1230f, 810f);
         search = null;
+        factionButtonLabel = null;
+        crushButton = null;
+        crushButtonLabel = null;
         ChoiceWindow.Describe(window, journalTab ? language.Text("journalHeading") : language.Text("lookupHeading"));
         Button(language.Text("lookup"), 24, 72, 128, () => SwitchTab(false));
         Button(language.Text("journal"), 164, 72, 128, () => SwitchTab(true));
@@ -163,6 +221,8 @@ internal sealed class SocialWindow
             Button(language.Text("clear"), 277, 120, 67, () => { if (search != null) search.text = ""; });
             var faction = Button(PlayerCircleLabel(), 368, 120, 230, TogglePlayerCircle);
             factionButtonLabel = faction.GetComponentInChildren<Text>();
+            crushButton = Button("", 610, 120, 260, ToggleSelectedCrush);
+            crushButtonLabel = crushButton.GetComponentInChildren<Text>();
             heroButtons = Enumerable.Range(0, HeroesPerPage).Select(index =>
                 Button("", 24, 177 + index * 45, 320, () => SelectHero(index))).ToArray();
             Button(language.Text("refresh"), 1082, 120, 124, Refresh);
@@ -211,13 +271,54 @@ internal sealed class SocialWindow
 
     private void CancelRequest()
     {
-        requestCancellation?.Cancel();
-        requestCancellation?.Dispose();
-        requestCancellation = null;
-        if (request != null)
-            _ = request.ContinueWith(task => { _ = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
-        request = null;
+        CancelTask(ref requestCancellation, ref request);
+        CancelTask(ref crushesCancellation, ref crushesRequest);
+        CancelTask(ref crushUpdateCancellation, ref crushUpdateRequest);
     }
+
+    private static void CancelTask<T>(ref CancellationTokenSource? cts, ref Task<T>? task)
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = null;
+        if (task != null)
+            _ = task.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+        task = null;
+    }
+
+    private void LoadCrushes()
+    {
+        CancelTask(ref crushesCancellation, ref crushesRequest);
+        crushesCancellation = new CancellationTokenSource();
+        crushesRequest = readCrushes(crushesCancellation.Token);
+    }
+
+    private void ToggleSelectedCrush()
+    {
+        if (selected == null || selected.HeroId == playerId || crushUpdateRequest != null)
+            return;
+        CancelTask(ref crushUpdateCancellation, ref crushUpdateRequest);
+        error = null;
+        crushUpdateCancellation = new CancellationTokenSource();
+        crushUpdateRequest = setCrush(selected.HeroId, !IsSelectedCrush(), crushUpdateCancellation.Token);
+        Render();
+    }
+
+    private void SyncCrushes(IReadOnlyList<string> ids)
+    {
+        if (ids.Count == 0 && crushHeroIds.Count == 0)
+            return;
+        crushHeroIds.Clear();
+        foreach (var id in ids)
+            crushHeroIds.Add(id);
+    }
+
+    private bool IsSelectedCrush() =>
+        selected != null && (crushHeroIds.Contains(selected.HeroId) || data?.IsCrush == true);
+
+    private string FailureText() => readConnectionState() == BridgeConnectionState.Incompatible
+        ? language.Text("status.incompatible")
+        : language.Text("failed");
 
     private void FilterHeroes()
     {
@@ -311,6 +412,16 @@ internal sealed class SocialWindow
             if (hero != null)
                 button.GetComponentInChildren<Text>().text = hero == selected ? $"› {hero.Name}" : hero.Name;
         }
+        var showCrush = !string.IsNullOrEmpty(playerId) && selected != null && selected.HeroId != playerId;
+        if (crushButton != null)
+        {
+            crushButton.gameObject.SetActive(showCrush);
+            if (showCrush)
+            {
+                crushButtonLabel!.text = language.Text(IsSelectedCrush() ? "crush.unmark" : "crush.mark");
+                crushButton.interactable = crushUpdateRequest == null;
+            }
+        }
         if (selected == null)
         {
             content.text = matches.Length == 0 ? language.Text("noOfficers") : language.Text("selectOfficer");
@@ -322,7 +433,8 @@ internal sealed class SocialWindow
         var metrics = readNativeMetrics(selected.HeroId);
         var points = metrics == null ? language.Text("noMetrics") : DescribeMetrics(metrics);
         var recent = events.FirstOrDefault();
-        content.text = $"{selected.Name}\n\n{detail}\n{points}" + (recent == null ? "" : $"\n\n{language.Text("recent")}\n{EventLine(recent)}");
+        var header = IsSelectedCrush() ? $"{selected.Name}  ·  {language.Text("crush.badge")}" : selected.Name;
+        content.text = $"{header}\n\n{detail}\n{points}" + (recent == null ? "" : $"\n\n{language.Text("recent")}\n{EventLine(recent)}");
     }
 
     private InputField AddSearch()
