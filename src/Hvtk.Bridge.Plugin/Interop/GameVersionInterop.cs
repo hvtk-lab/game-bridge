@@ -13,6 +13,8 @@ internal static class GameVersionInterop
     private static Action<bool>? loaded;
     private static Action<BattleInterop?, int>? report;
 
+    public static HookHealthSummary LastHookHealth { get; private set; } = HookHealthSummary.Empty;
+
     public static bool IsSupported()
     {
         var path = Path.Combine(Paths.BepInExRootPath, "interop", "assembly-hash.txt");
@@ -26,25 +28,46 @@ internal static class GameVersionInterop
         frame = onFrame;
         loaded = onLoaded;
         report = onBattle;
-        Patch(typeof(EventSystem), "Update", Type.EmptyTypes, nameof(FramePostfix));
-        Patch(typeof(Wa_Controller), nameof(Wa_Controller.EndWar), new[] { typeof(int) }, nameof(EndWarPrefix), prefix: true);
-        Patch(typeof(Wa_BattleFieldCtrl), nameof(Wa_BattleFieldCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix));
-        Patch(typeof(Wa_BattleFieldRoundCtrl), nameof(Wa_BattleFieldRoundCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix));
-        Patch(typeof(BKEDHFGELMK), nameof(BKEDHFGELMK.OGKPFMILMOF), new[] { typeof(int), typeof(bool) }, nameof(MapBattleEndPrefix), prefix: true);
-        Patch(typeof(PFGMMOAKHML), nameof(PFGMMOAKHML.EEHOLPAEBDE), new[] { typeof(int) }, nameof(LoadPostfix));
+        var missing = new List<string>();
+        var frameReady = Patch(typeof(EventSystem), "Update", Type.EmptyTypes, nameof(FramePostfix));
+        var battleHooks = 0;
+        if (Patch(typeof(Wa_Controller), nameof(Wa_Controller.EndWar), new[] { typeof(int) }, nameof(EndWarPrefix), prefix: true))
+            battleHooks++;
+        if (Patch(typeof(Wa_BattleFieldCtrl), nameof(Wa_BattleFieldCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix)))
+            battleHooks++;
+        if (Patch(typeof(Wa_BattleFieldRoundCtrl), nameof(Wa_BattleFieldRoundCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix)))
+            battleHooks++;
+        if (Patch(typeof(BKEDHFGELMK), nameof(BKEDHFGELMK.OGKPFMILMOF), new[] { typeof(int), typeof(bool) }, nameof(MapBattleEndPrefix), prefix: true))
+            battleHooks++;
+        var loadReady = Patch(typeof(PFGMMOAKHML), nameof(PFGMMOAKHML.EEHOLPAEBDE), new[] { typeof(int) }, nameof(LoadPostfix));
 
-        void Patch(Type type, string method, Type[] args, string hook, bool prefix = false)
+        LastHookHealth = new HookHealthSummary(
+            IsSupported(),
+            frameReady,
+            loadReady,
+            battleHooks,
+            4,
+            missing.AsReadOnly());
+
+        if (LastHookHealth.AllHooksReady)
+            log.LogInfo($"Social Bridge startup interop: {LastHookHealth.FormatStartupSummary()}");
+        else
+            log.LogWarning($"Social Bridge startup interop degraded: {LastHookHealth.FormatStartupSummary()}");
+
+        bool Patch(Type type, string method, Type[] args, string hook, bool prefix = false)
         {
             var original = AccessTools.Method(type, method, args);
             if (original == null)
             {
+                missing.Add($"{type.Name}.{method}");
                 log.LogWarning($"Social Bridge hook unavailable: {type.Name}.{method}");
-                return;
+                return false;
             }
             var callback = new HarmonyMethod(typeof(GameVersionInterop), hook);
             harmony.Patch(original, prefix: prefix ? callback : null, postfix: prefix ? null : callback);
             if (hook is nameof(FramePostfix) or nameof(LoadPostfix))
                 log.LogInfo($"Social Bridge hook installed: {type.Name}.{method}");
+            return true;
         }
     }
 
@@ -53,6 +76,7 @@ internal static class GameVersionInterop
         frame = null;
         loaded = null;
         report = null;
+        LastHookHealth = HookHealthSummary.Empty;
         harmony.UnpatchSelf();
     }
 

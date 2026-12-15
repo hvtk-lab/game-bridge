@@ -42,7 +42,7 @@ internal sealed class HeroInterop
         var playerRelation = relations.GetValueOrDefault(playerId, HeroRelationType.STRANGER);
         if (id != playerId)
         {
-            if (Condition(id, "4/正室/3/0/0/") || Condition(id, "4/侧室/3/0/0/"))
+            if (IsNativePlayerSpouse(id))
                 playerRelation = HeroRelationType.SPOUSE;
             else if (Condition(id, "4/义兄弟/3/0/0/") ||
                 (playerRelation != HeroRelationType.SPOUSE && IsNativePlayerBrother(hero, playerId)))
@@ -79,6 +79,9 @@ internal sealed class HeroInterop
             HistoricalAffinity = baseline?.HistoricalAffinity ?? new Dictionary<string, int>(),
         };
     }
+
+    internal static bool IsNativePlayerSpouse(string id) =>
+        Condition(id, "4/正室/3/0/0/") || Condition(id, "4/侧室/3/0/0/");
 
     private static bool IsNativePlayerBrother(COAEICEFHJA hero, string playerId)
     {
