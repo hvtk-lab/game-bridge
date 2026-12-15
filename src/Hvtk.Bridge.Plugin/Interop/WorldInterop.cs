@@ -64,7 +64,7 @@ internal sealed class WorldInterop
         return ids;
     }
 
-    public void BindBonds(IReadOnlyList<string> ids) => bonds.Discover(ids);
+    public void BindBonds(IReadOnlyList<string> ids, Action<string>? log = null) => bonds.Discover(ids, log);
 
     public static bool CanShowSocialUi() =>
         FDJBDOAONLG.MLPIBOOODNN != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
@@ -83,13 +83,13 @@ internal sealed class WorldInterop
         return true;
     }
 
-    public bool ApplyBond(string firstId, string secondId, HeroRelationType type)
+    public bool ApplyBond(string firstId, string secondId, HeroRelationType type, Action<string>? log = null)
     {
         var first = FindHero(firstId);
         var second = FindHero(secondId);
         if (first?.AMPFPDCFKML == null || second?.AMPFPDCFKML == null)
             return false;
-        if (!bonds.Apply(first, second, type))
+        if (!bonds.Apply(first, second, type, log))
             throw new InvalidOperationException($"Persistent {type} bindings could not be verified.");
         return true;
     }

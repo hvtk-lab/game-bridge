@@ -29,7 +29,7 @@ internal static class CommandExecutor
                 var applied = command switch
                 {
                     AdjustRelationMetrics adjust => ApplyMetrics(adjust, player.Id),
-                    SetRelation relation => ApplyRelation(game, relation),
+                    SetRelation relation => ApplyRelation(game, relation, warn),
                     ShowNotification notice => NotificationRenderer.Notify(notice),
                     _ => false,
                 };
@@ -55,10 +55,10 @@ internal static class CommandExecutor
         return WorldInterop.ApplyMetrics(partner, player, command.Delta);
     }
 
-    private static bool ApplyRelation(WorldInterop game, SetRelation command)
+    private static bool ApplyRelation(WorldInterop game, SetRelation command, Action<string> warn)
     {
         if (command.RelationType is not (HeroRelationType.SWORN_SIBLING or HeroRelationType.SPOUSE))
             return true;
-        return game.ApplyBond(command.Pair.HeroA, command.Pair.HeroB, command.RelationType);
+        return game.ApplyBond(command.Pair.HeroA, command.Pair.HeroB, command.RelationType, warn);
     }
 }

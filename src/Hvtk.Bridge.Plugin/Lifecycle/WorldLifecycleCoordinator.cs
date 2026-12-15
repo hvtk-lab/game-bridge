@@ -121,7 +121,7 @@ internal sealed class WorldLifecycleCoordinator
                 stage = "reading the roster IDs";
                 var ids = WorldInterop.RosterIds();
                 stage = "discovering native bonds";
-                game.BindBonds(ids);
+                game.BindBonds(ids, log.LogInfo);
                 stage = "entering the world";
                 session = connection.EnterWorld(campaign, date, new HeroRef(playerId, campaign.PlayerName, player.Faction));
                 socialSession = new SocialSession(connection, session, playerId);
