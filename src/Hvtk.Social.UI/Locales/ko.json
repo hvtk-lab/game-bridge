@@ -4,7 +4,7 @@
   "mode.army": "전투",
   "title": "인물 교류",
   "journalHeading": "캠페인 일지",
-  "lookupHeading": "주인공과의 관계",
+  "lookupHeading": "무장 관계",
   "lookup": "검색",
   "journal": "일지",
   "close": "닫기",
@@ -76,5 +76,13 @@
   "social.rival.choice.reject": "{suitor}의 구애를 거절한다",
   "crush.mark": "연모 대상으로 지정",
   "crush.unmark": "연모 대상 해제",
-  "crush.badge": "연모 대상"
+  "crush.badge": "연모 대상",
+  "lookup.withPlayer": "주인공과의 관계",
+  "lookup.self": "나 (주인공)",
+  "lookup.noPlayerBond": "{0} (아직 기록된 인연 없음)",
+  "lookup.npcConnections": "다른 무장과의 관계",
+  "lookup.npcConnection": "{0} — {1} ({2})",
+  "lookup.noNpcConnections": "알려진 다른 무장과의 관계가 없습니다.",
+  "lookup.moreNpcConnections": "... 외 {0}건",
+  "lookup.recentEvents": "최근 사건"
 }

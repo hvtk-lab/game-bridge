@@ -4,7 +4,7 @@
   "mode.army": "戦闘",
   "title": "人物交流",
   "journalHeading": "戦役日誌",
-  "lookupHeading": "主人公との関係",
+  "lookupHeading": "武将の関係",
   "lookup": "検索",
   "journal": "日誌",
   "close": "閉じる",
@@ -76,5 +76,13 @@
   "social.rival.choice.reject": "{suitor}の求愛を退ける",
   "crush.mark": "想い人に指定",
   "crush.unmark": "想い人指定を解除",
-  "crush.badge": "想い人"
+  "crush.badge": "想い人",
+  "lookup.withPlayer": "主人公との関係",
+  "lookup.self": "あなた（主人公）",
+  "lookup.noPlayerBond": "{0}（記録された絆はまだありません）",
+  "lookup.npcConnections": "他武将との関係",
+  "lookup.npcConnection": "{0} — {1} ({2})",
+  "lookup.noNpcConnections": "他武将との既知の関係はまだありません。",
+  "lookup.moreNpcConnections": "……ほか {0} 件",
+  "lookup.recentEvents": "最近のイベント"
 }
