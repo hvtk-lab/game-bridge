@@ -49,6 +49,12 @@ internal sealed class HeroInterop
                 playerRelation = HeroRelationType.SWORN_SIBLING;
             else if (Condition(id, "4/恋人/3/0/0/") || Condition(id, "4/情人/3/0/0/"))
                 playerRelation = HeroRelationType.LOVER;
+            else if (playerRelation is not (HeroRelationType.PARENT or HeroRelationType.CHILD or HeroRelationType.SIBLING) &&
+                (playerRelation == HeroRelationType.HOSTILE ||
+                 bonds.ReadLevel(hero, playerId) is <= -2 ||
+                 hero.KKOJJNOMPCC(playerId) <= -150 ||
+                 hero.KADGIEPFBMH(playerId)))
+                playerRelation = HeroRelationType.HOSTILE;
             if (playerRelation != HeroRelationType.STRANGER)
                 relations[playerId] = playerRelation;
         }

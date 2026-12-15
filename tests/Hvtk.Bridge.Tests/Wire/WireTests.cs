@@ -115,6 +115,55 @@ public sealed class WireTests
         Assert.Equal(new RelationMetrics(), Assert.IsType<AdjustRelationMetrics>(batch.Commands[1]).Delta);
     }
 
+    [Fact]
+    public void RoundTripsHostileRelationNegativeMetricsAndOptionalRelationLevel()
+    {
+        var snapshot = new HeroSnapshot
+        {
+            HeroId = "hero_caocao",
+            Name = "Cao Cao",
+            NativePlayerMetrics = new RelationMetrics(Favor: -193, Respect: 0, Gratitude: 0, Approval: 0),
+            PlayerRelation = HeroRelationType.HOSTILE,
+            NativeRelations = new Dictionary<string, HeroRelationType>
+            {
+                ["hero_dongzhuo"] = HeroRelationType.HOSTILE,
+            },
+        };
+        var snapshotJson = JsonSerializer.Serialize(snapshot, WireJson.Options);
+        Assert.Contains("\"HOSTILE\"", snapshotJson);
+        Assert.Contains("-193", snapshotJson);
+        var decodedSnapshot = JsonSerializer.Deserialize<HeroSnapshot>(snapshotJson, WireJson.Options)!;
+        Assert.Equal(HeroRelationType.HOSTILE, decodedSnapshot.PlayerRelation);
+        Assert.Equal(-193, decodedSnapshot.NativePlayerMetrics.Favor);
+        Assert.Equal(HeroRelationType.HOSTILE, decodedSnapshot.NativeRelations["hero_dongzhuo"]);
+
+        var journal = new SocialJournal
+        {
+            Relationships = new[]
+            {
+                new SocialRelationship(
+                    new HeroRef("hero_player", "Player"),
+                    new HeroRef("hero_caocao", "Cao Cao"),
+                    HeroRelationType.HOSTILE,
+                    new RelationMetrics(Favor: -193),
+                    RelationLevel: -2),
+            },
+        };
+        var journalJson = JsonSerializer.Serialize(journal, WireJson.Options);
+        var decodedJournal = JsonSerializer.Deserialize<SocialJournal>(journalJson, WireJson.Options)!;
+        Assert.Equal(HeroRelationType.HOSTILE, decodedJournal.Relationships[0].RelationType);
+        Assert.Equal(-2, decodedJournal.Relationships[0].RelationLevel);
+
+        const string legacyJournalJson = """
+            {"relationships":[
+              {"heroA":{"heroId":"a","name":"A"},"heroB":{"heroId":"b","name":"B"},
+               "relationType":"FRIEND","metrics":{"favor":320,"respect":0,"gratitude":0,"approval":0}}
+            ]}
+            """;
+        var legacy = JsonSerializer.Deserialize<SocialJournal>(legacyJournalJson, WireJson.Options)!;
+        Assert.Null(legacy.Relationships[0].RelationLevel);
+    }
+
     private static T RoundTrip<T>(string name)
     {
         var expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", name));

@@ -14,6 +14,8 @@ public sealed class RuntimeFieldMatcherTests
         public List<string> EmptyA { get; } = new();
         public List<string> EmptyB { get; } = new();
         public Dictionary<string, int> Sworn { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, int> Lover { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, int> RelationLevels { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, int> AltDict { get; } = new(StringComparer.Ordinal);
         public List<string> BrokenGetter => throw new InvalidOperationException("Native pointer is null.");
     }
@@ -224,5 +226,67 @@ public sealed class RuntimeFieldMatcherTests
         Assert.Equal("DEGRADED", degraded.Status);
         Assert.True(degraded.ShouldWarn);
         Assert.Contains("missing=[Wa_Controller.EndWar]", degraded.FormatEnterWorldSummary());
+
+        var levelsOk = new BondBindingHealth(HeroRelationType.HOSTILE, DiscoveryMode.Metadata, "CDGIJNJECOF", "Dictionary`2", null, 12, 12, 0);
+        var withLevelsOk = ok with { RelationLevels = levelsOk };
+        Assert.Equal("OK", withLevelsOk.Status);
+        Assert.Contains("levels:metadata(CDGIJNJECOF/<none>)", withLevelsOk.FormatEnterWorldSummary());
+
+        var levelsUnverified = new BondBindingHealth(HeroRelationType.HOSTILE, DiscoveryMode.Unverified, null, null, null, 0, 0, 0);
+        var withLevelsPartial = ok with { RelationLevels = levelsUnverified };
+        Assert.Equal("PARTIAL", withLevelsPartial.Status);
+    }
+
+    [Fact]
+    public void DiscoversRelationLevelDictionaryWithNegativeAndPositiveSamplesExcludingSworn()
+    {
+        var heroA = new FakeNativeState();
+        heroA.Sworn["sworn_ally"] = 100;
+        heroA.RelationLevels["dong_zhuo"] = -2;
+        heroA.RelationLevels["liu_bei"] = 2;
+
+        var heroB = new FakeNativeState();
+        heroB.Lover["diao_chan"] = 100;
+        heroB.RelationLevels["cao_cao"] = -3;
+
+        var swornProperty = typeof(FakeNativeState).GetProperty(nameof(FakeNativeState.Sworn))!;
+        var samples = new[]
+        {
+            (State: heroA, Partner: "dong_zhuo", ExpectNegative: true),
+            (State: heroA, Partner: "liu_bei", ExpectNegative: false),
+            (State: heroB, Partner: "cao_cao", ExpectNegative: true),
+        };
+
+        var metadataResult = RuntimeFieldMatcher.DiscoverProperty(
+            typeof(FakeNativeState),
+            new[] { typeof(Dictionary<string, int>) },
+            samples,
+            static (prop, sample) =>
+                RuntimeFieldMatcher.TryGetValue<Dictionary<string, int>>(prop, sample.State, out var dict) &&
+                dict != null &&
+                dict.TryGetValue(sample.Partner, out var level) &&
+                (sample.ExpectNegative ? level <= -2 : level != 0),
+            new[] { swornProperty });
+
+        Assert.True(metadataResult.IsVerified);
+        Assert.Equal(DiscoveryMode.Metadata, metadataResult.Mode);
+        Assert.Equal(nameof(FakeNativeState.RelationLevels), metadataResult.Property?.Name);
+        Assert.Equal(3, metadataResult.Score);
+
+        var fallbackResult = RuntimeFieldMatcher.DiscoverProperty(
+            typeof(FakeNativeState),
+            new[] { typeof(Dictionary<string, int>) },
+            Array.Empty<(FakeNativeState State, string Partner, bool ExpectNegative)>(),
+            static (prop, sample) =>
+                RuntimeFieldMatcher.TryGetValue<Dictionary<string, int>>(prop, sample.State, out var dict) &&
+                dict != null &&
+                dict.TryGetValue(sample.Partner, out var level) &&
+                level <= -2,
+            new[] { swornProperty },
+            fallbackSampleProvider: () => new[] { (State: heroA, Partner: "dong_zhuo", ExpectNegative: true) });
+
+        Assert.True(fallbackResult.IsVerified);
+        Assert.Equal(DiscoveryMode.Fallback, fallbackResult.Mode);
+        Assert.Equal(nameof(FakeNativeState.RelationLevels), fallbackResult.Property?.Name);
     }
 }

@@ -141,7 +141,8 @@ internal sealed class WorldInterop
             toastBindingReady,
             uiProbeError,
             bonds.SwornHealth,
-            bonds.SpouseHealth);
+            bonds.SpouseHealth,
+            bonds.RelationLevelHealth);
     }
 
     public static bool CanShowSocialUi() =>

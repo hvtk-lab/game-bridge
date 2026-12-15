@@ -70,7 +70,8 @@ internal sealed record InteropHealthReport(
     bool ToastBindingReady,
     string? UiProbeError,
     BondBindingHealth? Sworn,
-    BondBindingHealth? Spouse)
+    BondBindingHealth? Spouse,
+    BondBindingHealth? RelationLevels = null)
 {
     public bool HasCriticalFailure =>
         !Hooks.AllHooksReady || !WorldProbeOk || !HeroProbeOk || !UiProbeOk || !ToastBindingReady ||
@@ -78,7 +79,7 @@ internal sealed record InteropHealthReport(
 
     public bool IsPartial =>
         !HasCriticalFailure &&
-        (MetadataHeroCount == 0 || Sworn?.IsVerified != true || Spouse?.IsVerified != true);
+        (MetadataHeroCount == 0 || Sworn?.IsVerified != true || Spouse?.IsVerified != true || RelationLevels is { IsVerified: false });
 
     public string Status => HasCriticalFailure ? "DEGRADED" : IsPartial ? "PARTIAL" : "OK";
     public bool ShouldWarn => HasCriticalFailure || IsPartial;
@@ -94,11 +95,12 @@ internal sealed record InteropHealthReport(
             : $"err({UiProbeError ?? (ToastBindingReady ? "probe" : "toast-missing")})";
         var swornText = Sworn?.FormatCompact() ?? "unverified(<none>/<none>)";
         var spouseText = Spouse?.FormatCompact() ?? "unverified(<none>/<none>)";
+        var levelsText = RelationLevels != null ? $", levels:{RelationLevels.FormatCompact()}" : "";
 
         return $"Social Bridge Interop Health [EnterWorld]: status={Status} | " +
             $"world={worldStatus} (player={PlayerId}, state={HasPlayerState}, scenario={ScenarioId ?? "<none>"}, date={DateText}, roster={RosterCount}, eligible={EligibleCount}, meta={MetadataHeroCount}h/{MetadataProvinceCount}p) | " +
             $"hero={heroStatus} | " +
-            $"bonds=sworn:{swornText}, spouse:{spouseText} | " +
+            $"bonds=sworn:{swornText}, spouse:{spouseText}{levelsText} | " +
             $"hooks={Hooks.FormatCompact()} | " +
             $"ui={uiStatus}";
     }

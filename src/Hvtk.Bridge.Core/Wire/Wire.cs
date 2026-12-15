@@ -22,7 +22,7 @@ public sealed record SocialSettings(
     int AnnualDecayRatePercent = 5,
     string ConflictLevel = "NORMAL");
 public sealed record RelationMetrics(int Favor = 0, int Respect = 0, int Gratitude = 0, int Approval = 0);
-public sealed record SocialRelationship(HeroRef HeroA, HeroRef HeroB, HeroRelationType RelationType, RelationMetrics Metrics);
+public sealed record SocialRelationship(HeroRef HeroA, HeroRef HeroB, HeroRelationType RelationType, RelationMetrics Metrics, int? RelationLevel = null);
 public sealed record SocialEvent(
     long Id,
     GameDate Date,
@@ -53,7 +53,7 @@ public sealed record PlayerCrushes(IReadOnlyList<string>? CrushHeroIds = null)
 public sealed record HeroPair(string HeroA, string HeroB);
 public enum HeroRelationType
 {
-    STRANGER, ACQUAINTANCE, FRIEND, CLOSE_FRIEND, SWORN_SIBLING, LOVER, SPOUSE, PARENT, CHILD, SIBLING, RIVAL
+    STRANGER, ACQUAINTANCE, FRIEND, CLOSE_FRIEND, SWORN_SIBLING, LOVER, SPOUSE, PARENT, CHILD, SIBLING, RIVAL, HOSTILE
 }
 public enum HeroGender { UNKNOWN, MALE, FEMALE }
 public enum NotificationImportance { MIN, LOW, DEFAULT, HIGH }
