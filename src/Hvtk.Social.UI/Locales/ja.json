@@ -59,6 +59,7 @@
   "journal.rival_lost": "{suitor}が{mode}に勝ち（{rivalScore}対{playerScore}）、{crush}の心をつかんだ。",
   "journal.rival_declined": "{crush}は{suitor}を断り、あなたを選んだ。",
   "journal.rival_chosen": "{crush}は{suitor}を選んだ。",
+  "journal.rival_rejected": "{suitor}による{crush}への求愛を退けた。",
   "social.proposal.accept": "受け入れる",
   "social.proposal.decline": "断る",
   "social.proposal.sworn.title": "義兄弟の申し出",
@@ -71,5 +72,9 @@
   "social.rival.body": "{suitor}が{crush}に想いを寄せている。どうする？",
   "social.rival.choice.let_decide": "{crush}の判断に任せる",
   "social.rival.choice.contest": "{mode}で挑む",
-  "social.rival.choice.bless": "二人を祝福する"
+  "social.rival.choice.bless": "二人を祝福する",
+  "social.rival.choice.reject": "{suitor}の求愛を退ける",
+  "crush.mark": "想い人に指定",
+  "crush.unmark": "想い人指定を解除",
+  "crush.badge": "想い人"
 }

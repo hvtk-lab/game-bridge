@@ -59,6 +59,7 @@
   "journal.rival_lost": "{suitor} thắng cuộc {mode} ({rivalScore}–{playerScore}) và giành được tình cảm của {crush}.",
   "journal.rival_declined": "{crush} từ chối {suitor} và chọn bạn.",
   "journal.rival_chosen": "{crush} đã chọn {suitor}.",
+  "journal.rival_rejected": "Bạn đã ngăn cản {suitor} theo đuổi {crush}.",
   "social.proposal.accept": "Đồng ý",
   "social.proposal.decline": "Từ chối",
   "social.proposal.sworn.title": "Lời mời kết nghĩa",
@@ -71,5 +72,9 @@
   "social.rival.body": "{suitor} đang theo đuổi {crush}. Bạn sẽ làm gì?",
   "social.rival.choice.let_decide": "Để {crush} tự quyết",
   "social.rival.choice.contest": "Thách đấu {mode}",
-  "social.rival.choice.bless": "Chúc phúc cho hai người"
+  "social.rival.choice.bless": "Chúc phúc cho hai người",
+  "social.rival.choice.reject": "Từ chối lời cầu thân của {suitor}",
+  "crush.mark": "Đánh dấu người thương",
+  "crush.unmark": "Bỏ đánh dấu người thương",
+  "crush.badge": "Người thương"
 }

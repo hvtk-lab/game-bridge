@@ -54,6 +54,22 @@ public sealed class BridgeConnection : IDisposable
         return await http.ReadJournal(key, session.SyncRequest.SessionEpoch!.Value, heroId, participantIds, linked.Token).ConfigureAwait(false);
     }
 
+    public async Task<PlayerCrushes> ReadCrushes(WorldSession session, CancellationToken ct)
+    {
+        if (session != Volatile.Read(ref current) || session.CampaignKey is not { } key)
+            throw new InvalidOperationException("The game campaign has not synchronized yet.");
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Ended.Token);
+        return await http.ReadCrushes(key, session.SyncRequest.SessionEpoch!.Value, linked.Token).ConfigureAwait(false);
+    }
+
+    public async Task<PlayerCrushStatus> SetCrush(WorldSession session, string heroId, bool isCrush, CancellationToken ct)
+    {
+        if (session != Volatile.Read(ref current) || session.CampaignKey is not { } key)
+            throw new InvalidOperationException("The game campaign has not synchronized yet.");
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Ended.Token);
+        return await http.SetCrush(key, session.SyncRequest.SessionEpoch!.Value, heroId, isCrush, linked.Token).ConfigureAwait(false);
+    }
+
     public void SetSocialSettings(SocialSettings settings) => Volatile.Write(ref desiredSettings, settings);
 
     private async Task SyncSettings(bool simulationPending, CancellationToken ct)

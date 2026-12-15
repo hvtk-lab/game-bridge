@@ -79,6 +79,15 @@ internal sealed class BridgeHttpClient : IDisposable
         return Send<SocialJournal>(HttpMethod.Get, path, null, fastTimeout, ct);
     }
 
+    public Task<PlayerCrushes> ReadCrushes(string campaignKey, long epoch, CancellationToken ct) =>
+        Send<PlayerCrushes>(HttpMethod.Get,
+            $"/api/v1/social/crushes?campaignKey={Uri.EscapeDataString(campaignKey)}&sessionEpoch={epoch}", null, fastTimeout, ct);
+
+    public Task<PlayerCrushStatus> SetCrush(string campaignKey, long epoch, string heroId, bool isCrush, CancellationToken ct) =>
+        Send<PlayerCrushStatus>(HttpMethod.Put,
+            $"/api/v1/social/crushes?campaignKey={Uri.EscapeDataString(campaignKey)}&sessionEpoch={epoch}",
+            new SetPlayerCrushRequest(heroId, isCrush), fastTimeout, ct);
+
     private async Task<T> Send<T>(HttpMethod method, string path, object? payload, TimeSpan timeout, CancellationToken ct)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);

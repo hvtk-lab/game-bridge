@@ -59,6 +59,7 @@
   "journal.rival_lost": "{suitor} won the {mode} ({rivalScore}–{playerScore}) and won {crush}'s heart.",
   "journal.rival_declined": "{crush} turned down {suitor} and chose you.",
   "journal.rival_chosen": "{crush} chose {suitor}.",
+  "journal.rival_rejected": "You rejected {suitor}'s pursuit of {crush}.",
   "social.proposal.accept": "Accept",
   "social.proposal.decline": "Decline",
   "social.proposal.sworn.title": "Sworn sibling proposal",
@@ -71,5 +72,9 @@
   "social.rival.body": "{suitor} is pursuing {crush}. How will you respond?",
   "social.rival.choice.let_decide": "Let {crush} decide",
   "social.rival.choice.contest": "Challenge in {mode}",
-  "social.rival.choice.bless": "Bless their union"
+  "social.rival.choice.bless": "Bless their union",
+  "social.rival.choice.reject": "Reject {suitor}'s proposal",
+  "crush.mark": "Mark as Crush",
+  "crush.unmark": "Unmark Crush",
+  "crush.badge": "Crush"
 }

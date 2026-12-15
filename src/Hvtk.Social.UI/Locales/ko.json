@@ -59,6 +59,7 @@
   "journal.rival_lost": "{suitor}가 {mode}에서 이기고 ({rivalScore} 대 {playerScore}) {crush}의 마음을 얻었다.",
   "journal.rival_declined": "{crush}는 {suitor}를 거절하고 당신을 선택했다.",
   "journal.rival_chosen": "{crush}는 {suitor}를 선택했다.",
+  "journal.rival_rejected": "{suitor}가 {crush}에게 구애하는 것을 막았다.",
   "social.proposal.accept": "수락",
   "social.proposal.decline": "거절",
   "social.proposal.sworn.title": "의형제 제안",
@@ -71,5 +72,9 @@
   "social.rival.body": "{suitor}가 {crush}에게 구애하고 있다. 어떻게 하겠는가?",
   "social.rival.choice.let_decide": "{crush}의 판단에 맡긴다",
   "social.rival.choice.contest": "{mode}에 도전한다",
-  "social.rival.choice.bless": "두 사람을 축복한다"
+  "social.rival.choice.bless": "두 사람을 축복한다",
+  "social.rival.choice.reject": "{suitor}의 구애를 거절한다",
+  "crush.mark": "연모 대상으로 지정",
+  "crush.unmark": "연모 대상 해제",
+  "crush.badge": "연모 대상"
 }
