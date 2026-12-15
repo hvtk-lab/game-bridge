@@ -31,10 +31,14 @@ public sealed class Plugin
         var port = settings.Bind("Bridge", "Port", 18420, "Local Hero AI server port.").Value;
         var scenario = settings.Bind("Campaign", "ScenarioId", "", "Use the game's scenario ID by default.");
         var branch = settings.Bind("Campaign", "BranchId", "", "Optional identifier for otherwise identical campaigns.");
+        var skipWeddingCeremony = config.Bind("Ceremonies", "SkipWeddingCeremony", false,
+            new ConfigDescription(
+                "Skip the native Hold the Wedding mission and grant wedding rewards immediately when accepting an NPC marriage proposal.",
+                null, "live"));
         connection = new BridgeConnection(port, message => log.LogInfo(message));
         SimulationSettingsBinder.Bind(config, connection);
         var loadingMetadata = Task.Run(() => GameMetadataReader.Read(Paths.GameRootPath, message => log.LogWarning(message)));
-        active = new WorldLifecycleCoordinator(connection, scenario, branch, loadingMetadata, log);
+        active = new WorldLifecycleCoordinator(connection, scenario, branch, skipWeddingCeremony, loadingMetadata, log);
 
         GameVersionInterop.Install(new Harmony(Id), log, active.Frame, active.SaveLoaded, active.ReportBattle);
     }

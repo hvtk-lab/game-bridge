@@ -66,9 +66,6 @@ internal sealed class WorldInterop
 
     public void BindBonds(IReadOnlyList<string> ids, Action<string>? log = null) => bonds.Discover(ids, log);
 
-    public int HealPlayerBondStages(string playerId, IReadOnlyList<string> ids, Action<string>? log = null) =>
-        bonds.HealPlayerBondStages(playerId, ids, log);
-
     public static bool CanShowSocialUi() =>
         FDJBDOAONLG.MLPIBOOODNN != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
 
@@ -86,15 +83,36 @@ internal sealed class WorldInterop
         return true;
     }
 
-    public bool ApplyBond(string firstId, string secondId, HeroRelationType type, Action<string>? log = null)
+    public bool ApplyBond(
+        string firstId,
+        string secondId,
+        HeroRelationType type,
+        bool skipWeddingCeremony = false,
+        Action<string>? log = null)
     {
+        var normalized = PlayerBondEventCatalog.Normalize(type);
+        var playerId = Player?.Id;
+        if (!string.IsNullOrWhiteSpace(playerId)
+            && (string.Equals(firstId, playerId, StringComparison.Ordinal)
+                || string.Equals(secondId, playerId, StringComparison.Ordinal)))
+        {
+            var npcId = string.Equals(firstId, playerId, StringComparison.Ordinal) ? secondId : firstId;
+            var npc = FindHero(npcId);
+            if (npc?.AMPFPDCFKML == null)
+                return false;
+            var npcHasSpouse = bonds.HasAnySpouse(npc);
+            return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, skipWeddingCeremony, log);
+        }
+
+        if (normalized is not (HeroRelationType.SWORN_SIBLING or HeroRelationType.SPOUSE))
+            return true;
+
         var first = FindHero(firstId);
         var second = FindHero(secondId);
         if (first?.AMPFPDCFKML == null || second?.AMPFPDCFKML == null)
             return false;
-        var playerId = Player?.Id;
-        if (!bonds.Apply(first, second, type, playerId, log))
-            throw new InvalidOperationException($"Persistent {type} bindings could not be verified.");
+        if (!bonds.Apply(first, second, normalized, log))
+            throw new InvalidOperationException($"Persistent {normalized} bindings could not be verified.");
         return true;
     }
 

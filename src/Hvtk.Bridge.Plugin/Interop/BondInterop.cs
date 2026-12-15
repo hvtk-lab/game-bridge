@@ -11,18 +11,8 @@ internal sealed class BondInterop
     private readonly GameMetadata metadata;
     private Binding? sworn;
     private Binding? spouses;
-    private PlayerStageBinding? playerStage;
 
     private sealed record Binding(PropertyInfo? State, PropertyInfo? Hero);
-
-    private sealed record PlayerStageBinding(
-        PropertyInfo Property,
-        object Brother,
-        int BrotherValue,
-        object Couple,
-        int CoupleValue,
-        object GirlFriend,
-        int GirlFriendValue);
 
     public BondInterop(GameMetadata metadata) => this.metadata = metadata;
 
@@ -30,32 +20,6 @@ internal sealed class BondInterop
     {
         sworn = Find(HeroRelationType.SWORN_SIBLING, heroIds, null, log);
         spouses = Find(HeroRelationType.SPOUSE, heroIds, sworn, log);
-        playerStage = FindPlayerStage(log);
-    }
-
-    private static PlayerStageBinding? FindPlayerStage(Action<string>? log)
-    {
-        foreach (var prop in typeof(COAEICEFHJA).GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            if (!prop.CanRead || !prop.CanWrite || !prop.PropertyType.IsEnum)
-                continue;
-            var names = Enum.GetNames(prop.PropertyType);
-            if (!names.Contains("Brother") || !names.Contains("Couple")
-                || !names.Contains("GirlFriend") || !names.Contains("BestFriend"))
-                continue;
-            var brother = Enum.Parse(prop.PropertyType, "Brother");
-            var couple = Enum.Parse(prop.PropertyType, "Couple");
-            var girlFriend = Enum.Parse(prop.PropertyType, "GirlFriend");
-            log?.Invoke($"BondInterop.Discover(PlayerStage): property={prop.Name} ({prop.PropertyType.Name})");
-            return new PlayerStageBinding(
-                prop,
-                brother, Convert.ToInt32(brother),
-                couple, Convert.ToInt32(couple),
-                girlFriend, Convert.ToInt32(girlFriend));
-        }
-
-        log?.Invoke("BondInterop.Discover(PlayerStage): <none>");
-        return null;
     }
 
     private Binding Find(HeroRelationType type, IReadOnlyList<string> ids, Binding? excluded, Action<string>? log)
@@ -141,7 +105,7 @@ internal sealed class BondInterop
         }
     }
 
-    public bool Apply(COAEICEFHJA first, COAEICEFHJA second, HeroRelationType type, string? playerId = null, Action<string>? log = null)
+    public bool Apply(COAEICEFHJA first, COAEICEFHJA second, HeroRelationType type, Action<string>? log = null)
     {
         var binding = type == HeroRelationType.SPOUSE ? spouses : sworn;
         var rawA = binding?.State?.GetValue(first.AMPFPDCFKML);
@@ -175,81 +139,17 @@ internal sealed class BondInterop
             return false;
         }
 
-        if (applied && !string.IsNullOrWhiteSpace(playerId))
-        {
-            if (string.Equals(first.GNBJMIDPNMF, playerId, StringComparison.Ordinal))
-                SyncPlayerRelationStage(second, type, log);
-            else if (string.Equals(second.GNBJMIDPNMF, playerId, StringComparison.Ordinal))
-                SyncPlayerRelationStage(first, type, log);
-        }
-
         return applied;
     }
 
-    public int HealPlayerBondStages(string playerId, IReadOnlyList<string> heroIds, Action<string>? log = null)
+    public bool HasAnySpouse(COAEICEFHJA hero)
     {
-        if (playerStage == null || string.IsNullOrWhiteSpace(playerId))
-            return 0;
-
-        var healed = 0;
-        foreach (var id in heroIds)
-        {
-            if (string.Equals(id, playerId, StringComparison.Ordinal))
-                continue;
-            var hero = WorldInterop.FindHero(id);
-            if (hero?.AMPFPDCFKML == null)
-                continue;
-            if (HasNativeBond(hero, spouses, playerId) && SyncPlayerRelationStage(hero, HeroRelationType.SPOUSE, log))
-                healed++;
-            else if (HasNativeBond(hero, sworn, playerId) && SyncPlayerRelationStage(hero, HeroRelationType.SWORN_SIBLING, log))
-                healed++;
-        }
-
-        if (healed > 0)
-            log?.Invoke($"BondInterop.HealPlayerBondStages: healed {healed} hero(es) for player {playerId}.");
-        return healed;
-    }
-
-    private bool SyncPlayerRelationStage(COAEICEFHJA npc, HeroRelationType type, Action<string>? log)
-    {
-        if (playerStage == null)
-            return false;
-        var currentObj = playerStage.Property.GetValue(npc);
-        if (currentObj == null)
-            return false;
-        var current = Convert.ToInt32(currentObj);
-        object? target = type switch
-        {
-            HeroRelationType.SWORN_SIBLING when current < playerStage.BrotherValue => playerStage.Brother,
-            HeroRelationType.SPOUSE when current < playerStage.CoupleValue => playerStage.Couple,
-            HeroRelationType.LOVER when current < playerStage.BrotherValue => playerStage.GirlFriend,
-            _ => null,
-        };
-        if (target == null)
-            return false;
-
-        playerStage.Property.SetValue(npc, target);
-        try
-        {
-            npc.CMPHILOMNMC();
-        }
-        catch (Exception ex)
-        {
-            log?.Invoke($"BondInterop.SyncPlayerRelationStage: CMPHILOMNMC failed for {npc.GNBJMIDPNMF}: {ex.Message}");
-        }
-
-        log?.Invoke($"BondInterop.SyncPlayerRelationStage: {npc.GNBJMIDPNMF} {currentObj} -> {target} ({type}).");
-        return true;
-    }
-
-    private static bool HasNativeBond(COAEICEFHJA hero, Binding? binding, string partnerId)
-    {
-        var raw = binding?.State?.GetValue(hero.AMPFPDCFKML);
-        if (raw is NativeList list && list.Contains(partnerId))
+        var raw = spouses?.State?.GetValue(hero.AMPFPDCFKML);
+        if (raw is NativeList list && list.Count > 0)
             return true;
-        if (raw is NativeDict dict && dict.ContainsKey(partnerId))
+        if (raw is NativeDict dict && dict.Count > 0)
             return true;
-        return binding?.Hero?.GetValue(hero) is NativeBondList entries && Contains(entries, partnerId);
+        return spouses?.Hero?.GetValue(hero) is NativeBondList entries && entries.Count > 0;
     }
 
     private static void AddState(NativeList list, string id)
