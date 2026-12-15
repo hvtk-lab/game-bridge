@@ -29,7 +29,7 @@ public class BridgeArchitectureTests
         [Commands] = [Interop, Wire],
         [Interop] = [Wire],
         [Host] = [Sidecar],
-        [Ui] = [Wire, Game + ".Plugin", Lifecycle + ".SocialSession", Sync + ".BridgeConnectionState"],
+        [Ui] = [Wire, Game + ".Plugin", Host + ".Plugin", Lifecycle + ".SocialSession", Sync + ".BridgeConnectionState"],
     };
 
     private static readonly Dictionary<string, string> Roles = new()

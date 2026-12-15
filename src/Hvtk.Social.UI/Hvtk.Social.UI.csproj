@@ -9,6 +9,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Locales/*.json" />
     <ProjectReference Include="../Hvtk.Bridge.Plugin/Hvtk.Bridge.Plugin.csproj" />
+    <ProjectReference Include="../Hvtk.Sidecar.Host/Hvtk.Sidecar.Host.csproj" />
     <Reference Include="$(GameRoot)/BepInEx/core/BepInEx.Core.dll" Private="false" />
     <Reference Include="$(GameRoot)/BepInEx/core/BepInEx.Unity.IL2CPP.dll" Private="false" />
     <Reference Include="$(GameRoot)/BepInEx/core/0Harmony.dll" Private="false" />

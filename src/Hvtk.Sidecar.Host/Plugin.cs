@@ -2,12 +2,11 @@ using Hvtk.Bridge.Sidecar;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
-using BepInEx.Unity.IL2CPP;
+using BepInEx.Logging;
 
 namespace Hvtk.Sidecar.Host;
 
-[BepInPlugin(Id, "HVTK Sidecar Host", "1.0.0")]
-public sealed class Plugin : BasePlugin
+public sealed class Plugin
 {
     public const string Id = "io.github.hvtklab.hero-sidecar-host";
     private const string BridgeConfigId = "io.github.hvtklab.hero-social-bridge";
@@ -15,7 +14,7 @@ public sealed class Plugin : BasePlugin
     private SidecarSupervisor? supervisor;
     private EventHandler? processExitHandler;
 
-    public override void Load()
+    public void Load(ManualLogSource log)
     {
         var bridgeConfigPath = Path.Combine(Paths.ConfigPath, BridgeConfigId + ".cfg");
         var settings = new ConfigFile(bridgeConfigPath, false) { SaveOnConfigSet = false };
@@ -31,14 +30,14 @@ public sealed class Plugin : BasePlugin
             port,
             launcherPath,
             string.IsNullOrWhiteSpace(databasePath) ? null : databasePath,
-            message => Log.LogInfo(message));
+            message => log.LogInfo(message));
 
         processExitHandler = (_, _) => StopSupervisor();
         AppDomain.CurrentDomain.ProcessExit += processExitHandler;
         supervisor.Start();
     }
 
-    public override bool Unload()
+    public bool Unload()
     {
         StopSupervisor();
         return true;

@@ -7,16 +7,20 @@ using SocialSession = Hvtk.Bridge.Game.Lifecycle.SocialSession;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using BridgePlugin = Hvtk.Bridge.Game.Plugin;
+using SidecarHostPlugin = Hvtk.Sidecar.Host.Plugin;
 
 namespace Hvtk.Social.UI;
 
-[BepInPlugin(Id, "HVTK Social UI", "1.0.0")]
-[BepInDependency(BridgePlugin.Id)]
+[BepInPlugin(Id, "HVTK Hero Social Bridge", "1.0.0")]
 [BepInDependency("paulgao.tkuikit")]
 public sealed class Plugin : BasePlugin
 {
-    private const string Id = "io.github.hvtklab.hero-social-ui";
+    public const string Id = BridgePlugin.Id;
+    private const string LegacyUiConfigId = "io.github.hvtklab.hero-social-ui";
+    private const string UiHarmonyId = LegacyUiConfigId;
     private static Plugin? instance;
+    private readonly SidecarHostPlugin sidecar = new();
+    private readonly BridgePlugin bridge = new();
     private ConfigEntry<KeyCode> shortcut = null!;
     private ConfigEntry<ShortcutModifier> modifier = null!;
     private ConfigEntry<LanguageChoice> languageChoice = null!;
@@ -31,22 +35,28 @@ public sealed class Plugin : BasePlugin
 
     public override void Load()
     {
+        sidecar.Load(Log);
+        bridge.Load(Config, Log);
+
         // Read previous settings without registering an obsolete second key in TKManager.
         var key = KeyCode.U;
         var mod = ShortcutModifier.Alt;
-        foreach (var path in new[] { Path.Combine(Paths.ConfigPath, BridgePlugin.Id + ".cfg"), Config.ConfigFilePath })
+        var lang = LanguageChoice.Auto;
+        foreach (var path in new[] { Path.Combine(Paths.ConfigPath, LegacyUiConfigId + ".cfg"), Config.ConfigFilePath })
         {
             if (!File.Exists(path)) continue;
             var previous = new ConfigFile(path, false) { SaveOnConfigSet = false };
             key = previous.Bind("UI", "SocialShortcut", key).Value;
+            key = previous.Bind("UI", "SocialHotkey", key).Value;
             mod = previous.Bind("UI", "SocialModifier", mod).Value;
+            lang = previous.Bind("UI", "Language", lang).Value;
         }
         if (key == KeyCode.J && mod == ShortcutModifier.Alt)
             key = KeyCode.U;
 
         shortcut = Config.Bind("UI", "SocialHotkey", key, "Main key for the social window. None disables the shortcut.");
         modifier = Config.Bind("UI", "SocialModifier", mod, "Modifier for the social window. None uses the main key alone.");
-        languageChoice = Config.Bind("UI", "Language", LanguageChoice.Auto, "Auto follows the game's language. Select Vietnamese for the ToMeoCam translation.");
+        languageChoice = Config.Bind("UI", "Language", lang, "Auto follows the game's language. Select Vietnamese for the ToMeoCam translation.");
 
         var update = AccessTools.Method(typeof(EventSystem), "Update", Type.EmptyTypes);
         if (update == null)
@@ -68,15 +78,17 @@ public sealed class Plugin : BasePlugin
         {
             Log.LogWarning($"TKManager Open unavailable: {ex.Message}");
         }
-        new Harmony(Id).Patch(update, postfix: new HarmonyMethod(typeof(Plugin), nameof(FramePostfix)) { after = new[] { BridgePlugin.Id } });
+        new Harmony(UiHarmonyId).Patch(update, postfix: new HarmonyMethod(typeof(Plugin), nameof(FramePostfix)) { after = new[] { BridgePlugin.Id } });
         Log.LogInfo("Social UI hook installed: EventSystem.Update");
     }
 
     public override bool Unload()
     {
         instance = null;
-        new Harmony(Id).UnpatchSelf();
+        new Harmony(UiHarmonyId).UnpatchSelf();
         CloseWindows();
+        bridge.Unload();
+        sidecar.Unload();
         return true;
     }
 
