@@ -36,7 +36,7 @@ public class ProjectDependencyTests
             var xml = XDocument.Load(path);
             string[] expected = project switch
             {
-                Ui => [ProjectPath(Plugin)],
+                Ui => [ProjectPath(Plugin), ProjectPath(Host)],
                 Plugin or Host => [ProjectPath(Core)],
                 _ => [],
             };
@@ -54,6 +54,19 @@ public class ProjectDependencyTests
                     Assert.DoesNotMatch("(?i)UnityEngine|BepInEx|Harmony|Il2Cpp|TKUIKit|GameRoot", name);
             }
         }
+    }
+
+    [Fact]
+    public void OnlyOneProductionProjectDeclaresBepInPlugin()
+    {
+        var pluginFiles = Directory.GetFiles(SourceRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !IsBuildOutput(path))
+            .Where(path => File.ReadAllText(path).Contains("[BepInPlugin(", StringComparison.Ordinal))
+            .Select(path => Path.GetRelativePath(SourceRoot, path).Replace('\\', '/'))
+            .Order()
+            .ToArray();
+
+        Assert.Equal([$"Hvtk.Social.UI/Plugin.cs"], pluginFiles);
     }
 
     internal static bool IsBuildOutput(string path) =>
