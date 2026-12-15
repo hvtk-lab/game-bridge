@@ -334,6 +334,16 @@ internal sealed class BondInterop
         return false;
     }
 
+    public bool HasAnySpouse(COAEICEFHJA hero)
+    {
+        var raw = spouses?.State?.GetValue(hero.AMPFPDCFKML);
+        if (raw is NativeList list && list.Count > 0)
+            return true;
+        if (raw is NativeDict dict && dict.Count > 0)
+            return true;
+        return spouses?.Hero?.GetValue(hero) is NativeBondList entries && entries.Count > 0;
+    }
+
     private static void AddState(NativeList list, string id)
     {
         if (!list.Contains(id))

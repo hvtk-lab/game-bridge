@@ -212,12 +212,26 @@ public sealed class ConnectionTests
                     {
                         Content = new StringContent(LastSettingsBody, System.Text.Encoding.UTF8, "application/json"),
                     };
+                case "/api/v1/social/crushes":
+                    if (request.Method == HttpMethod.Get)
+                        return Json(new PlayerCrushes(Crushes.ToArray()));
+                    if (request.Method == HttpMethod.Put)
+                    {
+                        var body = await request.Content!.ReadFromJsonAsync<SetPlayerCrushRequest>(WireJson.Options, ct);
+                        LastCrushBody = JsonSerializer.Serialize(body, WireJson.Options);
+                        if (body!.IsCrush) Crushes.Add(body.HeroId);
+                        else Crushes.Remove(body.HeroId);
+                        return Json(new PlayerCrushStatus(body.HeroId, body.IsCrush, Crushes.ToArray()));
+                    }
+                    return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
                 default:
                     return new HttpResponseMessage(HttpStatusCode.NotFound);
             }
         }
 
         public string? LastSettingsBody { get; private set; }
+        public string? LastCrushBody { get; private set; }
+        public HashSet<string> Crushes { get; } = new(StringComparer.Ordinal);
 
         private static HttpResponseMessage Json<T>(T value) =>
             new(HttpStatusCode.OK) { Content = JsonContent.Create(value, options: WireJson.Options) };
@@ -293,5 +307,29 @@ public sealed class ConnectionTests
         Assert.Equal(18, body.RootElement.GetProperty("interactionsPerHeroPerYear").GetInt32());
         Assert.Equal(0, body.RootElement.GetProperty("annualDecayRatePercent").GetInt32());
         Assert.Equal("HIGH", body.RootElement.GetProperty("conflictLevel").GetString());
+    }
+
+    [Fact]
+    public async Task ReadAndSetCrushesUseSessionScopedEndpoints()
+    {
+        var handler = new ReadinessGateHandler(Ready);
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+        var session = connection.EnterWorld(Campaign, Date, Player);
+        await WaitUntil(() => Volatile.Read(ref handler.PollCount) >= 1);
+
+        var initial = await connection.ReadCrushes(session, CancellationToken.None);
+        Assert.Empty(initial.CrushHeroIds);
+
+        var marked = await connection.SetCrush(session, "hero_diaochan", true, CancellationToken.None);
+        Assert.Equal("hero_diaochan", marked.HeroId);
+        Assert.True(marked.IsCrush);
+        Assert.Equal(new[] { "hero_diaochan" }, marked.CrushHeroIds);
+
+        var listed = await connection.ReadCrushes(session, CancellationToken.None);
+        Assert.Equal(new[] { "hero_diaochan" }, listed.CrushHeroIds);
+
+        var unmarked = await connection.SetCrush(session, "hero_diaochan", false, CancellationToken.None);
+        Assert.False(unmarked.IsCrush);
+        Assert.Empty(unmarked.CrushHeroIds);
     }
 }

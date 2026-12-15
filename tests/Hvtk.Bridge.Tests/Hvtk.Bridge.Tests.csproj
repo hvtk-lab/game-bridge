@@ -21,6 +21,9 @@
     <ContractFixtures Condition="'$(ContractFixtures)' == ''">$(MSBuildProjectDirectory)/../../../hero-ai-contract/fixtures/v1</ContractFixtures>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/Hvtk.Social.UI/LookupDetailFormatter.cs" Link="SocialUi/LookupDetailFormatter.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="$(ContractFixtures)/*.json" Link="fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
