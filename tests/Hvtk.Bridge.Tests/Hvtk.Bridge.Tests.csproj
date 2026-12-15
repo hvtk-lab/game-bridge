@@ -17,6 +17,7 @@
     <ContractFixtures Condition="'$(ContractFixtures)' == ''">$(MSBuildProjectDirectory)/../../../hero-ai-contract/fixtures/v1</ContractFixtures>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/Hvtk.Social.UI/JournalEventFormatter.cs" Link="SocialUi/JournalEventFormatter.cs" />
     <Compile Include="../../src/Hvtk.Social.UI/LookupDetailFormatter.cs" Link="SocialUi/LookupDetailFormatter.cs" />
   </ItemGroup>
   <ItemGroup>

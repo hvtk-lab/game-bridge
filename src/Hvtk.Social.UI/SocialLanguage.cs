@@ -33,6 +33,7 @@ internal sealed class SocialLanguage
 
     public string Code { get; }
     public CultureInfo Culture { get; }
+    public string? TryText(string key) => catalog.TryGetValue(key, out var value) ? value : null;
     public string Text(string key, params object[] args) => string.Format(Culture, catalog[key], args);
 
     public string Relation(HeroRelationType type)

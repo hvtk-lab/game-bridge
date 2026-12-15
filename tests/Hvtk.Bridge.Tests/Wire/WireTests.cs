@@ -56,6 +56,32 @@ public sealed class WireTests
     }
 
     [Fact]
+    public void ReadsSocialEventReasonFieldsAndDefaultsLegacyPayloads()
+    {
+        const string json = """
+            {"recentEvents":[
+              {"id":1,"date":{"year":190,"month":3,"day":15},"category":"SOCIAL","description":"Legacy event"},
+              {"id":2,"date":{"year":190,"month":4,"day":1},"category":"MILESTONE","description":"Sworn oath",
+               "primaryReasonCode":"SWORN_FORMED","reasonDetails":["points=1120","compat=28"]}
+            ]}
+            """;
+
+        var journal = JsonSerializer.Deserialize<SocialJournal>(json, WireJson.Options)!;
+        Assert.Equal(2, journal.RecentEvents.Count);
+
+        Assert.Null(journal.RecentEvents[0].PrimaryReasonCode);
+        Assert.Empty(journal.RecentEvents[0].ReasonDetails);
+
+        Assert.Equal("SWORN_FORMED", journal.RecentEvents[1].PrimaryReasonCode);
+        Assert.Equal(new[] { "points=1120", "compat=28" }, journal.RecentEvents[1].ReasonDetails);
+
+        var reserialized = JsonSerializer.Serialize(journal.RecentEvents[1], WireJson.Options);
+        var roundTripped = JsonSerializer.Deserialize<SocialEvent>(reserialized, WireJson.Options)!;
+        Assert.Equal("SWORN_FORMED", roundTripped.PrimaryReasonCode);
+        Assert.Equal(new[] { "points=1120", "compat=28" }, roundTripped.ReasonDetails);
+    }
+
+    [Fact]
     public void RoundTripsPlayerCrushPayloads()
     {
         var reqJson = JsonSerializer.Serialize(new SetPlayerCrushRequest("hero_diaochan", true), WireJson.Options);
