@@ -26,7 +26,7 @@ internal sealed class BondInterop
 
     public void Discover(IReadOnlyList<string> heroIds, Action<string>? log = null)
     {
-        sworn = Find(HeroRelationType.SWORN_SIBLING, heroIds, null, log, out var swornHealth);
+        sworn = Find(HeroRelationType.SWORN_BOND, heroIds, null, log, out var swornHealth);
         SwornHealth = swornHealth;
         spouses = Find(HeroRelationType.SPOUSE, heroIds, sworn, log, out var spouseHealth);
         SpouseHealth = spouseHealth;
@@ -44,7 +44,7 @@ internal sealed class BondInterop
         var metadataSamples = CollectMetadataSamples(type, ids);
         IReadOnlyList<(COAEICEFHJA Hero, string Partner)>? cachedFallbackSamples = null;
         IReadOnlyList<(COAEICEFHJA Hero, string Partner)> GetFallbackSamples() =>
-            cachedFallbackSamples ??= type == HeroRelationType.SWORN_SIBLING
+            cachedFallbackSamples ??= type == HeroRelationType.SWORN_BOND
                 ? CollectSwornFallbackSamples(ids, metadataSamples, excluded)
                 : CollectSpouseFallbackSamples(ids, metadataSamples);
 
@@ -218,7 +218,7 @@ internal sealed class BondInterop
         {
             return false;
         }
-        return code <= 3 ? level < 0 : level != 0;
+        return code <= 3 ? level is >= -3 and < 0 : level is > 0 and <= 5;
     }
 
     private List<(COAEICEFHJA Hero, string Partner)> CollectMetadataSamples(HeroRelationType type, IReadOnlyList<string> ids)
@@ -405,25 +405,12 @@ internal sealed class BondInterop
         list != null &&
         Contains(list, partnerId);
 
-    public int? ReadLevel(COAEICEFHJA hero, string partnerId)
-    {
-        if (hero.AMPFPDCFKML is { } state &&
-            relationLevels != null &&
-            RuntimeFieldMatcher.TryGetValue<NativeDict>(relationLevels, state, out var dict) &&
-            dict != null &&
-            dict.TryGetValue(partnerId, out var level))
-        {
-            return level;
-        }
-        return null;
-    }
-
     public Dictionary<string, HeroRelationType> Read(COAEICEFHJA hero, HeroMetadata? baseline)
     {
         var relations = baseline == null
             ? new Dictionary<string, HeroRelationType>(StringComparer.Ordinal)
             : new Dictionary<string, HeroRelationType>(baseline.Relations, StringComparer.Ordinal);
-        Add(sworn, HeroRelationType.SWORN_SIBLING);
+        Add(sworn, HeroRelationType.SWORN_BOND);
         Add(spouses, HeroRelationType.SPOUSE);
         AddHostileLevels();
         relations.Remove(hero.GNBJMIDPNMF);
@@ -461,10 +448,10 @@ internal sealed class BondInterop
             }
             foreach (var entry in levels)
             {
-                if (string.IsNullOrWhiteSpace(entry.Key) || entry.Value > -2)
+                if (string.IsNullOrWhiteSpace(entry.Key) || entry.Value is < -3 or > -2)
                     continue;
                 if (!relations.TryGetValue(entry.Key, out var existing) ||
-                    existing is HeroRelationType.STRANGER or HeroRelationType.ACQUAINTANCE
+                    existing is HeroRelationType.STRANGER or HeroRelationType.ACQUAINTED
                         or HeroRelationType.FRIEND or HeroRelationType.CLOSE_FRIEND or HeroRelationType.RIVAL)
                 {
                     relations[entry.Key] = HeroRelationType.HOSTILE;
@@ -504,6 +491,16 @@ internal sealed class BondInterop
             $"rawA={rawA?.GetType().Name ?? "null"} ({first.GNBJMIDPNMF}), " +
             $"rawB={rawB?.GetType().Name ?? "null"} ({second.GNBJMIDPNMF})");
         return false;
+    }
+
+    public bool HasAnySpouse(COAEICEFHJA hero)
+    {
+        var raw = spouses?.State?.GetValue(hero.AMPFPDCFKML);
+        if (raw is NativeList list && list.Count > 0)
+            return true;
+        if (raw is NativeDict dict && dict.Count > 0)
+            return true;
+        return spouses?.Hero?.GetValue(hero) is NativeBondList entries && entries.Count > 0;
     }
 
     private static void AddState(NativeList list, string id)

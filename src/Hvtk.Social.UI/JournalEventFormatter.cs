@@ -6,6 +6,16 @@ namespace Hvtk.Social.UI;
 
 internal static class JournalEventFormatter
 {
+    internal static string RelationKey(HeroRelationType type) => type switch
+    {
+        HeroRelationType.SWORN_BOND => nameof(HeroRelationType.SWORN_SIBLING),
+        HeroRelationType.ACQUAINTED => nameof(HeroRelationType.ACQUAINTANCE),
+        HeroRelationType.BROTHER or HeroRelationType.SISTER => nameof(HeroRelationType.SIBLING),
+        HeroRelationType.CHILD or HeroRelationType.CHILDREN or HeroRelationType.FATHER or HeroRelationType.MOTHER
+            => nameof(HeroRelationType.PARENT),
+        _ => type.ToString()
+    };
+
     public static string? FormatReasonLabel(string? primaryReasonCode, Func<string, string?> tryText)
     {
         if (string.IsNullOrWhiteSpace(primaryReasonCode))
@@ -25,7 +35,7 @@ internal static class JournalEventFormatter
         string renderedDescription,
         Func<string, string?> tryText)
     {
-        var reason = FormatReasonLabel(entry.PrimaryReasonCode, tryText);
+        var reason = FormatReasonLabel(entry.PrimaryReason?.Code, tryText);
         return reason == null
             ? $"{formattedDate}  ·  {renderedDescription}"
             : $"{formattedDate}  ·  [{reason}]  {renderedDescription}";
@@ -46,7 +56,7 @@ internal static class JournalEventFormatter
         for (var i = 0; i < entry.ReasonDetails.Count; i++)
         {
             var detail = entry.ReasonDetails[i];
-            if (string.IsNullOrWhiteSpace(detail))
+            if (string.IsNullOrWhiteSpace(detail?.Code))
                 continue;
             formattedDetails.Add(FormatReasonDetail(detail, tryText, formatText));
         }
@@ -66,21 +76,22 @@ internal static class JournalEventFormatter
     }
 
     public static string FormatReasonDetail(
-        string item,
+        SocialReason item,
         Func<string, string?> tryText,
         Func<string, object[], string> formatText)
     {
-        var separator = item.IndexOf('=');
-        if (separator <= 0 || separator >= item.Length - 1)
-            return item;
+        var key = item.Code.ToLowerInvariant();
+        if (!item.Params.TryGetValue("value", out var rawValue))
+        {
+            var label = FormatReasonLabel(item.Code, tryText) ?? item.Code;
+            return item.Params.Count == 0 ? label : $"{label}: {string.Join(", ", item.Params.Values)}";
+        }
 
-        var key = item.Substring(0, separator).Trim();
-        var rawValue = item.Substring(separator + 1).Trim();
         var value = ResolveDetailValue(key, rawValue, tryText);
         var detailPattern = tryText($"detail.{key}");
         return detailPattern != null
             ? formatText($"detail.{key}", new object[] { value })
-            : item;
+            : $"{key}={rawValue}";
     }
 
     private static string ResolveDetailValue(string key, string rawValue, Func<string, string?> tryText)
@@ -93,7 +104,7 @@ internal static class JournalEventFormatter
 
         if (key == "stage" && Enum.TryParse<HeroRelationType>(rawValue, ignoreCase: false, out var relation))
         {
-            var relationKey = relation == HeroRelationType.CHILD ? nameof(HeroRelationType.PARENT) : relation.ToString();
+            var relationKey = RelationKey(relation);
             if (tryText(relationKey) is { } relationText)
                 return relationText;
         }

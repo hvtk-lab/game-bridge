@@ -76,6 +76,20 @@ internal static class LookupDetailFormatter
         _ => -3,
     };
 
+    private static int LevelOf(SocialRelationship relationship) => relationship.RelationLevel switch
+    {
+        "ANTAGONISTIC" => -3,
+        "GRUDGE" => -2,
+        "AT_ODDS" => -1,
+        "UNACQUAINTED" => 0,
+        "ACQUAINTED" => 1,
+        "FRIEND" => 2,
+        "GOOD_FRIEND" => 3,
+        "BEST_FRIEND" => 4,
+        "BONDED" => 5,
+        _ => PointsToLevel(TotalScore(relationship.Metrics)),
+    };
+
     public static string FormatLevelTier(int level, Func<string, object[], string> text)
     {
         var tierName = text($"level.{Math.Clamp(level, -3, 5)}", Array.Empty<object>());
@@ -92,7 +106,7 @@ internal static class LookupDetailFormatter
         var partnerName = ResolvePartnerName(relationship, selectedHeroId, findName);
         var relation = relationLabel(relationship.RelationType);
         var score = TotalScore(relationship.Metrics);
-        var level = relationship.RelationLevel ?? PointsToLevel(score);
+        var level = LevelOf(relationship);
         if (level < 0)
         {
             var tierName = text($"level.{Math.Clamp(level, -3, 5)}", Array.Empty<object>());
@@ -148,7 +162,7 @@ internal static class LookupDetailFormatter
             }
             else if (status == null && playerRel != null)
             {
-                var level = playerRel.RelationLevel ?? PointsToLevel(TotalScore(playerRel.Metrics));
+                var level = LevelOf(playerRel);
                 sb.Append('\n').Append(FormatLevelTier(level, text));
             }
 

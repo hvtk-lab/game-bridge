@@ -14,6 +14,7 @@ internal sealed class WorldLifecycleCoordinator
     private readonly BattleEventCapturer battles = new();
     private readonly ConfigEntry<string> scenario;
     private readonly ConfigEntry<string> branch;
+    private readonly ConfigEntry<bool> skipWeddingCeremony;
     private readonly BridgeConnection connection;
     private readonly Task<GameMetadata> loadingMetadata;
     private WorldInterop? game;
@@ -30,11 +31,13 @@ internal sealed class WorldLifecycleCoordinator
     private string? previousFrameError;
 
     public WorldLifecycleCoordinator(BridgeConnection connection, ConfigEntry<string> scenario,
-        ConfigEntry<string> branch, Task<GameMetadata> loadingMetadata, ManualLogSource log)
+        ConfigEntry<string> branch, ConfigEntry<bool> skipWeddingCeremony,
+        Task<GameMetadata> loadingMetadata, ManualLogSource log)
     {
         this.connection = connection;
         this.scenario = scenario;
         this.branch = branch;
+        this.skipWeddingCeremony = skipWeddingCeremony;
         this.loadingMetadata = loadingMetadata;
         this.log = log;
     }
@@ -143,7 +146,7 @@ internal sealed class WorldLifecycleCoordinator
             CollectSnapshot(date, player);
             if (WorldInterop.CanShowSocialUi())
                 CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
-                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning);
+                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning, skipWeddingCeremony.Value);
             previousFrameError = null;
         }
         catch (Exception ex)

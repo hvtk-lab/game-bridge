@@ -74,8 +74,13 @@ public sealed class JournalEventFormatterTests
             new GameDate(190, 4, 2),
             "ROMANCE",
             "Defeated Lu Bu in duel for Diao Chan.",
-            PrimaryReasonCode: "RIVAL_CONTEST_WON",
-            ReasonDetails: new[] { "mode=duel", "scores=410:360", "custom=tag" });
+            PrimaryReason: new SocialReason("RIVAL_CONTEST_WON"),
+            ReasonDetails: new[]
+            {
+                new SocialReason("MODE", new Dictionary<string, string> { ["value"] = "duel" }),
+                new SocialReason("SCORES", new Dictionary<string, string> { ["value"] = "410:360" }),
+                new SocialReason("CUSTOM", new Dictionary<string, string> { ["value"] = "tag" })
+            });
 
         var compact = JournalEventFormatter.FormatCompactEventLine(rivalContest, "04/02/190", rivalContest.Description, tryText);
         Assert.Equal("04/02/190  ·  [Rival Contest Won]  Defeated Lu Bu in duel for Diao Chan.", compact);
@@ -96,6 +101,8 @@ public sealed class JournalEventFormatterTests
         foreach (var code in locales)
         {
             var catalog = LoadLocale(code);
+            foreach (var relation in Enum.GetValues<HeroRelationType>())
+                Assert.Contains(JournalEventFormatter.RelationKey(relation), catalog.Keys);
             Assert.Equal(en.Keys.Order(), catalog.Keys.Order());
 
             var tryText = TryFrom(catalog);
@@ -112,8 +119,15 @@ public sealed class JournalEventFormatterTests
                 new GameDate(190, 5, 1),
                 "ROMANCE",
                 "Sample",
-                PrimaryReasonCode: "RIVAL_LET_DECIDE",
-                ReasonDetails: new[] { "winner=player", "scores=900:850", "outcome=won", "stage=marriage", "city=Xiapi" });
+                PrimaryReason: new SocialReason("RIVAL_LET_DECIDE"),
+                ReasonDetails: new[]
+                {
+                    new SocialReason("WINNER", new Dictionary<string, string> { ["value"] = "player" }),
+                    new SocialReason("SCORES", new Dictionary<string, string> { ["value"] = "900:850" }),
+                    new SocialReason("OUTCOME", new Dictionary<string, string> { ["value"] = "won" }),
+                    new SocialReason("STAGE", new Dictionary<string, string> { ["value"] = "marriage" }),
+                    new SocialReason("CITY", new Dictionary<string, string> { ["value"] = "Xiapi" })
+                });
 
             var rendered = JournalEventFormatter.FormatJournalEntry(sample, "190/05/01", sample.Description, tryText, formatText);
             Assert.Contains(catalog["reason.RIVAL_LET_DECIDE"], rendered);

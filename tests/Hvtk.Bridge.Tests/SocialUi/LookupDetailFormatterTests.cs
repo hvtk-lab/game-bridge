@@ -252,13 +252,13 @@ public sealed class LookupDetailFormatterTests
                             new HeroRef("hero_caocao_npc", "Cao Cao"),
                             HeroRelationType.HOSTILE,
                             new RelationMetrics(Favor: -193),
-                            RelationLevel: -2),
+                            RelationLevel: "GRUDGE"),
                         new SocialRelationship(
                             new HeroRef("hero_caocao_npc", "Cao Cao"),
                             new HeroRef("hero_dongzhuo", "Dong Zhuo"),
                             HeroRelationType.HOSTILE,
                             new RelationMetrics(Favor: -310),
-                            RelationLevel: -3),
+                            RelationLevel: "ANTAGONISTIC"),
                     },
                 },
                 status: null,
@@ -312,19 +312,19 @@ public sealed class LookupDetailFormatterTests
                     caoCao,
                     HeroRelationType.HOSTILE,
                     new RelationMetrics(Favor: -193),
-                    RelationLevel: -2),
+                    RelationLevel: "GRUDGE"),
                 new SocialRelationship(
                     caoCao,
                     new HeroRef("hero_dongzhuo", "Dong Zhuo"),
                     HeroRelationType.HOSTILE,
                     new RelationMetrics(Favor: -310),
-                    RelationLevel: -3),
+                    RelationLevel: "ANTAGONISTIC"),
                 new SocialRelationship(
                     caoCao,
                     new HeroRef("hero_xiahoudun", "Xiahou Dun"),
                     HeroRelationType.STRANGER,
                     new RelationMetrics(Favor: -40),
-                    RelationLevel: -1),
+                    RelationLevel: "AT_ODDS"),
             },
         };
 

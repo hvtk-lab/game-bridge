@@ -10,19 +10,46 @@ public sealed class WireTests
     [Fact]
     public void MatchesAllCanonicalKotlinFixtures()
     {
-        var sync = RoundTrip<SessionSyncRequest>("session-sync-request.json");
+        // Workshop CI still consumes the pinned v1 fixture bundle.
+        var directory = Path.Combine(AppContext.BaseDirectory, "fixtures");
+        var legacy = !File.Exists(Path.Combine(directory, "bridge-sync-session-request.json"));
+        var sync = RoundTrip<SessionSyncRequest>(legacy ? "session-sync-request.json" : "bridge-sync-session-request.json");
         Assert.NotNull(sync.SessionEpoch);
         Assert.Null(sync.Campaign.BranchId);
-        Assert.Equal(sync.SessionEpoch, RoundTrip<SessionSyncResponse>("session-sync-response.json").SessionEpoch);
-        var events = RoundTrip<EventBatch>("event-batch-request.json");
+        Assert.Equal(sync.SessionEpoch, RoundTrip<SessionSyncResponse>(legacy ? "session-sync-response.json" : "server-sync-session-response.json").SessionEpoch);
+        var events = RoundTrip<EventBatch>(legacy ? "event-batch-request.json" : "bridge-send-events-request.json");
         Assert.Equal(1L, events.BatchSequence);
         Assert.Collection(events.Events, e => Assert.IsType<DayTick>(e), e => Assert.IsType<BattleEnded>(e),
             e => Assert.IsType<PlayerDecision>(e));
-        Assert.True(RoundTrip<EventAck>("event-batch-ack-response.json").Accepted);
-        var commands = RoundTrip<CommandBatch>("command-batch-response.json");
+        Assert.True(RoundTrip<EventAck>(legacy ? "event-batch-ack-response.json" : "server-event-ack-response.json").Accepted);
+        var commands = RoundTrip<CommandBatch>(legacy ? "command-batch-response.json" : "server-command-batch-response.json");
         Assert.Collection(commands.Commands, c => Assert.IsType<AdjustRelationMetrics>(c), c => Assert.IsType<SetRelation>(c),
             c => Assert.IsType<ShowNotification>(c), c => Assert.IsType<PromptPlayerChoice>(c));
-        Assert.NotNull(RoundTrip<CommandAck>("command-ack-request.json").AppliedGameDay);
+        Assert.NotNull(RoundTrip<CommandAck>(legacy ? "command-ack-request.json" : "bridge-ack-commands-request.json").AppliedGameDay);
+        if (legacy)
+            return;
+
+        Assert.Equal(HeroRelationType.SWORN_BOND, ((SetRelation)commands.Commands[1]).RelationType);
+        var request = RoundTrip<SetPlayerCrushRequest>("bridge-set-crush-request.json");
+        var status = RoundTrip<PlayerCrushStatus>("player-crush-status-dto.json");
+        Assert.Equal(request.HeroId, status.HeroId);
+        Assert.Contains(request.HeroId, RoundTrip<PlayerCrushes>("player-crushes-dto.json").CrushHeroIds);
+
+        var json = File.ReadAllText(Path.Combine(directory, "social-overview-dto.json"));
+        var overview = JsonSerializer.Deserialize<SocialJournal>(json, WireJson.Options)!;
+        // The bridge consumes the social fields only. Server status belongs to the dashboard.
+        var expected = JsonNode.Parse(json)!.AsObject();
+        Assert.True(expected.Remove("status"));
+        Assert.True(JsonNode.DeepEquals(expected, JsonSerializer.SerializeToNode(overview, WireJson.Options)));
+        var relationship = Assert.Single(overview.Relationships);
+        Assert.Equal(HeroRelationType.HOSTILE, relationship.RelationType);
+        Assert.Equal("GRUDGE", relationship.RelationLevel);
+        var entry = Assert.Single(overview.RecentEvents);
+        Assert.Equal("HIGH_COMPATIBILITY", entry.PrimaryReason?.Code);
+        Assert.Equal("24", entry.PrimaryReason?.Params["score"]);
+        var detail = Assert.Single(entry.ReasonDetails);
+        Assert.Equal("SHARED_HOBBY", detail.Code);
+        Assert.Equal("Poetry", detail.Params["hobby"]);
     }
 
     [Fact]
@@ -62,23 +89,28 @@ public sealed class WireTests
             {"recentEvents":[
               {"id":1,"date":{"year":190,"month":3,"day":15},"category":"SOCIAL","description":"Legacy event"},
               {"id":2,"date":{"year":190,"month":4,"day":1},"category":"MILESTONE","description":"Sworn oath",
-               "primaryReasonCode":"SWORN_FORMED","reasonDetails":["points=1120","compat=28"]}
+               "primaryReason":{"code":"SWORN_FORMED","params":{"score":"24"}},
+               "reasonDetails":[{"code":"POINTS","params":{"value":"1120"}},{"code":"COMPAT","params":{"value":"28"}}]}
             ]}
             """;
 
         var journal = JsonSerializer.Deserialize<SocialJournal>(json, WireJson.Options)!;
         Assert.Equal(2, journal.RecentEvents.Count);
 
-        Assert.Null(journal.RecentEvents[0].PrimaryReasonCode);
+        Assert.Null(journal.RecentEvents[0].PrimaryReason?.Code);
         Assert.Empty(journal.RecentEvents[0].ReasonDetails);
 
-        Assert.Equal("SWORN_FORMED", journal.RecentEvents[1].PrimaryReasonCode);
-        Assert.Equal(new[] { "points=1120", "compat=28" }, journal.RecentEvents[1].ReasonDetails);
+        Assert.Equal("SWORN_FORMED", journal.RecentEvents[1].PrimaryReason?.Code);
+        Assert.Equal("24", journal.RecentEvents[1].PrimaryReason?.Params["score"]);
+        Assert.Equal(new[] { "POINTS", "COMPAT" }, journal.RecentEvents[1].ReasonDetails.Select(d => d.Code));
+        Assert.Equal(new[] { "1120", "28" }, journal.RecentEvents[1].ReasonDetails.Select(d => d.Params["value"]));
 
         var reserialized = JsonSerializer.Serialize(journal.RecentEvents[1], WireJson.Options);
         var roundTripped = JsonSerializer.Deserialize<SocialEvent>(reserialized, WireJson.Options)!;
-        Assert.Equal("SWORN_FORMED", roundTripped.PrimaryReasonCode);
-        Assert.Equal(new[] { "points=1120", "compat=28" }, roundTripped.ReasonDetails);
+        Assert.Equal("SWORN_FORMED", roundTripped.PrimaryReason?.Code);
+        Assert.Equal("24", roundTripped.PrimaryReason?.Params["score"]);
+        Assert.Equal(new[] { "POINTS", "COMPAT" }, roundTripped.ReasonDetails.Select(d => d.Code));
+        Assert.Equal(new[] { "1120", "28" }, roundTripped.ReasonDetails.Select(d => d.Params["value"]));
     }
 
     [Fact]
@@ -146,13 +178,13 @@ public sealed class WireTests
                     new HeroRef("hero_caocao", "Cao Cao"),
                     HeroRelationType.HOSTILE,
                     new RelationMetrics(Favor: -193),
-                    RelationLevel: -2),
+                    RelationLevel: "GRUDGE"),
             },
         };
         var journalJson = JsonSerializer.Serialize(journal, WireJson.Options);
         var decodedJournal = JsonSerializer.Deserialize<SocialJournal>(journalJson, WireJson.Options)!;
         Assert.Equal(HeroRelationType.HOSTILE, decodedJournal.Relationships[0].RelationType);
-        Assert.Equal(-2, decodedJournal.Relationships[0].RelationLevel);
+        Assert.Equal("GRUDGE", decodedJournal.Relationships[0].RelationLevel);
 
         const string legacyJournalJson = """
             {"relationships":[
