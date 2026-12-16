@@ -14,6 +14,7 @@ internal sealed class WorldLifecycleCoordinator
     private readonly BattleEventCapturer battles = new();
     private readonly ConfigEntry<string> scenario;
     private readonly ConfigEntry<string> branch;
+    private readonly ConfigEntry<bool> skipWeddingCeremony;
     private readonly BridgeConnection connection;
     private readonly Task<GameMetadata> loadingMetadata;
     private WorldInterop? game;
@@ -30,11 +31,13 @@ internal sealed class WorldLifecycleCoordinator
     private string? previousFrameError;
 
     public WorldLifecycleCoordinator(BridgeConnection connection, ConfigEntry<string> scenario,
-        ConfigEntry<string> branch, Task<GameMetadata> loadingMetadata, ManualLogSource log)
+        ConfigEntry<string> branch, ConfigEntry<bool> skipWeddingCeremony,
+        Task<GameMetadata> loadingMetadata, ManualLogSource log)
     {
         this.connection = connection;
         this.scenario = scenario;
         this.branch = branch;
+        this.skipWeddingCeremony = skipWeddingCeremony;
         this.loadingMetadata = loadingMetadata;
         this.log = log;
     }
@@ -121,7 +124,13 @@ internal sealed class WorldLifecycleCoordinator
                 stage = "reading the roster IDs";
                 var ids = WorldInterop.RosterIds();
                 stage = "discovering native bonds";
-                game.BindBonds(ids);
+                game.BindBonds(ids, log.LogInfo);
+                stage = "checking interop health";
+                var health = game.CheckHealth(player, date, ids, campaign.ScenarioId);
+                if (health.ShouldWarn)
+                    log.LogWarning(health.FormatEnterWorldSummary());
+                else
+                    log.LogInfo(health.FormatEnterWorldSummary());
                 stage = "entering the world";
                 session = connection.EnterWorld(campaign, date, new HeroRef(playerId, campaign.PlayerName, player.Faction));
                 socialSession = new SocialSession(connection, session, playerId);
@@ -137,7 +146,7 @@ internal sealed class WorldLifecycleCoordinator
             CollectSnapshot(date, player);
             if (WorldInterop.CanShowSocialUi())
                 CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
-                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning);
+                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning, skipWeddingCeremony.Value);
             previousFrameError = null;
         }
         catch (Exception ex)

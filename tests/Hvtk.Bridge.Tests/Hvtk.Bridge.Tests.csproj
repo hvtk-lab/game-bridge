@@ -13,6 +13,10 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1" PrivateAssets="all" />
     <ProjectReference Include="../../src/Hvtk.Bridge.Core/Hvtk.Bridge.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/RuntimeFieldMatcher.cs" Link="Interop/RuntimeFieldMatcher.cs" />
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/InteropHealthReport.cs" Link="Interop/InteropHealthReport.cs" />
+  </ItemGroup>
   <PropertyGroup>
     <ContractFixtures Condition="'$(ContractFixtures)' == ''">$(MSBuildProjectDirectory)/../../../hero-ai-contract/fixtures/v1</ContractFixtures>
   </PropertyGroup>

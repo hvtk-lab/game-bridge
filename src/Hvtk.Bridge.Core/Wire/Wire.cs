@@ -57,7 +57,7 @@ public sealed record PlayerCrushes(IReadOnlyList<string>? CrushHeroIds = null)
 public sealed record HeroPair(string HeroA, string HeroB);
 public enum HeroRelationType
 {
-    STRANGER, ACQUAINTANCE, FRIEND, CLOSE_FRIEND, SWORN_SIBLING, LOVER, SPOUSE, PARENT, CHILD, SIBLING, RIVAL
+    STRANGER, ACQUAINTANCE, FRIEND, CLOSE_FRIEND, SWORN_SIBLING, LOVER, SPOUSE, PARENT, CHILD, SIBLING, RIVAL, SWORN_BOND
 }
 public enum HeroGender { UNKNOWN, MALE, FEMALE }
 public enum NotificationImportance { MIN, LOW, DEFAULT, HIGH }

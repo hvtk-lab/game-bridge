@@ -4,11 +4,13 @@ namespace Hvtk.Bridge.Game.Interop;
 
 internal sealed class WorldInterop
 {
+    private readonly GameMetadata metadata;
     public HeroInterop Heroes { get; }
     private readonly BondInterop bonds;
 
     public WorldInterop(GameMetadata metadata)
     {
+        this.metadata = metadata;
         bonds = new BondInterop(metadata);
         Heroes = new HeroInterop(metadata, bonds);
     }
@@ -64,7 +66,83 @@ internal sealed class WorldInterop
         return ids;
     }
 
-    public void BindBonds(IReadOnlyList<string> ids) => bonds.Discover(ids);
+    public void BindBonds(IReadOnlyList<string> ids, Action<string>? log = null) => bonds.Discover(ids, log);
+
+    public InteropHealthReport CheckHealth(PlayerHandle player, GameDate date, IReadOnlyList<string> ids, string? scenarioId)
+    {
+        var eligibleCount = 0;
+        var worldProbeOk = true;
+        string? worldProbeError = null;
+        try
+        {
+            if (!HasRoster)
+                throw new InvalidOperationException("roster-null");
+            for (var i = 0; i < ids.Count; i++)
+            {
+                if (HeroInterop.Eligible(FindHero(ids[i])))
+                    eligibleCount++;
+            }
+        }
+        catch (Exception ex)
+        {
+            worldProbeOk = false;
+            worldProbeError = ex.Message;
+        }
+
+        var heroProbeOk = true;
+        string? heroProbeError = null;
+        try
+        {
+            _ = HeroInterop.Read(player.Native, player.Id);
+            _ = Heroes.Name(player.Native);
+            _ = Heroes.BirthYear(player.Native);
+        }
+        catch (Exception ex)
+        {
+            heroProbeOk = false;
+            heroProbeError = ex.Message;
+        }
+
+        var uiProbeOk = true;
+        var canShowSocialUi = false;
+        var language = "unknown";
+        var toastBindingReady = false;
+        string? uiProbeError = null;
+        try
+        {
+            canShowSocialUi = CanShowSocialUi();
+            language = CurrentLanguage;
+            toastBindingReady = typeof(JGPEBEJLCDM).GetMethods()
+                .Any(m => m.Name == nameof(JGPEBEJLCDM.JHHJANLFFIO));
+        }
+        catch (Exception ex)
+        {
+            uiProbeOk = false;
+            uiProbeError = ex.Message;
+        }
+
+        return new InteropHealthReport(
+            GameVersionInterop.LastHookHealth,
+            player.Id,
+            player.HasState,
+            scenarioId ?? ScenarioId(),
+            $"{date.Year}-{date.Month:D2}-{date.Day:D2}",
+            ids.Count,
+            eligibleCount,
+            metadata.Heroes.Count,
+            metadata.Provinces.Count,
+            worldProbeOk,
+            worldProbeError,
+            heroProbeOk,
+            heroProbeError,
+            uiProbeOk,
+            canShowSocialUi,
+            language,
+            toastBindingReady,
+            uiProbeError,
+            bonds.SwornHealth,
+            bonds.SpouseHealth);
+    }
 
     public static bool CanShowSocialUi() =>
         FDJBDOAONLG.MLPIBOOODNN != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
@@ -83,14 +161,36 @@ internal sealed class WorldInterop
         return true;
     }
 
-    public bool ApplyBond(string firstId, string secondId, HeroRelationType type)
+    public bool ApplyBond(
+        string firstId,
+        string secondId,
+        HeroRelationType type,
+        bool skipWeddingCeremony = false,
+        Action<string>? log = null)
     {
+        var normalized = PlayerBondEventCatalog.Normalize(type);
+        var playerId = Player?.Id;
+        if (!string.IsNullOrWhiteSpace(playerId)
+            && (string.Equals(firstId, playerId, StringComparison.Ordinal)
+                || string.Equals(secondId, playerId, StringComparison.Ordinal)))
+        {
+            var npcId = string.Equals(firstId, playerId, StringComparison.Ordinal) ? secondId : firstId;
+            var npc = FindHero(npcId);
+            if (npc?.AMPFPDCFKML == null)
+                return false;
+            var npcHasSpouse = bonds.HasAnySpouse(npc);
+            return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, skipWeddingCeremony, log);
+        }
+
+        if (normalized is not (HeroRelationType.SWORN_SIBLING or HeroRelationType.SPOUSE))
+            return true;
+
         var first = FindHero(firstId);
         var second = FindHero(secondId);
         if (first?.AMPFPDCFKML == null || second?.AMPFPDCFKML == null)
             return false;
-        if (!bonds.Apply(first, second, type))
-            throw new InvalidOperationException($"Persistent {type} bindings could not be verified.");
+        if (!bonds.Apply(first, second, normalized, log))
+            throw new InvalidOperationException($"Persistent {normalized} bindings could not be verified.");
         return true;
     }
 
