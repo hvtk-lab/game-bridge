@@ -371,7 +371,7 @@ internal sealed class SocialWindow
         var lines = "";
         foreach (var entry in data.RecentEvents)
         {
-            var line = EventLine(entry);
+            var line = JournalEventLine(entry);
             var candidate = lines.Length == 0 ? line : lines + "\n\n" + line;
             content.text = candidate;
             if (lines.Length > 0 && content.preferredHeight > JournalHeight)
@@ -438,7 +438,7 @@ internal sealed class SocialWindow
             FindName,
             language.Relation,
             language.Text,
-            EventLine);
+            CompactEventLine);
     }
 
     private InputField AddSearch()
@@ -475,8 +475,20 @@ internal sealed class SocialWindow
         return label;
     }
 
-    private string EventLine(SocialEvent entry) =>
-        $"{language.Date(entry.Date)}  ·  {language.Render(entry.LocalizedDescription, FindName, entry.Description)}";
+    private string CompactEventLine(SocialEvent entry) =>
+        JournalEventFormatter.FormatCompactEventLine(
+            entry,
+            language.Date(entry.Date),
+            language.Render(entry.LocalizedDescription, FindName, entry.Description),
+            language.TryText);
+
+    private string JournalEventLine(SocialEvent entry) =>
+        JournalEventFormatter.FormatJournalEntry(
+            entry,
+            language.Date(entry.Date),
+            language.Render(entry.LocalizedDescription, FindName, entry.Description),
+            language.TryText,
+            language.Text);
 
     private string? FindName(string id) => names.TryGetValue(id, out var name) ? name : null;
 
