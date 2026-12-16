@@ -21,6 +21,11 @@ function Get-Commit([string] $Path) {
     (Invoke-Native git @('-C', $Path, 'rev-parse', 'HEAD')).Trim()
 }
 
+if ($SourceRef -cnotmatch '^refs/tags/v([0-9]+[.][0-9]+[.][0-9]+)(?:-(?:alpha|beta|rc)[0-9]{2})?$') {
+    throw "Invalid Workshop tag: $SourceRef"
+}
+# TKManager displays only the numeric Bridge version. release.json retains the full tag.
+$bridgeVersion = $Matches[1]
 $bridgeCommit = Get-Commit $bridge
 $verified = & "$PSScriptRoot/Expand-WorkshopInputs.ps1" -InputDirectory $InputDirectory
 $sidecar = $verified.Sidecar
@@ -36,8 +41,8 @@ if ((Invoke-Native dotnet @('--version')).Trim() -ne $inputs.dotnetSdk) {
 $uiProject = Join-Path $bridge 'src/Hvtk.Social.UI/Hvtk.Social.UI.csproj'
 $hostProject = Join-Path $bridge 'src/Hvtk.Sidecar.Host/Hvtk.Sidecar.Host.csproj'
 Invoke-Native dotnet @('test', (Join-Path $bridge 'tests/Hvtk.Bridge.Tests'), "-p:ContractFixtures=$($verified.Fixtures)", '-c', 'Release')
-Invoke-Native dotnet @('build', $uiProject, '-c', 'Release', '-p:ContinuousIntegrationBuild=true', "-p:GameRoot=$GameRoot")
-Invoke-Native dotnet @('build', $hostProject, '-c', 'Release', '-p:ContinuousIntegrationBuild=true', "-p:GameRoot=$GameRoot")
+Invoke-Native dotnet @('build', $uiProject, '-c', 'Release', '-p:ContinuousIntegrationBuild=true', "-p:VersionPrefix=$bridgeVersion", "-p:GameRoot=$GameRoot")
+Invoke-Native dotnet @('build', $hostProject, '-c', 'Release', '-p:ContinuousIntegrationBuild=true', "-p:VersionPrefix=$bridgeVersion", "-p:GameRoot=$GameRoot")
 $files = [ordered]@{}
 $uiOutput = Join-Path (Split-Path -Parent $uiProject) 'bin/Release/net6.0'
 $hostOutput = Join-Path (Split-Path -Parent $hostProject) 'bin/Release/net6.0'
@@ -45,7 +50,24 @@ foreach ($name in @('Hvtk.Bridge.Core.dll', 'Hvtk.Bridge.Plugin.dll', 'Hvtk.Soci
     $files["Plugins/$name"] = Join-Path $uiOutput $name
 }
 $files['Plugins/Hvtk.Sidecar.Host.dll'] = Join-Path $hostOutput 'Hvtk.Sidecar.Host.dll'
+# Inspect the attribute BepInEx reads without loading the game's plugin assemblies.
+Add-Type -Path (Join-Path $GameRoot 'BepInEx/core/Mono.Cecil.dll')
+$ui = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($files['Plugins/Hvtk.Social.UI.dll'])
+try {
+    $plugin = $ui.MainModule.GetType('Hvtk.Social.UI.Plugin')
+    $metadata = @($plugin.CustomAttributes | Where-Object { $_.AttributeType.FullName -eq 'BepInEx.BepInPlugin' })
+    if ($metadata.Count -ne 1 -or $metadata[0].ConstructorArguments[2].Value -cne $bridgeVersion) {
+        throw "Expected BepInEx plugin version $bridgeVersion."
+    }
+}
+finally { $ui.Dispose() }
 $files['ModInfo.json'] = Join-Path $PSScriptRoot 'ModInfo.json'
+if ($SourceRef -cmatch '-beta[0-9]{2}$') {
+    $modInfo = Get-Content -LiteralPath $files['ModInfo.json'] -Raw | ConvertFrom-Json -NoEnumerate
+    $modInfo[0].name += ' [Beta]'
+    $files['ModInfo.json'] = Join-Path $InputDirectory 'ModInfo.beta.json'
+    ConvertTo-Json -InputObject $modInfo -Depth 8 | Set-Content -LiteralPath $files['ModInfo.json'] -Encoding utf8NoBOM
+}
 $files['tkplugin.json'] = Join-Path $PSScriptRoot 'tkplugin.json'
 $files['sidecar/bin/hero-ai-server.bat'] = Join-Path $sidecar 'bin/hero-ai-server.bat'
 $libraries = Get-ChildItem -LiteralPath (Join-Path $sidecar 'lib') -File -Filter '*.jar' | Sort-Object Name

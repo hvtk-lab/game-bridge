@@ -5,7 +5,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>10</LangVersion>
     <GameRoot Condition="'$(GameRoot)' == ''">$(HVTK_GAME_ROOT)</GameRoot>
+    <VersionPrefix Condition="'$(VersionPrefix)' == ''">0.0.0</VersionPrefix>
   </PropertyGroup>
+  <Target Name="GenerateBridgeVersion" BeforeTargets="CoreCompile">
+    <WriteLinesToFile File="$(IntermediateOutputPath)BridgeBuild.g.cs"
+                      Lines='namespace Hvtk.Social.UI { internal static class BridgeBuild { internal const string Version = "$(VersionPrefix)"%3B } }'
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)BridgeBuild.g.cs" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <EmbeddedResource Include="Locales/*.json" />
     <ProjectReference Include="../Hvtk.Bridge.Plugin/Hvtk.Bridge.Plugin.csproj" />

@@ -11,7 +11,7 @@ using SidecarHostPlugin = Hvtk.Sidecar.Host.Plugin;
 
 namespace Hvtk.Social.UI;
 
-[BepInPlugin(Id, "HVTK Hero Social Bridge", "1.0.0")]
+[BepInPlugin(Id, "HVTK Hero Social Bridge", BridgeBuild.Version)]
 [BepInDependency("paulgao.tkuikit")]
 public sealed class Plugin : BasePlugin
 {
