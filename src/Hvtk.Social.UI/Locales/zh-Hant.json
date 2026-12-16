@@ -38,6 +38,7 @@
   "SPOUSE": "配偶",
   "PARENT": "親子",
   "SIBLING": "兄弟姊妹",
+  "HOSTILE": "敵對",
   "RIVAL": "對手",
   "metrics": "關係總分 {0}\n好感 {1}   尊敬 {2}\n感激 {3}   認同 {4}",
   "auto": "自動",

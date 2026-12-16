@@ -10,32 +10,41 @@ public sealed class WireTests
     [Fact]
     public void MatchesAllCanonicalKotlinFixtures()
     {
-        var sync = RoundTrip<SessionSyncRequest>("session-sync-request.json");
+        // Workshop CI still consumes the pinned v1 fixture bundle.
+        var directory = Path.Combine(AppContext.BaseDirectory, "fixtures");
+        var legacy = !File.Exists(Path.Combine(directory, "bridge-sync-session-request.json"));
+        var sync = RoundTrip<SessionSyncRequest>(legacy ? "session-sync-request.json" : "bridge-sync-session-request.json");
         Assert.NotNull(sync.SessionEpoch);
         Assert.Null(sync.Campaign.BranchId);
-        Assert.Equal(sync.SessionEpoch, RoundTrip<SessionSyncResponse>("session-sync-response.json").SessionEpoch);
-        var events = RoundTrip<EventBatch>("event-batch-request.json");
+        Assert.Equal(sync.SessionEpoch, RoundTrip<SessionSyncResponse>(legacy ? "session-sync-response.json" : "server-sync-session-response.json").SessionEpoch);
+        var events = RoundTrip<EventBatch>(legacy ? "event-batch-request.json" : "bridge-send-events-request.json");
         Assert.Equal(1L, events.BatchSequence);
         Assert.Collection(events.Events, e => Assert.IsType<DayTick>(e), e => Assert.IsType<BattleEnded>(e),
             e => Assert.IsType<PlayerDecision>(e));
-        Assert.True(RoundTrip<EventAck>("event-batch-ack-response.json").Accepted);
-        var commands = RoundTrip<CommandBatch>("command-batch-response.json");
+        Assert.True(RoundTrip<EventAck>(legacy ? "event-batch-ack-response.json" : "server-event-ack-response.json").Accepted);
+        var commands = RoundTrip<CommandBatch>(legacy ? "command-batch-response.json" : "server-command-batch-response.json");
         Assert.Collection(commands.Commands, c => Assert.IsType<AdjustRelationMetrics>(c), c => Assert.IsType<SetRelation>(c),
             c => Assert.IsType<ShowNotification>(c), c => Assert.IsType<PromptPlayerChoice>(c));
-        Assert.NotNull(RoundTrip<CommandAck>("command-ack-request.json").AppliedGameDay);
-    }
-
-    [Fact]
-    public void ReadsStructuredJournalEventFromContract()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "fixtures", "social-overview-dto.json");
-        // The pinned 1.0 bundle predates the social overview fixture.
-        if (!File.Exists(path))
+        Assert.NotNull(RoundTrip<CommandAck>(legacy ? "command-ack-request.json" : "bridge-ack-commands-request.json").AppliedGameDay);
+        if (legacy)
             return;
 
-        using var overview = JsonDocument.Parse(File.ReadAllText(path));
-        var entry = Assert.Single(overview.RootElement.GetProperty("recentEvents").EnumerateArray())
-            .Deserialize<SocialEvent>(WireJson.Options)!;
+        Assert.Equal(HeroRelationType.SWORN_BOND, ((SetRelation)commands.Commands[1]).RelationType);
+        var request = RoundTrip<SetPlayerCrushRequest>("bridge-set-crush-request.json");
+        var status = RoundTrip<PlayerCrushStatus>("player-crush-status-dto.json");
+        Assert.Equal(request.HeroId, status.HeroId);
+        Assert.Contains(request.HeroId, RoundTrip<PlayerCrushes>("player-crushes-dto.json").CrushHeroIds);
+
+        var json = File.ReadAllText(Path.Combine(directory, "social-overview-dto.json"));
+        var overview = JsonSerializer.Deserialize<SocialJournal>(json, WireJson.Options)!;
+        // The bridge consumes the social fields only. Server status belongs to the dashboard.
+        var expected = JsonNode.Parse(json)!.AsObject();
+        Assert.True(expected.Remove("status"));
+        Assert.True(JsonNode.DeepEquals(expected, JsonSerializer.SerializeToNode(overview, WireJson.Options)));
+        var relationship = Assert.Single(overview.Relationships);
+        Assert.Equal(HeroRelationType.HOSTILE, relationship.RelationType);
+        Assert.Equal("GRUDGE", relationship.RelationLevel);
+        var entry = Assert.Single(overview.RecentEvents);
         Assert.Equal("HIGH_COMPATIBILITY", entry.PrimaryReason?.Code);
         Assert.Equal("24", entry.PrimaryReason?.Params["score"]);
         var detail = Assert.Single(entry.ReasonDetails);

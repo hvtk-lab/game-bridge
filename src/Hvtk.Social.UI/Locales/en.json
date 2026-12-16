@@ -38,6 +38,7 @@
   "SPOUSE": "Spouse",
   "PARENT": "Parent and child",
   "SIBLING": "Sibling",
+  "HOSTILE": "Hostile",
   "RIVAL": "Rival",
   "metrics": "Total relationship score {0}\nFavor {1}   Respect {2}\nGratitude {3}   Approval {4}",
   "auto": "Auto",

@@ -101,6 +101,8 @@ public sealed class JournalEventFormatterTests
         foreach (var code in locales)
         {
             var catalog = LoadLocale(code);
+            foreach (var relation in Enum.GetValues<HeroRelationType>())
+                Assert.Contains(JournalEventFormatter.RelationKey(relation), catalog.Keys);
             Assert.Equal(en.Keys.Order(), catalog.Keys.Order());
 
             var tryText = TryFrom(catalog);

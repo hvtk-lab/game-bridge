@@ -6,6 +6,16 @@ namespace Hvtk.Social.UI;
 
 internal static class JournalEventFormatter
 {
+    internal static string RelationKey(HeroRelationType type) => type switch
+    {
+        HeroRelationType.SWORN_BOND => nameof(HeroRelationType.SWORN_SIBLING),
+        HeroRelationType.ACQUAINTED => nameof(HeroRelationType.ACQUAINTANCE),
+        HeroRelationType.BROTHER or HeroRelationType.SISTER => nameof(HeroRelationType.SIBLING),
+        HeroRelationType.CHILD or HeroRelationType.CHILDREN or HeroRelationType.FATHER or HeroRelationType.MOTHER
+            => nameof(HeroRelationType.PARENT),
+        _ => type.ToString()
+    };
+
     public static string? FormatReasonLabel(string? primaryReasonCode, Func<string, string?> tryText)
     {
         if (string.IsNullOrWhiteSpace(primaryReasonCode))
@@ -94,7 +104,7 @@ internal static class JournalEventFormatter
 
         if (key == "stage" && Enum.TryParse<HeroRelationType>(rawValue, ignoreCase: false, out var relation))
         {
-            var relationKey = relation == HeroRelationType.CHILD ? nameof(HeroRelationType.PARENT) : relation.ToString();
+            var relationKey = RelationKey(relation);
             if (tryText(relationKey) is { } relationText)
                 return relationText;
         }

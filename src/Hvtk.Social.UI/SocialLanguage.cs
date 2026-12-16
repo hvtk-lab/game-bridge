@@ -38,7 +38,7 @@ internal sealed class SocialLanguage
 
     public string Relation(HeroRelationType type)
     {
-        var key = type == HeroRelationType.CHILD ? nameof(HeroRelationType.PARENT) : type.ToString();
+        var key = JournalEventFormatter.RelationKey(type);
         return catalog.GetValueOrDefault(key, key);
     }
 
