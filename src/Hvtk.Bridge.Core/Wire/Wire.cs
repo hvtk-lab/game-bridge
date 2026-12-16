@@ -23,16 +23,20 @@ public sealed record SocialSettings(
     string ConflictLevel = "NORMAL");
 public sealed record RelationMetrics(int Favor = 0, int Respect = 0, int Gratitude = 0, int Approval = 0);
 public sealed record SocialRelationship(HeroRef HeroA, HeroRef HeroB, HeroRelationType RelationType, RelationMetrics Metrics);
+public sealed record SocialReason(string Code, IReadOnlyDictionary<string, string>? Params = null)
+{
+    public IReadOnlyDictionary<string, string> Params { get; init; } = Params ?? new Dictionary<string, string>();
+}
 public sealed record SocialEvent(
     long Id,
     GameDate Date,
     string Category,
     string Description,
     LocalizedText? LocalizedDescription = null,
-    string? PrimaryReasonCode = null,
-    IReadOnlyList<string>? ReasonDetails = null)
+    SocialReason? PrimaryReason = null,
+    IReadOnlyList<SocialReason>? ReasonDetails = null)
 {
-    public IReadOnlyList<string> ReasonDetails { get; init; } = ReasonDetails ?? Array.Empty<string>();
+    public IReadOnlyList<SocialReason> ReasonDetails { get; init; } = ReasonDetails ?? Array.Empty<SocialReason>();
 }
 public sealed record SocialJournal
 {

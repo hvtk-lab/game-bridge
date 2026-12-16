@@ -26,6 +26,24 @@ public sealed class WireTests
     }
 
     [Fact]
+    public void ReadsStructuredJournalEventFromContract()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "fixtures", "social-overview-dto.json");
+        // The pinned 1.0 bundle predates the social overview fixture.
+        if (!File.Exists(path))
+            return;
+
+        using var overview = JsonDocument.Parse(File.ReadAllText(path));
+        var entry = Assert.Single(overview.RootElement.GetProperty("recentEvents").EnumerateArray())
+            .Deserialize<SocialEvent>(WireJson.Options)!;
+        Assert.Equal("HIGH_COMPATIBILITY", entry.PrimaryReason?.Code);
+        Assert.Equal("24", entry.PrimaryReason?.Params["score"]);
+        var detail = Assert.Single(entry.ReasonDetails);
+        Assert.Equal("SHARED_HOBBY", detail.Code);
+        Assert.Equal("Poetry", detail.Params["hobby"]);
+    }
+
+    [Fact]
     public void ReadsJournalTemplatesAndLegacyDescriptionsTogether()
     {
         const string json = """
@@ -62,23 +80,28 @@ public sealed class WireTests
             {"recentEvents":[
               {"id":1,"date":{"year":190,"month":3,"day":15},"category":"SOCIAL","description":"Legacy event"},
               {"id":2,"date":{"year":190,"month":4,"day":1},"category":"MILESTONE","description":"Sworn oath",
-               "primaryReasonCode":"SWORN_FORMED","reasonDetails":["points=1120","compat=28"]}
+               "primaryReason":{"code":"SWORN_FORMED","params":{"score":"24"}},
+               "reasonDetails":[{"code":"POINTS","params":{"value":"1120"}},{"code":"COMPAT","params":{"value":"28"}}]}
             ]}
             """;
 
         var journal = JsonSerializer.Deserialize<SocialJournal>(json, WireJson.Options)!;
         Assert.Equal(2, journal.RecentEvents.Count);
 
-        Assert.Null(journal.RecentEvents[0].PrimaryReasonCode);
+        Assert.Null(journal.RecentEvents[0].PrimaryReason?.Code);
         Assert.Empty(journal.RecentEvents[0].ReasonDetails);
 
-        Assert.Equal("SWORN_FORMED", journal.RecentEvents[1].PrimaryReasonCode);
-        Assert.Equal(new[] { "points=1120", "compat=28" }, journal.RecentEvents[1].ReasonDetails);
+        Assert.Equal("SWORN_FORMED", journal.RecentEvents[1].PrimaryReason?.Code);
+        Assert.Equal("24", journal.RecentEvents[1].PrimaryReason?.Params["score"]);
+        Assert.Equal(new[] { "POINTS", "COMPAT" }, journal.RecentEvents[1].ReasonDetails.Select(d => d.Code));
+        Assert.Equal(new[] { "1120", "28" }, journal.RecentEvents[1].ReasonDetails.Select(d => d.Params["value"]));
 
         var reserialized = JsonSerializer.Serialize(journal.RecentEvents[1], WireJson.Options);
         var roundTripped = JsonSerializer.Deserialize<SocialEvent>(reserialized, WireJson.Options)!;
-        Assert.Equal("SWORN_FORMED", roundTripped.PrimaryReasonCode);
-        Assert.Equal(new[] { "points=1120", "compat=28" }, roundTripped.ReasonDetails);
+        Assert.Equal("SWORN_FORMED", roundTripped.PrimaryReason?.Code);
+        Assert.Equal("24", roundTripped.PrimaryReason?.Params["score"]);
+        Assert.Equal(new[] { "POINTS", "COMPAT" }, roundTripped.ReasonDetails.Select(d => d.Code));
+        Assert.Equal(new[] { "1120", "28" }, roundTripped.ReasonDetails.Select(d => d.Params["value"]));
     }
 
     [Fact]
