@@ -14,6 +14,8 @@
     <ProjectReference Include="../../src/Hvtk.Bridge.Core/Hvtk.Bridge.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/GameMetadata.cs" Link="Interop/GameMetadata.cs" />
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Capture/GameMetadataReader.cs" Link="Capture/GameMetadataReader.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/RuntimeFieldMatcher.cs" Link="Interop/RuntimeFieldMatcher.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/InteropHealthReport.cs" Link="Interop/InteropHealthReport.cs" />
   </ItemGroup>

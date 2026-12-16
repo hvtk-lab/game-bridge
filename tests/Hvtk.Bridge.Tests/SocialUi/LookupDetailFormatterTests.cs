@@ -237,6 +237,125 @@ public sealed class LookupDetailFormatterTests
             Assert.Contains(catalog["lookup.withPlayer"], rendered);
             Assert.Contains(catalog["lookup.npcConnections"], rendered);
             Assert.Contains(string.Format(culture, catalog["lookup.moreNpcConnections"], 1), rendered);
+            Assert.False(string.IsNullOrWhiteSpace(relation(HeroRelationType.HOSTILE)));
+
+            var hostileRendered = LookupDetailFormatter.RenderDetail(
+                new HeroRef("hero_caocao_npc", "Cao Cao"),
+                PlayerId,
+                isCrush: false,
+                new SocialJournal
+                {
+                    Relationships = new[]
+                    {
+                        new SocialRelationship(
+                            new HeroRef(PlayerId, "Player"),
+                            new HeroRef("hero_caocao_npc", "Cao Cao"),
+                            HeroRelationType.HOSTILE,
+                            new RelationMetrics(Favor: -193),
+                            RelationLevel: "GRUDGE"),
+                        new SocialRelationship(
+                            new HeroRef("hero_caocao_npc", "Cao Cao"),
+                            new HeroRef("hero_dongzhuo", "Dong Zhuo"),
+                            HeroRelationType.HOSTILE,
+                            new RelationMetrics(Favor: -310),
+                            RelationLevel: "ANTAGONISTIC"),
+                    },
+                },
+                status: null,
+                new RelationMetrics(Favor: -193),
+                _ => null,
+                relation,
+                text,
+                e => e.Description);
+            Assert.Contains(catalog["HOSTILE"], hostileRendered);
+            Assert.Contains(catalog["level.-2"], hostileRendered);
+            Assert.Contains(catalog["level.-3"], hostileRendered);
         }
+    }
+
+    [Theory]
+    [InlineData(-500, -3)]
+    [InlineData(-300, -3)]
+    [InlineData(-299, -2)]
+    [InlineData(-193, -2)]
+    [InlineData(-160, -2)]
+    [InlineData(-150, -2)]
+    [InlineData(-149, -1)]
+    [InlineData(-50, -1)]
+    [InlineData(-1, -1)]
+    [InlineData(0, 0)]
+    [InlineData(99, 0)]
+    [InlineData(100, 1)]
+    [InlineData(300, 2)]
+    [InlineData(600, 3)]
+    [InlineData(1000, 4)]
+    [InlineData(1300, 5)]
+    public void PointsToLevelMapsPositiveAndNegativeTiersAccurately(int points, int expectedLevel)
+    {
+        Assert.Equal(expectedLevel, LookupDetailFormatter.PointsToLevel(points));
+    }
+
+    [Fact]
+    public void RenderDetailDistinguishesHostileGrudgeFromStrangerGrudgeAndFormatsNegativeNpcConnections()
+    {
+        var catalog = LoadLocale("en");
+        var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
+        var relation = RelationFrom(catalog);
+
+        var caoCao = new HeroRef("hero_caocao_npc", "Cao Cao");
+        var caoJournal = new SocialJournal
+        {
+            Relationships = new[]
+            {
+                new SocialRelationship(
+                    new HeroRef(PlayerId, "Player"),
+                    caoCao,
+                    HeroRelationType.HOSTILE,
+                    new RelationMetrics(Favor: -193),
+                    RelationLevel: "GRUDGE"),
+                new SocialRelationship(
+                    caoCao,
+                    new HeroRef("hero_dongzhuo", "Dong Zhuo"),
+                    HeroRelationType.HOSTILE,
+                    new RelationMetrics(Favor: -310),
+                    RelationLevel: "ANTAGONISTIC"),
+                new SocialRelationship(
+                    caoCao,
+                    new HeroRef("hero_xiahoudun", "Xiahou Dun"),
+                    HeroRelationType.STRANGER,
+                    new RelationMetrics(Favor: -40),
+                    RelationLevel: "AT_ODDS"),
+            },
+        };
+
+        var caoRendered = LookupDetailFormatter.RenderDetail(
+            caoCao,
+            PlayerId,
+            isCrush: false,
+            caoJournal,
+            status: null,
+            new RelationMetrics(Favor: -193),
+            _ => null,
+            relation,
+            text,
+            e => e.Description);
+
+        Assert.Contains("With Player\nHostile\nRelationship level: Grudge (-2)\nTotal relationship score -193", caoRendered);
+        Assert.Contains("Dong Zhuo — Hostile · Antagonistic (-3) (-310)", caoRendered);
+
+        var zhangYan = new HeroRef("hero_zhangyan", "Zhang Yan");
+        var zhangRendered = LookupDetailFormatter.RenderDetail(
+            zhangYan,
+            PlayerId,
+            isCrush: false,
+            new SocialJournal(),
+            status: null,
+            new RelationMetrics(Favor: -160),
+            _ => null,
+            relation,
+            text,
+            e => e.Description);
+
+        Assert.Contains("With Player\nStranger (no tracked bond yet)\nRelationship level: Grudge (-2)\nTotal relationship score -160", zhangRendered);
     }
 }

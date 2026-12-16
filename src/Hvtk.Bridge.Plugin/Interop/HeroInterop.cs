@@ -18,8 +18,9 @@ internal sealed class HeroInterop
 
     public static bool IsInPlayerCircle(HeroSnapshot hero, string? playerFaction) =>
         (playerFaction != null && hero.FactionId == playerFaction) ||
-        hero.PlayerRelation is HeroRelationType.SPOUSE or HeroRelationType.LOVER or HeroRelationType.SWORN_SIBLING
-            or HeroRelationType.PARENT or HeroRelationType.CHILD or HeroRelationType.SIBLING ||
+        hero.PlayerRelation is HeroRelationType.SPOUSE or HeroRelationType.LOVER or HeroRelationType.SWORN_BOND
+            or HeroRelationType.FATHER or HeroRelationType.MOTHER or HeroRelationType.CHILDREN
+            or HeroRelationType.BROTHER or HeroRelationType.SISTER ||
         Condition(hero.HeroId, "4/家将/3/0/0/") || Condition(hero.HeroId, "4/配偶之外的亲属/3/0/0/");
 
     public string Name(COAEICEFHJA hero) =>
@@ -46,9 +47,11 @@ internal sealed class HeroInterop
                 playerRelation = HeroRelationType.SPOUSE;
             else if (Condition(id, "4/义兄弟/3/0/0/") ||
                 (playerRelation != HeroRelationType.SPOUSE && IsNativePlayerBrother(hero, playerId)))
-                playerRelation = HeroRelationType.SWORN_SIBLING;
+                playerRelation = HeroRelationType.SWORN_BOND;
             else if (Condition(id, "4/恋人/3/0/0/") || Condition(id, "4/情人/3/0/0/"))
                 playerRelation = HeroRelationType.LOVER;
+            else if (playerRelation == HeroRelationType.STRANGER && hero.KADGIEPFBMH(playerId))
+                playerRelation = HeroRelationType.HOSTILE;
             if (playerRelation != HeroRelationType.STRANGER)
                 relations[playerId] = playerRelation;
         }

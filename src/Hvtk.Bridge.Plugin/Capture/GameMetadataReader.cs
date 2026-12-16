@@ -17,6 +17,25 @@ internal static class GameMetadataReader
             if (id.Length != 0)
                 metadata.Heroes[id] = ParseHero(row);
         });
+        // Family rows can reference heroes later in the file. Resolve their gender once after loading.
+        foreach (var (id, hero) in metadata.Heroes)
+        {
+            if (!hero.Relations.Values.Contains(HeroRelationType.SIBLING))
+                continue;
+            var relations = new Dictionary<string, HeroRelationType>(hero.Relations, StringComparer.Ordinal);
+            foreach (var (partner, relation) in hero.Relations)
+            {
+                if (relation != HeroRelationType.SIBLING)
+                    continue;
+                switch (metadata.Heroes.GetValueOrDefault(partner)?.Gender)
+                {
+                    case HeroGender.MALE: relations[partner] = HeroRelationType.BROTHER; break;
+                    case HeroGender.FEMALE: relations[partner] = HeroRelationType.SISTER; break;
+                    default: relations.Remove(partner); break;
+                }
+            }
+            metadata.Heroes[id] = hero with { Relations = relations };
+        }
         ReadRows("Ci_City.json", row =>
         {
             var id = ReadString(row, "id");
@@ -48,10 +67,10 @@ internal static class GameMetadataReader
     {
         var relations = new Dictionary<string, HeroRelationType>(StringComparer.Ordinal);
         AddRelationships("family", HeroRelationType.SIBLING);
-        AddRelationships("father", HeroRelationType.PARENT);
-        AddRelationships("mother", HeroRelationType.PARENT);
-        AddRelationships("children", HeroRelationType.CHILD);
-        AddRelationships("brother", HeroRelationType.SWORN_SIBLING);
+        AddRelationships("father", HeroRelationType.FATHER);
+        AddRelationships("mother", HeroRelationType.MOTHER);
+        AddRelationships("children", HeroRelationType.CHILDREN);
+        AddRelationships("brother", HeroRelationType.SWORN_BOND);
         AddRelationships("couple", HeroRelationType.SPOUSE);
 
         var historical = new Dictionary<string, int>(StringComparer.Ordinal);

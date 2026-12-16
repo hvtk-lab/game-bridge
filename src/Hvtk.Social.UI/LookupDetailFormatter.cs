@@ -63,6 +63,39 @@ internal static class LookupDetailFormatter
     public static int TotalScore(RelationMetrics metrics) =>
         metrics.Favor + metrics.Respect + metrics.Gratitude + metrics.Approval;
 
+    public static int PointsToLevel(int points) => points switch
+    {
+        >= 1300 => 5,
+        >= 1000 => 4,
+        >= 600 => 3,
+        >= 300 => 2,
+        >= 100 => 1,
+        >= 0 => 0,
+        >= -149 => -1,
+        >= -299 => -2,
+        _ => -3,
+    };
+
+    private static int LevelOf(SocialRelationship relationship) => relationship.RelationLevel switch
+    {
+        "ANTAGONISTIC" => -3,
+        "GRUDGE" => -2,
+        "AT_ODDS" => -1,
+        "UNACQUAINTED" => 0,
+        "ACQUAINTED" => 1,
+        "FRIEND" => 2,
+        "GOOD_FRIEND" => 3,
+        "BEST_FRIEND" => 4,
+        "BONDED" => 5,
+        _ => PointsToLevel(TotalScore(relationship.Metrics)),
+    };
+
+    public static string FormatLevelTier(int level, Func<string, object[], string> text)
+    {
+        var tierName = text($"level.{Math.Clamp(level, -3, 5)}", Array.Empty<object>());
+        return text("lookup.relationshipLevel", new object[] { tierName, level });
+    }
+
     public static string FormatNpcConnectionLine(
         SocialRelationship relationship,
         string selectedHeroId,
@@ -73,6 +106,12 @@ internal static class LookupDetailFormatter
         var partnerName = ResolvePartnerName(relationship, selectedHeroId, findName);
         var relation = relationLabel(relationship.RelationType);
         var score = TotalScore(relationship.Metrics);
+        var level = LevelOf(relationship);
+        if (level < 0)
+        {
+            var tierName = text($"level.{Math.Clamp(level, -3, 5)}", Array.Empty<object>());
+            return text("lookup.npcConnectionTier", new object[] { partnerName, relation, tierName, level, score });
+        }
         return text("lookup.npcConnection", new object[] { partnerName, relation, score });
     }
 
@@ -101,6 +140,7 @@ internal static class LookupDetailFormatter
         else
         {
             var relationships = data?.Relationships ?? Array.Empty<SocialRelationship>();
+            SocialRelationship? playerRel = null;
             string playerLine;
             if (status != null)
             {
@@ -108,12 +148,23 @@ internal static class LookupDetailFormatter
             }
             else
             {
-                var playerRel = FindPlayerRelationship(relationships, playerId, selected.HeroId);
+                playerRel = FindPlayerRelationship(relationships, playerId, selected.HeroId);
                 playerLine = playerRel == null || playerRel.RelationType == HeroRelationType.STRANGER
                     ? text("lookup.noPlayerBond", new object[] { relationLabel(HeroRelationType.STRANGER) })
                     : relationLabel(playerRel.RelationType);
             }
             sb.Append('\n').Append(playerLine);
+
+            if (nativeMetrics != null)
+            {
+                var score = TotalScore(nativeMetrics);
+                sb.Append('\n').Append(FormatLevelTier(PointsToLevel(score), text));
+            }
+            else if (status == null && playerRel != null)
+            {
+                var level = LevelOf(playerRel);
+                sb.Append('\n').Append(FormatLevelTier(level, text));
+            }
 
             var points = nativeMetrics == null
                 ? text("noMetrics", Array.Empty<object>())
