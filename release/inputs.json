@@ -1,13 +1,13 @@
 {
   "contract": {
-    "version": "1.0.0",
-    "commit": "92b52e3fdd9c58b1fa2d1d48ab8410f00e48c4b0",
-    "sha256": "c41fa12aa331353d40b606a9cf33f5e49d03f087050cf05cf79dafe6778ffad7"
+    "version": "2.1.0",
+    "commit": "f841bb4773809366efae4492d15f6fa3a1733d62",
+    "sha256": "d6646ba9212bc87df62de2861bca8c61212a1396243117351ef7eb27f9ecd2f1"
   },
   "server": {
-    "version": "1.1.0",
-    "commit": "0a7fbb257f5a0d8072fffea61da41cb2f8d58c00",
-    "sha256": "929b4eb7301668205d5967a79c90e9c8dbfb0f2d377c1ab5c01d74ba45a65f7b"
+    "version": "1.2.0",
+    "commit": "f571c7249f315e7df8aff142755df7eddb6bd926",
+    "sha256": "227fef6c63045f0d29d4e5dbe72cbacfc999e6f7054b49e146847f43a390ece8"
   },
   "dotnetSdk": "10.0.404",
   "javaRuntime": 21,

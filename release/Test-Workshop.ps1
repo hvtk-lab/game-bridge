@@ -35,10 +35,8 @@ try {
         'ModInfo.json', 'tkplugin.json',
         'sidecar/bin/hero-ai-server.bat', 'sidecar/runtime/bin/java.exe', 'sidecar/runtime/legal/java.base/LICENSE',
         'README.txt', 'licenses/game-bridge.txt', 'licenses/hero-ai-contract.txt', 'licenses/hero-ai-server.txt',
-        "sidecar/lib/hero-ai-server-$($locked.server.version).jar")
-    foreach ($module in 'common', 'bridge', 'dashboard') {
-        $required += "sidecar/lib/$module-jvm-$($locked.contract.version).jar"
-    }
+        "sidecar/lib/hero-ai-server-$($locked.server.version).jar",
+        "sidecar/lib/contract-jvm-$($locked.contract.version).jar")
     if ($entries.Count -ne ($manifest.files.Count + 1) -or $manifest.files.Contains('release.json')) {
         throw 'Unexpected ZIP inventory.'
     }

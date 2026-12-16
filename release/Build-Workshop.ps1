@@ -46,6 +46,12 @@ foreach ($name in @('Hvtk.Bridge.Core.dll', 'Hvtk.Bridge.Plugin.dll', 'Hvtk.Soci
 }
 $files['Plugins/Hvtk.Sidecar.Host.dll'] = Join-Path $hostOutput 'Hvtk.Sidecar.Host.dll'
 $files['ModInfo.json'] = Join-Path $PSScriptRoot 'ModInfo.json'
+if ($SourceRef -cmatch '-beta[0-9]{2}$') {
+    $modInfo = Get-Content -LiteralPath $files['ModInfo.json'] -Raw | ConvertFrom-Json -NoEnumerate
+    $modInfo[0].name += ' [Beta]'
+    $files['ModInfo.json'] = Join-Path $InputDirectory 'ModInfo.beta.json'
+    ConvertTo-Json -InputObject $modInfo -Depth 8 | Set-Content -LiteralPath $files['ModInfo.json'] -Encoding utf8NoBOM
+}
 $files['tkplugin.json'] = Join-Path $PSScriptRoot 'tkplugin.json'
 $files['sidecar/bin/hero-ai-server.bat'] = Join-Path $sidecar 'bin/hero-ai-server.bat'
 $libraries = Get-ChildItem -LiteralPath (Join-Path $sidecar 'lib') -File -Filter '*.jar' | Sort-Object Name
