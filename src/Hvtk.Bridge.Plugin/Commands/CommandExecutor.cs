@@ -13,6 +13,8 @@ internal static class CommandExecutor
 
     private static readonly Dictionary<string, RetryState> RetryStates = new(StringComparer.Ordinal);
 
+    public static void Reset() => RetryStates.Clear();
+
     public static void ApplyPending(WorldInterop game, PlayerHandle player, GameDate date,
         IReadOnlyList<ServerCommand> pending, Action<string, int> appliedCommand,
         Action<string> unavailableCommand, Action<string> warn, bool skipWeddingCeremony = false)
@@ -113,6 +115,6 @@ internal static class CommandExecutor
         var relationType = PlayerBondEventCatalog.Normalize(command.RelationType);
         if (relationType is not (HeroRelationType.SWORN_SIBLING or HeroRelationType.LOVER or HeroRelationType.SPOUSE))
             return true;
-        return game.ApplyBond(command.Pair.HeroA, command.Pair.HeroB, relationType, skipWeddingCeremony, warn);
+        return game.ApplyBond(command.CommandId, command.Pair.HeroA, command.Pair.HeroB, relationType, skipWeddingCeremony, warn);
     }
 }

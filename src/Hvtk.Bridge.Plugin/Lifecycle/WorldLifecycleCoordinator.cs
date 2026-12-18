@@ -123,6 +123,8 @@ internal sealed class WorldLifecycleCoordinator
                 playerPointer = player.Pointer;
                 stage = "reading the roster IDs";
                 var ids = WorldInterop.RosterIds();
+                stage = "checking saved native sworn bonds";
+                SwornBondSaveInterop.RestoreLoadedPairs(player.Native);
                 stage = "discovering native bonds";
                 game.BindBonds(ids, log.LogInfo);
                 stage = "checking interop health";
@@ -193,6 +195,8 @@ internal sealed class WorldLifecycleCoordinator
 
     public void LeaveWorld()
     {
+        WorldInterop.ResetPendingBonds();
+        CommandExecutor.Reset();
         socialSession?.Invalidate();
         socialSession = null;
         connection.LeaveWorld();
