@@ -40,6 +40,11 @@ internal static class GameVersionInterop
         if (Patch(typeof(BKEDHFGELMK), nameof(BKEDHFGELMK.OGKPFMILMOF), new[] { typeof(int), typeof(bool) }, nameof(MapBattleEndPrefix), prefix: true))
             battleHooks++;
         var loadReady = Patch(typeof(PFGMMOAKHML), nameof(PFGMMOAKHML.EEHOLPAEBDE), new[] { typeof(int) }, nameof(LoadPostfix));
+        if (IsSupported())
+        {
+            PlayerSwornBondInterop.Install(harmony, log);
+            SwornBondSaveInterop.Install(harmony, log);
+        }
 
         LastHookHealth = new HookHealthSummary(
             IsSupported(),
@@ -76,12 +81,18 @@ internal static class GameVersionInterop
         frame = null;
         loaded = null;
         report = null;
+        PlayerSwornBondInterop.Reset();
+        SwornBondSaveInterop.Reset();
         LastHookHealth = HookHealthSummary.Empty;
         harmony.UnpatchSelf();
     }
 
     private static void FramePostfix() => frame?.Invoke();
-    private static void LoadPostfix(bool __result) => loaded?.Invoke(__result);
+    private static void LoadPostfix(bool __result)
+    {
+        SwornBondSaveInterop.FinishLoad(__result);
+        loaded?.Invoke(__result);
+    }
     private static void EndWarPrefix(int __0) => Report(Wa_Controller.m_warInfo, __0);
     private static void BattleEndPostfix(BKEDHFGELMK __0, int __1) => Report(__0, __1);
     private static void MapBattleEndPrefix(BKEDHFGELMK __instance, int __0) => Report(__instance, __0);

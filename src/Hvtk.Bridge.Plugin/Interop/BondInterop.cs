@@ -479,8 +479,11 @@ internal sealed class BondInterop
 
         if (rawA is NativeDict dictA && rawB is NativeDict dictB)
         {
-            AddDict(dictA, second.GNBJMIDPNMF, Math.Max(100, first.AEGOGDEFHJD(second.GNBJMIDPNMF)));
-            AddDict(dictB, first.GNBJMIDPNMF, Math.Max(100, second.AEGOGDEFHJD(first.GNBJMIDPNMF)));
+            var firstFavor = Math.Max(100, first.AEGOGDEFHJD(second.GNBJMIDPNMF));
+            var secondFavor = Math.Max(100, second.AEGOGDEFHJD(first.GNBJMIDPNMF));
+            var sworn = type is HeroRelationType.SWORN_BOND or HeroRelationType.SWORN_SIBLING;
+            AddDict(dictA, second.GNBJMIDPNMF, sworn ? Math.Max(firstFavor, secondFavor) : firstFavor);
+            AddDict(dictB, first.GNBJMIDPNMF, sworn ? Math.Max(firstFavor, secondFavor) : secondFavor);
             AddHero(heroA, second.GNBJMIDPNMF);
             AddHero(heroB, first.GNBJMIDPNMF);
             return dictA.ContainsKey(second.GNBJMIDPNMF) && dictB.ContainsKey(first.GNBJMIDPNMF);
@@ -491,6 +494,55 @@ internal sealed class BondInterop
             $"rawA={rawA?.GetType().Name ?? "null"} ({first.GNBJMIDPNMF}), " +
             $"rawB={rawB?.GetType().Name ?? "null"} ({second.GNBJMIDPNMF})");
         return false;
+    }
+
+    public bool NormalizeSworn(COAEICEFHJA first, COAEICEFHJA second, Action<string>? log = null)
+    {
+        var firstBonds = first.AMPFPDCFKML?.CBNFNNLDMML;
+        var secondBonds = second.AMPFPDCFKML?.CBNFNNLDMML;
+        if (firstBonds == null || secondBonds == null ||
+            !firstBonds.TryGetValue(second.GNBJMIDPNMF, out var firstValue) ||
+            !secondBonds.TryGetValue(first.GNBJMIDPNMF, out var secondValue))
+        {
+            log?.Invoke($"BondInterop.NormalizeSworn failed: bond missing {first.GNBJMIDPNMF}<->{second.GNBJMIDPNMF}.");
+            return false;
+        }
+
+        var bonded = Math.Max(firstValue, secondValue);
+        firstBonds[second.GNBJMIDPNMF] = bonded;
+        secondBonds[first.GNBJMIDPNMF] = bonded;
+        PromoteLevel(first, second.GNBJMIDPNMF);
+        PromoteLevel(second, first.GNBJMIDPNMF);
+        SetBrotherCategory(first);
+        SetBrotherCategory(second);
+        log?.Invoke($"BondInterop.NormalizeSworn {first.GNBJMIDPNMF}<->{second.GNBJMIDPNMF}: " +
+            $"bond {firstValue}/{secondValue}->{bonded}/{bonded}, " +
+            $"level {LevelOf(first, second.GNBJMIDPNMF)}/{LevelOf(second, first.GNBJMIDPNMF)}.");
+        SwornBondSaveInterop.TrackPair(first.GNBJMIDPNMF, second.GNBJMIDPNMF);
+        return true;
+    }
+
+    private static int? LevelOf(COAEICEFHJA hero, string otherId) =>
+        hero.AMPFPDCFKML?.CDGIJNJECOF?.TryGetValue(otherId, out var level) == true ? level : null;
+
+    private static void PromoteLevel(COAEICEFHJA hero, string otherId)
+    {
+        var levels = hero.AMPFPDCFKML?.CDGIJNJECOF;
+        if (levels == null)
+            return;
+        if (!levels.TryGetValue(otherId, out var level) || level < 5)
+            levels[otherId] = 5;
+    }
+
+    internal static void SetBrotherCategory(COAEICEFHJA hero)
+    {
+        if (hero.GNBJMIDPNMF == WorldInterop.Player?.Id)
+            return;
+        var property = typeof(COAEICEFHJA).GetProperty("EIFHBOLCBLH");
+        if (property == null)
+            return;
+        try { property.SetValue(hero, Enum.Parse(property.PropertyType, "Brother")); }
+        catch (Exception) { }
     }
 
     public bool HasAnySpouse(COAEICEFHJA hero)

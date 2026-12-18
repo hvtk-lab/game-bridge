@@ -163,6 +163,7 @@ internal sealed class WorldInterop
     }
 
     public bool ApplyBond(
+        string commandId,
         string firstId,
         string secondId,
         HeroRelationType type,
@@ -180,6 +181,15 @@ internal sealed class WorldInterop
             if (npc?.AMPFPDCFKML == null)
                 return false;
             var npcHasSpouse = bonds.HasAnySpouse(npc);
+            if (normalized == HeroRelationType.SWORN_SIBLING)
+            {
+                var player = Player!.Native;
+                return PlayerSwornBondInterop.Apply(commandId, npcId,
+                    () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, skipWeddingCeremony, log),
+                    () => player.AMPFPDCFKML?.CBNFNNLDMML?.ContainsKey(npcId) == true &&
+                        npc.AMPFPDCFKML.CBNFNNLDMML?.ContainsKey(playerId) == true,
+                    () => bonds.Apply(player, npc, normalized, log) && bonds.NormalizeSworn(player, npc, log));
+            }
             return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, skipWeddingCeremony, log);
         }
 
@@ -194,6 +204,8 @@ internal sealed class WorldInterop
             throw new InvalidOperationException($"Persistent {normalized} bindings could not be verified.");
         return true;
     }
+
+    public static void ResetPendingBonds() => PlayerSwornBondInterop.Reset();
 
     public static void ShowToast(string message) =>
         JGPEBEJLCDM.JHHJANLFFIO(message, 4.5f, false, false, false);
