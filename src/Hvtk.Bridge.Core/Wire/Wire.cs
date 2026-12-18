@@ -60,6 +60,12 @@ public enum HeroRelationType
     STRANGER, ACQUAINTANCE, FRIEND, CLOSE_FRIEND, SWORN_SIBLING, LOVER, SPOUSE, PARENT, CHILD, SIBLING, RIVAL, SWORN_BOND, HOSTILE, ACQUAINTED, BROTHER, SISTER, CHILDREN, FATHER, MOTHER
 }
 public enum HeroGender { UNKNOWN, MALE, FEMALE }
+public enum NativePartnerRole { FATHER, MOTHER, CHILD, BROTHER, SISTER, SPOUSE, SWORN, LOVER }
+public sealed record NativePlayerProgress(int StageCode, int Level, int Total);
+public sealed record NativeSocial(
+    NativePlayerProgress? PlayerProgress = null,
+    IReadOnlyDictionary<string, int>? OutgoingLevels = null,
+    IReadOnlyDictionary<string, IReadOnlyList<NativePartnerRole>>? RolesByPartner = null);
 public enum NotificationImportance { MIN, LOW, DEFAULT, HIGH }
 
 public sealed record HeroStats(int Leadership = 50, int Valor = 50, int Intelligence = 50, int Politics = 50, int Charm = 50, int Will = 50);
@@ -81,10 +87,14 @@ public sealed record HeroSnapshot
     public IReadOnlyDictionary<string, HeroRelationType> NativeRelations { get; init; } = new Dictionary<string, HeroRelationType>();
     public IReadOnlyDictionary<string, int> HistoricalAffinity { get; init; } = new Dictionary<string, int>();
     public bool IsPlayerCrush { get; init; }
+    public NativeSocial? NativeSocial { get; init; }
 }
 
 public abstract record BridgeEvent;
-public sealed record DayTick(GameDate Date, IReadOnlyList<HeroSnapshot> Heroes) : BridgeEvent;
+public sealed record DayTick(GameDate Date, IReadOnlyList<HeroSnapshot> Heroes) : BridgeEvent
+{
+    public IReadOnlyDictionary<string, string>? PartnerNames { get; init; }
+}
 public sealed record BattleEnded(GameDate Date, string? CityId, string CityName, bool Won, IReadOnlyList<string> ParticipantIds) : BridgeEvent;
 public sealed record PlayerDecision(string CommandId, int ChoiceIndex, GameDate? Date = null) : BridgeEvent;
 public sealed record EventBatch(string CampaignKey, IReadOnlyList<BridgeEvent> Events, long? SessionEpoch = null, long? BatchSequence = null, int SchemaVersion = 1);
