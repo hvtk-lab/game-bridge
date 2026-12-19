@@ -181,7 +181,12 @@ internal sealed class WorldLifecycleCoordinator
 
         if (!capture.Advance(game!.Heroes, playerId!, player))
             return;
-        if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, capture.Heroes)))
+        var partnerNames = capture.PartnerNames();
+        var tick = new DayTick(date, capture.Heroes)
+        {
+            PartnerNames = partnerNames.Count > 0 ? partnerNames : null,
+        };
+        if (capture.Heroes.Count > 0 && session!.Enqueue(tick))
         {
             sentDate = date;
             socialSession!.Roster = capture.SocialRoster.AsReadOnly();

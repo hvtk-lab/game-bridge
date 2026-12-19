@@ -196,6 +196,71 @@ public sealed class WireTests
         Assert.Null(legacy.Relationships[0].RelationLevel);
     }
 
+    [Fact]
+    public void RolesFromRelationsKeepsOnlyDirectionalFamilyAndBondRoles()
+    {
+        var roles = NativeSocialCapture.RolesFromRelations(new Dictionary<string, HeroRelationType>
+        {
+            ["WJ1012302"] = HeroRelationType.CHILDREN,
+            ["father"] = HeroRelationType.FATHER,
+            ["mother"] = HeroRelationType.MOTHER,
+            ["brother"] = HeroRelationType.BROTHER,
+            ["sister"] = HeroRelationType.SISTER,
+            ["spouse"] = HeroRelationType.SPOUSE,
+            ["sworn"] = HeroRelationType.SWORN_BOND,
+            ["swornSibling"] = HeroRelationType.SWORN_SIBLING,
+            ["lover"] = HeroRelationType.LOVER,
+            ["guoTu"] = HeroRelationType.HOSTILE,
+            ["friend"] = HeroRelationType.FRIEND,
+            ["WJ10008"] = HeroRelationType.CHILD,
+            [""] = HeroRelationType.SPOUSE,
+        }, "WJ10008");
+
+        Assert.Equal(new[] { NativePartnerRole.CHILD }, roles["WJ1012302"]);
+        Assert.Equal(new[] { NativePartnerRole.FATHER }, roles["father"]);
+        Assert.Equal(new[] { NativePartnerRole.MOTHER }, roles["mother"]);
+        Assert.Equal(new[] { NativePartnerRole.BROTHER }, roles["brother"]);
+        Assert.Equal(new[] { NativePartnerRole.SISTER }, roles["sister"]);
+        Assert.Equal(new[] { NativePartnerRole.SPOUSE }, roles["spouse"]);
+        Assert.Equal(new[] { NativePartnerRole.SWORN }, roles["sworn"]);
+        Assert.Equal(new[] { NativePartnerRole.SWORN }, roles["swornSibling"]);
+        Assert.Equal(new[] { NativePartnerRole.LOVER }, roles["lover"]);
+        Assert.Equal(9, roles.Count);
+    }
+
+    [Fact]
+    public void RoundTripsNativeSocialAndDayTickPartnerNames()
+    {
+        var tick = new DayTick(new GameDate(201, 2, 12), new[]
+        {
+            new HeroSnapshot
+            {
+                HeroId = "WJ10158",
+                Name = "Guo Tu",
+                NativeSocial = new NativeSocial(
+                    PlayerProgress: new NativePlayerProgress(StageCode: 0, Level: -3, Total: -350),
+                    OutgoingLevels: new Dictionary<string, int> { ["WJ10008"] = -3, ["zero"] = 0 },
+                    RolesByPartner: new Dictionary<string, IReadOnlyList<NativePartnerRole>>
+                    {
+                        ["WJ10008"] = new[] { NativePartnerRole.CHILD },
+                    }),
+            },
+        })
+        { PartnerNames = new Dictionary<string, string> { ["WJ1012302"] = "Zhang Xiong" } };
+
+        var json = JsonSerializer.Serialize(new EventBatch("campaign", new BridgeEvent[] { tick }), WireJson.Options);
+        Assert.Contains("\"stageCode\":0", json);
+        Assert.Contains("\"WJ10008\":-3", json);
+        Assert.Contains("\"zero\":0", json);
+        Assert.Contains("\"partnerNames\":{\"WJ1012302\":\"Zhang Xiong\"}", json);
+
+        var decoded = Assert.IsType<DayTick>(JsonSerializer.Deserialize<EventBatch>(json, WireJson.Options)!.Events[0]);
+        var social = Assert.Single(decoded.Heroes).NativeSocial!;
+        Assert.Equal(-3, social.OutgoingLevels!["WJ10008"]);
+        Assert.Equal(0, social.PlayerProgress!.StageCode);
+        Assert.Equal("Zhang Xiong", decoded.PartnerNames!["WJ1012302"]);
+    }
+
     private static T RoundTrip<T>(string name)
     {
         var expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", name));

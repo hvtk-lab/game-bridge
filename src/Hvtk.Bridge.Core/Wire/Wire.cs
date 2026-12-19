@@ -66,6 +66,36 @@ public sealed record NativeSocial(
     NativePlayerProgress? PlayerProgress = null,
     IReadOnlyDictionary<string, int>? OutgoingLevels = null,
     IReadOnlyDictionary<string, IReadOnlyList<NativePartnerRole>>? RolesByPartner = null);
+
+public static class NativeSocialCapture
+{
+    // Directional family/bond roles only. Numeric levels, friend tiers and hostility are not roles.
+    public static IReadOnlyDictionary<string, IReadOnlyList<NativePartnerRole>> RolesFromRelations(
+        IReadOnlyDictionary<string, HeroRelationType> relations, string selfId)
+    {
+        var roles = new Dictionary<string, IReadOnlyList<NativePartnerRole>>(StringComparer.Ordinal);
+        foreach (var (partner, relation) in relations)
+        {
+            if (string.IsNullOrWhiteSpace(partner) || partner == selfId)
+                continue;
+            var role = relation switch
+            {
+                HeroRelationType.FATHER => NativePartnerRole.FATHER,
+                HeroRelationType.MOTHER => NativePartnerRole.MOTHER,
+                HeroRelationType.CHILD or HeroRelationType.CHILDREN => NativePartnerRole.CHILD,
+                HeroRelationType.BROTHER => NativePartnerRole.BROTHER,
+                HeroRelationType.SISTER => NativePartnerRole.SISTER,
+                HeroRelationType.SPOUSE => NativePartnerRole.SPOUSE,
+                HeroRelationType.SWORN_BOND or HeroRelationType.SWORN_SIBLING => NativePartnerRole.SWORN,
+                HeroRelationType.LOVER => NativePartnerRole.LOVER,
+                _ => (NativePartnerRole?)null,
+            };
+            if (role.HasValue)
+                roles[partner] = new[] { role.Value };
+        }
+        return roles;
+    }
+}
 public enum NotificationImportance { MIN, LOW, DEFAULT, HIGH }
 
 public sealed record HeroStats(int Leadership = 50, int Valor = 50, int Intelligence = 50, int Politics = 50, int Charm = 50, int Will = 50);

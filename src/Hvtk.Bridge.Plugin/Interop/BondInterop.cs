@@ -460,6 +460,26 @@ internal sealed class BondInterop
         }
     }
 
+    // Complete outgoing map owned by hero, or null when the native dictionary is unavailable.
+    // A missing key in a returned map means the game has no entry for that partner.
+    public IReadOnlyDictionary<string, int>? ReadNativeLevels(COAEICEFHJA hero)
+    {
+        if (hero.AMPFPDCFKML is not { } state ||
+            relationLevels == null ||
+            !RuntimeFieldMatcher.TryGetValue<NativeDict>(relationLevels, state, out var levels) ||
+            levels == null)
+        {
+            return null;
+        }
+        var result = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var entry in levels)
+        {
+            if (!string.IsNullOrWhiteSpace(entry.Key) && entry.Key != hero.GNBJMIDPNMF)
+                result[entry.Key] = entry.Value;
+        }
+        return result;
+    }
+
     public bool Apply(COAEICEFHJA first, COAEICEFHJA second, HeroRelationType type, Action<string>? log = null)
     {
         var binding = type == HeroRelationType.SPOUSE ? spouses : sworn;

@@ -80,7 +80,34 @@ internal sealed class HeroInterop
             Merit = Math.Max(0, hero.BEJNOOICAJO(false)),
             NativeRelations = relations,
             HistoricalAffinity = baseline?.HistoricalAffinity ?? new Dictionary<string, int>(),
+            NativeSocial = new NativeSocial(
+                PlayerProgress: id == playerId ? null : PlayerProgress(hero, playerId),
+                OutgoingLevels: bonds.ReadNativeLevels(hero),
+                RolesByPartner: NativeSocialCapture.RolesFromRelations(relations, id)),
         };
+    }
+
+    public string? PartnerName(string id)
+    {
+        var hero = WorldInterop.FindHero(id);
+        var name = hero != null ? Name(hero) : EmptyAsNull(metadata.Heroes.GetValueOrDefault(id)?.Name);
+        return name == null || name == id ? null : name;
+    }
+
+    // Native stage, displayed level and total for this row against the player (Officer List reads).
+    private static NativePlayerProgress? PlayerProgress(COAEICEFHJA hero, string playerId)
+    {
+        try
+        {
+            return new NativePlayerProgress(
+                (int)hero.EIFHBOLCBLH,
+                hero.DDJGFAPIKFN(),
+                hero.KKOJJNOMPCC(playerId));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     internal static bool IsNativePlayerSpouse(string id) =>
