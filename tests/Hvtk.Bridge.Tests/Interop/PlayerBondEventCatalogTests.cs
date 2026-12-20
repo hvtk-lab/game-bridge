@@ -11,7 +11,7 @@ public sealed class PlayerBondEventCatalogTests
     [InlineData(HeroRelationType.SWORN_BOND)]
     public void SwornRelationSelectsVanillaSwornBrotherhoodSequence(HeroRelationType relationType)
     {
-        var events = PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse: false, skipWeddingCeremony: false);
+        var events = PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse: false);
         Assert.Equal(new[] { "1612805", "1916305", "1920205" }, events);
     }
 
@@ -19,22 +19,17 @@ public sealed class PlayerBondEventCatalogTests
     public void LoverRelationSelectsUnmarriedOrMarriedConfessionEvent()
     {
         Assert.Equal(new[] { "1172008" },
-            PlayerBondEventCatalog.SelectEventIds(HeroRelationType.LOVER, npcHasSpouse: false, skipWeddingCeremony: false));
+            PlayerBondEventCatalog.SelectEventIds(HeroRelationType.LOVER, npcHasSpouse: false));
         Assert.Equal(new[] { "1197308" },
-            PlayerBondEventCatalog.SelectEventIds(HeroRelationType.LOVER, npcHasSpouse: true, skipWeddingCeremony: false));
+            PlayerBondEventCatalog.SelectEventIds(HeroRelationType.LOVER, npcHasSpouse: true));
     }
 
     [Fact]
-    public void SpouseRelationSelectsHoldWeddingMissionOrSkipCeremonySequence()
+    public void SpouseRelationSelectsHoldWeddingMissionSequence()
     {
         Assert.Equal(new[] { "1888805", "1897805", "1901005" },
-            PlayerBondEventCatalog.SelectEventIds(HeroRelationType.SPOUSE, npcHasSpouse: false, skipWeddingCeremony: false));
+            PlayerBondEventCatalog.SelectEventIds(HeroRelationType.SPOUSE, npcHasSpouse: false));
 
-        var skipEvents = PlayerBondEventCatalog.SelectEventIds(HeroRelationType.SPOUSE, npcHasSpouse: false, skipWeddingCeremony: true);
-        Assert.Equal(PlayerBondEventCatalog.MarrySkipCeremonyEventIds, skipEvents);
-        Assert.Equal(17, skipEvents.Count);
-        Assert.Equal("1898605", skipEvents[0]);
-        Assert.Equal("1906105", skipEvents[^1]);
     }
 
     [Theory]
@@ -43,6 +38,6 @@ public sealed class PlayerBondEventCatalogTests
     [InlineData(HeroRelationType.RIVAL)]
     public void NonMilestoneRelationsReturnEmptyEventSequence(HeroRelationType relationType)
     {
-        Assert.Empty(PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse: false, skipWeddingCeremony: false));
+        Assert.Empty(PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse: false));
     }
 }

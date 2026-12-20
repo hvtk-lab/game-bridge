@@ -169,7 +169,6 @@ internal sealed class WorldInterop
         string firstId,
         string secondId,
         HeroRelationType type,
-        bool skipWeddingCeremony = false,
         Action<string>? log = null)
     {
         var normalized = PlayerBondEventCatalog.Normalize(type);
@@ -187,12 +186,12 @@ internal sealed class WorldInterop
             {
                 var player = Player!.Native;
                 return PlayerSwornBondInterop.Apply(commandId, npcId,
-                    () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, skipWeddingCeremony, log),
+                    () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log),
                     () => player.AMPFPDCFKML?.CBNFNNLDMML?.ContainsKey(npcId) == true &&
                         npc.AMPFPDCFKML.CBNFNNLDMML?.ContainsKey(playerId) == true,
                     () => bonds.Apply(player, npc, normalized, log) && bonds.NormalizeSworn(player, npc, log));
             }
-            return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, skipWeddingCeremony, log);
+            return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log);
         }
 
         if (normalized is not (HeroRelationType.SWORN_SIBLING or HeroRelationType.SPOUSE))

@@ -1,7 +1,6 @@
 using Hvtk.Bridge.Sidecar;
 using System.Reflection;
 using BepInEx;
-using BepInEx.Configuration;
 using BepInEx.Logging;
 
 namespace Hvtk.Sidecar.Host;
@@ -9,27 +8,17 @@ namespace Hvtk.Sidecar.Host;
 public sealed class Plugin
 {
     public const string Id = "io.github.hvtklab.hero-sidecar-host";
-    private const string BridgeConfigId = "io.github.hvtklab.hero-social-bridge";
-
     private SidecarSupervisor? supervisor;
     private EventHandler? processExitHandler;
 
     public void Load(ManualLogSource log)
     {
-        var bridgeConfigPath = Path.Combine(Paths.ConfigPath, BridgeConfigId + ".cfg");
-        var settings = new ConfigFile(bridgeConfigPath, false) { SaveOnConfigSet = false };
-        if (!settings.Bind("Bridge", "Enabled", true, "Connect this game to the local Hero AI server.").Value)
-            return;
-
-        var port = settings.Bind("Bridge", "Port", 18420, "Local Hero AI server port.").Value;
-        var configuredLauncher = settings.Bind("Sidecar", "LauncherPath", "", "Optional path to hero-ai-server.bat.").Value;
-        var databasePath = settings.Bind("Sidecar", "DatabasePath", "", "Optional SQLite database path.").Value;
-
-        var launcherPath = ResolveLauncherPath(configuredLauncher);
+        var environment = SidecarEnvironment.Load(Path.Combine(Paths.ConfigPath, "hvtk.env"));
+        var launcherPath = ResolveLauncherPath(environment.LauncherPath);
         supervisor = new SidecarSupervisor(
-            port,
+            environment.Port,
             launcherPath,
-            string.IsNullOrWhiteSpace(databasePath) ? null : databasePath,
+            string.IsNullOrWhiteSpace(environment.DatabasePath) ? null : environment.DatabasePath,
             message => log.LogInfo(message));
 
         processExitHandler = (_, _) => StopSupervisor();

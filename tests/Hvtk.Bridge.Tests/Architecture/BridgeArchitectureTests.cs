@@ -26,7 +26,7 @@ public class BridgeArchitectureTests
         [Wire] = [],
         [Sidecar] = [Wire],
         [Sync] = [Wire, Sidecar],
-        [Game] = [Capture, InteropWorld, Lifecycle, Sync],
+        [Game] = [Capture, InteropWorld, Lifecycle, Sidecar, Sync, Wire],
         [Lifecycle] = [Capture, Commands, InteropBonds, InteropRuntime, InteropWorld, Sync, Wire],
         [Capture] = [InteropRuntime, InteropWorld, Wire],
         [Commands] = [InteropBonds, InteropWorld, Wire],
@@ -35,9 +35,10 @@ public class BridgeArchitectureTests
         [InteropRuntime] = [Wire],
         [Host] = [Sidecar],
         [Ui + ".Formatting"] = [Wire],
+        [Ui + ".Config"] = [Wire, Ui + ".Localization"],
         [Ui + ".Localization"] = [Wire, Ui + ".Formatting", Lifecycle + ".SocialSession"],
         [Ui + ".Windows"] = [Wire, Sync + ".BridgeConnectionState", Ui + ".Formatting", Ui + ".Localization", Lifecycle + ".SocialSession"],
-        [Ui] = [Wire, Ui + ".Windows", Ui + ".Localization", Game + ".Plugin", Host + ".Plugin", Lifecycle + ".SocialSession", Sync + ".BridgeConnectionState"],
+        [Ui] = [Wire, Ui + ".Config", Ui + ".Windows", Ui + ".Localization", Game + ".Plugin", Host + ".Plugin", Lifecycle + ".SocialSession", Sync + ".BridgeConnectionState"],
     };
 
     private static readonly Dictionary<string, string> Roles = new()

@@ -1,4 +1,5 @@
 using Hvtk.Bridge.Wire;
+using Hvtk.Social.UI.Config;
 using Hvtk.Social.UI.Localization;
 using Hvtk.Social.UI.Windows;
 using BepInEx;
@@ -23,9 +24,7 @@ public sealed class Plugin : BasePlugin
     private static Plugin? instance;
     private readonly SidecarHostPlugin sidecar = new();
     private readonly BridgePlugin bridge = new();
-    private ConfigEntry<KeyCode> shortcut = null!;
-    private ConfigEntry<ShortcutModifier> modifier = null!;
-    private ConfigEntry<LanguageChoice> languageChoice = null!;
+    private SocialConfig socialConfig = null!;
     private LanguageChoice currentLanguage;
     private SocialLanguage language = null!;
     private SocialSession? session;
@@ -38,27 +37,8 @@ public sealed class Plugin : BasePlugin
     public override void Load()
     {
         sidecar.Load(Log);
-        bridge.Load(Config, Log);
-
-        // Read previous settings without registering an obsolete second key in TKManager.
-        var key = KeyCode.U;
-        var mod = ShortcutModifier.Alt;
-        var lang = LanguageChoice.Auto;
-        foreach (var path in new[] { Path.Combine(Paths.ConfigPath, LegacyUiConfigId + ".cfg"), Config.ConfigFilePath })
-        {
-            if (!File.Exists(path)) continue;
-            var previous = new ConfigFile(path, false) { SaveOnConfigSet = false };
-            key = previous.Bind("UI", "SocialShortcut", key).Value;
-            key = previous.Bind("UI", "SocialHotkey", key).Value;
-            mod = previous.Bind("UI", "SocialModifier", mod).Value;
-            lang = previous.Bind("UI", "Language", lang).Value;
-        }
-        if (key == KeyCode.J && mod == ShortcutModifier.Alt)
-            key = KeyCode.U;
-
-        shortcut = Config.Bind("UI", "SocialHotkey", key, "Main key for the social window. None disables the shortcut.");
-        modifier = Config.Bind("UI", "SocialModifier", mod, "Modifier for the social window. None uses the main key alone.");
-        languageChoice = Config.Bind("UI", "Language", lang, "Auto follows the game's language. Select Vietnamese for the ToMeoCam translation.");
+        bridge.Load(Log);
+        socialConfig = SocialConfig.Bind(Config, bridge.SetSocialSettings);
 
         var update = AccessTools.Method(typeof(EventSystem), "Update", Type.EmptyTypes);
         if (update == null)
@@ -89,6 +69,7 @@ public sealed class Plugin : BasePlugin
         instance = null;
         new Harmony(UiHarmonyId).UnpatchSelf();
         CloseWindows();
+        socialConfig?.Dispose();
         bridge.Unload();
         sidecar.Unload();
         return true;
@@ -130,7 +111,7 @@ public sealed class Plugin : BasePlugin
                     OpenPopup(active, choice);
             }
 
-            var toggle = shortcut.Value != KeyCode.None && Input.GetKeyDown(shortcut.Value) && ModifierHeld();
+            var toggle = socialConfig.Shortcut.Value != KeyCode.None && Input.GetKeyDown(socialConfig.Shortcut.Value) && ModifierHeld();
             if (toggle && window != null)
             {
                 window.Close();
@@ -171,22 +152,22 @@ public sealed class Plugin : BasePlugin
 
     private void ResolveLanguage()
     {
-        var selected = languageChoice.Value == LanguageChoice.Auto ? SocialLanguage.GameLanguage() : languageChoice.Value;
+        var selected = socialConfig.Language.Value == LanguageChoice.Auto ? SocialLanguage.GameLanguage() : socialConfig.Language.Value;
         if (language != null && selected == currentLanguage)
             return;
         currentLanguage = selected;
         language = new SocialLanguage(selected);
-        Log.LogInfo($"Social UI language: {language.Code} ({languageChoice.Value})");
+        Log.LogInfo($"Social UI language: {language.Code} ({socialConfig.Language.Value})");
     }
 
-    private string LanguageLabel() => languageChoice.Value == LanguageChoice.Auto
+    private string LanguageLabel() => socialConfig.Language.Value == LanguageChoice.Auto
         ? $"{language.Text("auto")} · {SocialLanguage.ChoiceLabel(currentLanguage)}"
         : SocialLanguage.ChoiceLabel(currentLanguage);
 
     private void CycleLanguage()
     {
         var choices = Enum.GetValues<LanguageChoice>();
-        languageChoice.Value = choices[(Array.IndexOf(choices, languageChoice.Value) + 1) % choices.Length];
+        socialConfig.Language.Value = choices[(Array.IndexOf(choices, socialConfig.Language.Value) + 1) % choices.Length];
         ResolveLanguage();
         window?.ChangeLanguage(language);
     }
@@ -205,7 +186,7 @@ public sealed class Plugin : BasePlugin
         popup = null;
     }
 
-    private bool ModifierHeld() => modifier.Value switch
+    private bool ModifierHeld() => socialConfig.Modifier.Value switch
     {
         ShortcutModifier.None => true,
         ShortcutModifier.Alt => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt),
@@ -214,5 +195,4 @@ public sealed class Plugin : BasePlugin
         _ => false,
     };
 
-    private enum ShortcutModifier { None, Alt, Control, Shift }
 }
