@@ -1,4 +1,6 @@
-namespace Hvtk.Bridge.Wire;
+using Hvtk.Bridge.Wire;
+
+namespace Hvtk.Bridge.Game.Interop;
 
 public static class PlayerBondEventCatalog
 {

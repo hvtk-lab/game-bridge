@@ -1,7 +1,8 @@
+using Hvtk.Bridge.Game.Interop;
 using Hvtk.Bridge.Wire;
 using Xunit;
 
-namespace Hvtk.Bridge.Tests.Wire;
+namespace Hvtk.Bridge.Tests.Interop;
 
 public sealed class PlayerBondEventCatalogTests
 {
