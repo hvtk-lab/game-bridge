@@ -5,6 +5,9 @@ using UnityEngine.EventSystems;
 using Hvtk.Bridge.Game.Interop.Bonds;
 using Hvtk.Bridge.Game.Interop.Runtime;
 
+using NativeBattle = BKEDHFGELMK;
+using SaveLoadController = PFGMMOAKHML;
+
 namespace Hvtk.Bridge.Game.Interop.World;
 
 internal static class GameVersionInterop
@@ -26,7 +29,7 @@ internal static class GameVersionInterop
     public static void Install(Harmony harmony, ManualLogSource log, Action onFrame,
         Action<bool> onLoaded, Action<BattleInterop?, int> onBattle)
     {
-        Type[] battleArguments = { typeof(BKEDHFGELMK), typeof(int) };
+        Type[] battleArguments = { typeof(NativeBattle), typeof(int) };
         frame = onFrame;
         loaded = onLoaded;
         report = onBattle;
@@ -39,9 +42,9 @@ internal static class GameVersionInterop
             battleHooks++;
         if (Patch(typeof(Wa_BattleFieldRoundCtrl), nameof(Wa_BattleFieldRoundCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix)))
             battleHooks++;
-        if (Patch(typeof(BKEDHFGELMK), nameof(BKEDHFGELMK.OGKPFMILMOF), new[] { typeof(int), typeof(bool) }, nameof(MapBattleEndPrefix), prefix: true))
+        if (Patch(typeof(NativeBattle), nameof(NativeBattle.OGKPFMILMOF), new[] { typeof(int), typeof(bool) }, nameof(MapBattleEndPrefix), prefix: true))
             battleHooks++;
-        var loadReady = Patch(typeof(PFGMMOAKHML), nameof(PFGMMOAKHML.EEHOLPAEBDE), new[] { typeof(int) }, nameof(LoadPostfix));
+        var loadReady = Patch(typeof(SaveLoadController), nameof(SaveLoadController.EEHOLPAEBDE), new[] { typeof(int) }, nameof(LoadPostfix));
         if (IsSupported())
         {
             PlayerSwornBondInterop.Install(harmony, log);
@@ -96,9 +99,9 @@ internal static class GameVersionInterop
         loaded?.Invoke(__result);
     }
     private static void EndWarPrefix(int __0) => Report(Wa_Controller.m_warInfo, __0);
-    private static void BattleEndPostfix(BKEDHFGELMK __0, int __1) => Report(__0, __1);
-    private static void MapBattleEndPrefix(BKEDHFGELMK __instance, int __0) => Report(__instance, __0);
+    private static void BattleEndPostfix(NativeBattle __0, int __1) => Report(__0, __1);
+    private static void MapBattleEndPrefix(NativeBattle __instance, int __0) => Report(__instance, __0);
 
-    private static void Report(BKEDHFGELMK? battle, int winner) =>
+    private static void Report(NativeBattle? battle, int winner) =>
         report?.Invoke(battle == null ? null : new BattleInterop(battle), winner);
 }

@@ -1,14 +1,19 @@
 using Hvtk.Bridge.Wire;
 using Hvtk.Bridge.Game.Interop.World;
 
+using GameEventDispatcher = PHGCCAEHCHB;
+using NativeGameEvent = KGBFGEDMIEI;
+using GameEventKind = ICOAFCDEMMP;
+using GameDataTables = OOAOLFDEOIM;
+
 namespace Hvtk.Bridge.Game.Interop.Bonds;
 
 internal static class PlayerBondEventInterop
 {
     // Readable aliases for obfuscated game statics (verified via ilspycmd on interop Assembly-CSharp).
     private static WorldSceneCtrl? WorldMapScene => JCCFMNEPIHL.OPNGLDBBCHO;
-    private static bool VanillaEventRunning => PHGCCAEHCHB.AABCMOBBGAL;
-    private static int VanillaEventQueueCount => PHGCCAEHCHB.EDAMAMOHNIH?.Count ?? 0;
+    private static bool VanillaEventRunning => GameEventDispatcher.AABCMOBBGAL;
+    private static int VanillaEventQueueCount => GameEventDispatcher.EDAMAMOHNIH?.Count ?? 0;
 
     // WorldSceneCtrl is assigned in Awake and never cleared (Cpp2IL), so it must not gate triggering.
     // Vanilla GlobalUpdateCtrl.Update only checks the running flag + event queue before dispatching.
@@ -43,14 +48,14 @@ internal static class PlayerBondEventInterop
             return false;
         }
 
-        var table = OOAOLFDEOIM.MKFFCDOAEEK;
+        var table = GameDataTables.MKFFCDOAEEK;
         if (table == null)
         {
             log?.Invoke($"PlayerBondEventInterop.TryTrigger({npcId}, {relationType}) deferred: event table unavailable.");
             return false;
         }
 
-        var events = new List<KGBFGEDMIEI>(eventIds.Count);
+        var events = new List<NativeGameEvent>(eventIds.Count);
         foreach (var id in eventIds)
         {
             if (!table.TryGetValue(id, out var ev) || ev == null)
@@ -58,14 +63,14 @@ internal static class PlayerBondEventInterop
             events.Add(ev);
         }
 
-        PHGCCAEHCHB.EDAMAMOHNIH ??= new Il2CppSystem.Collections.Generic.Queue<KGBFGEDMIEI>();
-        PHGCCAEHCHB.DLINFOHJKMH = npcId;
+        GameEventDispatcher.EDAMAMOHNIH ??= new Il2CppSystem.Collections.Generic.Queue<NativeGameEvent>();
+        GameEventDispatcher.DLINFOHJKMH = npcId;
         foreach (var ev in events)
         {
-            ev.HEAHBKAPAJH = ICOAFCDEMMP.Other;
+            ev.HEAHBKAPAJH = GameEventKind.Other;
             ev.AJHILBJPAIA = npcId;
             ev.LHKOCBLEJHK = false;
-            PHGCCAEHCHB.EDAMAMOHNIH.Enqueue(ev);
+            GameEventDispatcher.EDAMAMOHNIH.Enqueue(ev);
         }
 
         log?.Invoke(
