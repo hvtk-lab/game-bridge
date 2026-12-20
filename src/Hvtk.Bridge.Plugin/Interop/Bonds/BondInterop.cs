@@ -3,8 +3,10 @@ using System.Reflection;
 using NativeList = Il2CppSystem.Collections.Generic.List<string>;
 using NativeDict = Il2CppSystem.Collections.Generic.Dictionary<string, int>;
 using NativeBondList = Il2CppSystem.Collections.Generic.List<BLMMJJOKCIG>;
+using Hvtk.Bridge.Game.Interop.Runtime;
+using Hvtk.Bridge.Game.Interop.World;
 
-namespace Hvtk.Bridge.Game.Interop;
+namespace Hvtk.Bridge.Game.Interop.Bonds;
 
 internal sealed class BondInterop
 {

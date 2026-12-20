@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using Hvtk.Bridge.Game.Interop;
+using Hvtk.Bridge.Game.Interop.Runtime;
 using Hvtk.Bridge.Wire;
 
 namespace Hvtk.Bridge.Game.Capture;

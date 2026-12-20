@@ -2,8 +2,10 @@ using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine.EventSystems;
+using Hvtk.Bridge.Game.Interop.Bonds;
+using Hvtk.Bridge.Game.Interop.Runtime;
 
-namespace Hvtk.Bridge.Game.Interop;
+namespace Hvtk.Bridge.Game.Interop.World;
 
 internal static class GameVersionInterop
 {

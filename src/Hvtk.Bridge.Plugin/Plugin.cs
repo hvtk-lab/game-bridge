@@ -5,7 +5,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
-using Hvtk.Bridge.Game.Interop;
+using Hvtk.Bridge.Game.Interop.World;
 
 namespace Hvtk.Bridge.Game;
 

@@ -1,4 +1,4 @@
-namespace Hvtk.Bridge.Game.Interop;
+namespace Hvtk.Bridge.Game.Interop.World;
 
 internal sealed class BattleInterop
 {

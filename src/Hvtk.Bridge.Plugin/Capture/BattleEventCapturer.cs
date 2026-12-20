@@ -1,4 +1,4 @@
-using Hvtk.Bridge.Game.Interop;
+using Hvtk.Bridge.Game.Interop.World;
 using Hvtk.Bridge.Wire;
 
 namespace Hvtk.Bridge.Game.Capture;

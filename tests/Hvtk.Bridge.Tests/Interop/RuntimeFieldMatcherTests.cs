@@ -1,5 +1,5 @@
 using System.Reflection;
-using Hvtk.Bridge.Game.Interop;
+using Hvtk.Bridge.Game.Interop.Runtime;
 using Hvtk.Bridge.Wire;
 using Xunit;
 

@@ -16,6 +16,9 @@ public class BridgeArchitectureTests
     private const string Commands = Game + ".Commands";
     private const string Lifecycle = Game + ".Lifecycle";
     private const string Interop = Game + ".Interop";
+    private const string InteropBonds = Interop + ".Bonds";
+    private const string InteropWorld = Interop + ".World";
+    private const string InteropRuntime = Interop + ".Runtime";
 
     // Keys also define the complete set of production folders.
     private static readonly Dictionary<string, string[]> Dependencies = new()
@@ -23,11 +26,13 @@ public class BridgeArchitectureTests
         [Wire] = [],
         [Sidecar] = [Wire],
         [Sync] = [Wire, Sidecar],
-        [Game] = [Capture, Interop, Lifecycle, Sync],
-        [Lifecycle] = [Capture, Commands, Interop, Sync, Wire],
-        [Capture] = [Interop, Wire],
-        [Commands] = [Interop, Wire],
-        [Interop] = [Wire],
+        [Game] = [Capture, InteropWorld, Lifecycle, Sync],
+        [Lifecycle] = [Capture, Commands, InteropBonds, InteropRuntime, InteropWorld, Sync, Wire],
+        [Capture] = [InteropRuntime, InteropWorld, Wire],
+        [Commands] = [InteropBonds, InteropWorld, Wire],
+        [InteropBonds] = [Wire, InteropRuntime, InteropWorld],
+        [InteropWorld] = [Wire, InteropBonds, InteropRuntime],
+        [InteropRuntime] = [Wire],
         [Host] = [Sidecar],
         [Ui + ".Formatting"] = [Wire],
         [Ui + ".Localization"] = [Wire, Ui + ".Formatting", Lifecycle + ".SocialSession"],
@@ -88,13 +93,14 @@ public class BridgeArchitectureTests
 
         foreach (var type in root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>())
             foreach (var (suffix, owner) in Roles)
-                if (type.Identifier.ValueText.EndsWith(suffix, StringComparison.Ordinal) && layer != owner)
+                if (type.Identifier.ValueText.EndsWith(suffix, StringComparison.Ordinal) &&
+                    (owner == Interop ? !Under(layer, Interop) : layer != owner))
                     yield return Error(type.Identifier, $"{type.Identifier.ValueText} belongs in {owner}.");
 
         foreach (var token in root.DescendantTokens().Where(t => t.IsKind(SyntaxKind.IdentifierToken)))
         {
             var id = token.ValueText;
-            if (layer != Interop && id.Length == 11 && id.All(c => c is >= 'A' and <= 'Z'))
+            if (!Under(layer, Interop) && id.Length == 11 && id.All(c => c is >= 'A' and <= 'Z'))
                 yield return Error(token, $"Native identifier {id} belongs in Interop.");
             if (layer is Wire or Sync or Sidecar &&
                 (id is "UnityEngine" or "BepInEx" or "HarmonyLib" or "TKUIKit" || id.StartsWith("Il2Cpp", StringComparison.Ordinal)))
@@ -142,15 +148,16 @@ public class BridgeArchitectureTests
     }
 
     [Theory]
-    [InlineData(Capture, "using Hvtk.Bridge.Game.Interop;", "class SnapshotCapturer {}", true)]
+    [InlineData(Capture, "using Hvtk.Bridge.Game.Interop.World;", "class SnapshotCapturer {}", true)]
+    [InlineData(Capture, "using Hvtk.Bridge.Game.Interop.Bonds;", "class SnapshotCapturer {}", false)]
     [InlineData(Ui, "using Session = Hvtk.Bridge.Game.Lifecycle.SocialSession;", "", true)]
     [InlineData(Ui, "using Hvtk.Bridge.Game.Lifecycle;", "", false)]
-    [InlineData(Interop, "using Hvtk.Bridge.Game.Capture;", "", false)]
+    [InlineData(InteropWorld, "using Hvtk.Bridge.Game.Capture;", "", false)]
     [InlineData(Capture, "using Hvtk.Bridge.Game.Commands;", "", false)]
     [InlineData(Commands, "using Short = Capture;", "", false)]
     [InlineData(Wire, "global using Hvtk.Bridge.Wire;", "", false)]
     [InlineData(Commands, "using Bad = global::Hvtk.Bridge.Game.Capture.SnapshotCapturer;", "", false)]
-    [InlineData(Interop, "using static Hvtk.Bridge.Sync.BridgeConnection;", "", false)]
+    [InlineData(InteropRuntime, "using static Hvtk.Bridge.Sync.BridgeConnection;", "", false)]
     [InlineData(Capture, "", "class A { void M() => global::Hvtk.Bridge.Game.Commands.Bad.Apply(); }", false)]
     [InlineData(Commands, "", "class A { Capture.SnapshotCapturer c; }", false)]
     [InlineData(Host, "using Hvtk.Bridge.Game.Lifecycle;", "", false)]
@@ -158,7 +165,7 @@ public class BridgeArchitectureTests
     [InlineData(Wire, "using UnityEngine;", "", false)]
     [InlineData(Sidecar, "using Hvtk.Bridge.Sync;", "", false)]
     [InlineData(Capture, "", "class WrongExecutor {}", false)]
-    [InlineData(Interop, "", "class ABCDEFGHIJK {}", true)]
+    [InlineData(InteropBonds, "", "class ABCDEFGHIJK {}", true)]
     [InlineData(Ui, "", "class ABCDEFGHIJK {}", false)]
     [InlineData(Capture, "", "class A { string s = \"Hvtk.Bridge.Game.Commands\"; } // ABCDEFGHIJK", true)]
     public void RulesRecognizeExamples(string layer, string imports, string body, bool valid)

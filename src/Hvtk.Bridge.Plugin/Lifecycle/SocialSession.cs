@@ -1,5 +1,5 @@
 using Hvtk.Bridge.Game.Commands;
-using Hvtk.Bridge.Game.Interop;
+using Hvtk.Bridge.Game.Interop.World;
 using Hvtk.Bridge.Wire;
 using Hvtk.Bridge.Sync;
 

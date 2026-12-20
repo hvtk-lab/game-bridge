@@ -2,7 +2,9 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using Hvtk.Bridge.Game.Capture;
 using Hvtk.Bridge.Game.Commands;
-using Hvtk.Bridge.Game.Interop;
+using Hvtk.Bridge.Game.Interop.Bonds;
+using Hvtk.Bridge.Game.Interop.Runtime;
+using Hvtk.Bridge.Game.Interop.World;
 using Hvtk.Bridge.Sync;
 using Hvtk.Bridge.Wire;
 

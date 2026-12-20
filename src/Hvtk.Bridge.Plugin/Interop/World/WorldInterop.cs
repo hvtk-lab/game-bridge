@@ -1,6 +1,8 @@
 using Hvtk.Bridge.Wire;
+using Hvtk.Bridge.Game.Interop.Bonds;
+using Hvtk.Bridge.Game.Interop.Runtime;
 
-namespace Hvtk.Bridge.Game.Interop;
+namespace Hvtk.Bridge.Game.Interop.World;
 
 internal sealed class WorldInterop
 {
