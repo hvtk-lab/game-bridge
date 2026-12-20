@@ -1,11 +1,13 @@
 using Hvtk.Bridge.Wire;
+using Hvtk.Social.UI.Formatting;
+using Hvtk.Social.UI.Localization;
 using BridgeConnectionState = Hvtk.Bridge.Sync.BridgeConnectionState;
 using System.Globalization;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Hvtk.Social.UI;
+namespace Hvtk.Social.UI.Windows;
 
 internal sealed class SocialWindow
 {

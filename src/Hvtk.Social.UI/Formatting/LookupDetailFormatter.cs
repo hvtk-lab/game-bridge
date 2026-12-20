@@ -1,7 +1,7 @@
 using Hvtk.Bridge.Wire;
 using System.Text;
 
-namespace Hvtk.Social.UI;
+namespace Hvtk.Social.UI.Formatting;
 
 internal static class LookupDetailFormatter
 {
