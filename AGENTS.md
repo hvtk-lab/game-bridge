@@ -11,6 +11,7 @@
 - **`Hvtk.Bridge.Core`** must stay pure C# (`net6.0`, organized into `Wire/`, `Sync/`, `Sidecar/`) with zero Unity, BepInEx, Harmony, IL2CPP, or TKUIKit dependencies.
 - **`Hvtk.Bridge.Plugin/Interop/`** is the sole Anti-Corruption Layer allowed to reference obfuscated 11-letter IL2CPP identifiers (`\b[A-Z]{11}\b`) or `Assembly-CSharp.dll` internals; `Capture/`, `Commands/`, and `Lifecycle/` stay clean and one-way.
 - **`Hvtk.Social.UI`** is the single `[BepInPlugin]` entry-point (so TKManager F10 displays one version) and bootstraps **`Hvtk.Sidecar.Host`** and **`Hvtk.Bridge.Plugin`** (`Social.UI` talks to Bridge only through `SocialSession` / `Plugin.ActiveSocialSession`, with zero `Assembly-CSharp.dll` dependency).
+- **Thin Bridge Boundary**: keep `game-bridge` limited to IL2CPP interop, sidecar supervision, async HTTP transport, and thin UI/locale rendering of `hero-ai-contract` DTOs. Put all new domain rules, scoring, filtering, ranking, and view-model aggregation in `hero-ai-server`, and wire shapes/shared vocabulary in `hero-ai-contract`.
 - Keep BepInEx plugin GUIDs, wire JSON (`fixtures/v1`), and Steam Workshop packaging free of test/Roslyn assemblies; all boundaries are enforced by Roslyn + `.csproj` XML tests in `tests/Hvtk.Bridge.Tests/Architecture/`.
 
 ## 3. Build & Verification Commands
