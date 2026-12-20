@@ -1,8 +1,9 @@
 using Hvtk.Bridge.Game.Capture;
 using Hvtk.Bridge.Game.Lifecycle;
+using Hvtk.Bridge.Sidecar;
 using Hvtk.Bridge.Sync;
+using Hvtk.Bridge.Wire;
 using BepInEx;
-using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 using Hvtk.Bridge.Game.Interop.World;
@@ -17,31 +18,22 @@ public sealed class Plugin
 
     public static SocialSession? ActiveSocialSession => active?.ActiveSocialSession;
 
-    public void Load(ConfigFile config, ManualLogSource log)
+    public void Load(ManualLogSource log)
     {
-        // TKManager lists BasePlugin.Config entries. Read developer overrides separately.
-        var settings = new ConfigFile(config.ConfigFilePath, false) { SaveOnConfigSet = false };
-        if (!settings.Bind("Bridge", "Enabled", true, "Connect this game to the local Hero AI server.").Value)
-            return;
         if (!GameVersionInterop.IsSupported())
         {
             log.LogWarning("The installed game interop version has no verified Social Bridge bindings.");
             return;
         }
-        var port = settings.Bind("Bridge", "Port", 18420, "Local Hero AI server port.").Value;
-        var scenario = settings.Bind("Campaign", "ScenarioId", "", "Use the game's scenario ID by default.");
-        var branch = settings.Bind("Campaign", "BranchId", "", "Optional identifier for otherwise identical campaigns.");
-        var skipWeddingCeremony = config.Bind("Ceremonies", "SkipWeddingCeremony", false,
-            new ConfigDescription(
-                "Skip the native Hold the Wedding mission and grant wedding rewards immediately when accepting an NPC marriage proposal.",
-                null, "live"));
+        var port = SidecarEnvironment.Load(Path.Combine(Paths.ConfigPath, "hvtk.env")).Port;
         connection = new BridgeConnection(port, message => log.LogInfo(message));
-        SimulationSettingsBinder.Bind(config, connection);
         var loadingMetadata = Task.Run(() => GameMetadataReader.Read(Paths.GameRootPath, message => log.LogWarning(message)));
-        active = new WorldLifecycleCoordinator(connection, scenario, branch, skipWeddingCeremony, loadingMetadata, log);
+        active = new WorldLifecycleCoordinator(connection, loadingMetadata, log);
 
         GameVersionInterop.Install(new Harmony(Id), log, active.Frame, active.SaveLoaded, active.ReportBattle);
     }
+
+    public void SetSocialSettings(SocialSettings settings) => connection?.SetSocialSettings(settings);
 
     public bool Unload()
     {

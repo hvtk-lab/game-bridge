@@ -30,10 +30,9 @@ internal static class PlayerBondEventInterop
         string npcId,
         HeroRelationType relationType,
         bool npcHasSpouse,
-        bool skipWeddingCeremony,
         Action<string>? log = null)
     {
-        var eventIds = PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse, skipWeddingCeremony);
+        var eventIds = PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse);
         if (eventIds.Count == 0)
             return true;
 
@@ -71,7 +70,7 @@ internal static class PlayerBondEventInterop
 
         log?.Invoke(
             $"PlayerBondEventInterop: triggered {relationType} for {npcId} " +
-            $"(npcHasSpouse={npcHasSpouse}, skipWeddingCeremony={skipWeddingCeremony}, events=[{string.Join(", ", eventIds)}]).");
+            $"(npcHasSpouse={npcHasSpouse}, events=[{string.Join(", ", eventIds)}]).");
         return true;
     }
 }

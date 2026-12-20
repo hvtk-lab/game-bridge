@@ -1,4 +1,3 @@
-using BepInEx.Configuration;
 using BepInEx.Logging;
 using Hvtk.Bridge.Game.Capture;
 using Hvtk.Bridge.Game.Commands;
@@ -14,9 +13,6 @@ internal sealed class WorldLifecycleCoordinator
 {
     private readonly ManualLogSource log;
     private readonly BattleEventCapturer battles = new();
-    private readonly ConfigEntry<string> scenario;
-    private readonly ConfigEntry<string> branch;
-    private readonly ConfigEntry<bool> skipWeddingCeremony;
     private readonly BridgeConnection connection;
     private readonly Task<GameMetadata> loadingMetadata;
     private WorldInterop? game;
@@ -32,14 +28,10 @@ internal sealed class WorldLifecycleCoordinator
     private string? startupWait;
     private string? previousFrameError;
 
-    public WorldLifecycleCoordinator(BridgeConnection connection, ConfigEntry<string> scenario,
-        ConfigEntry<string> branch, ConfigEntry<bool> skipWeddingCeremony,
+    public WorldLifecycleCoordinator(BridgeConnection connection,
         Task<GameMetadata> loadingMetadata, ManualLogSource log)
     {
         this.connection = connection;
-        this.scenario = scenario;
-        this.branch = branch;
-        this.skipWeddingCeremony = skipWeddingCeremony;
         this.loadingMetadata = loadingMetadata;
         this.log = log;
     }
@@ -113,7 +105,7 @@ internal sealed class WorldLifecycleCoordinator
                 stage = "clearing the previous world";
                 LeaveWorld();
                 stage = "reading the campaign identity";
-                var campaign = game.Campaign(player, scenario.Value, branch.Value, out var missingIdentity);
+                var campaign = game.Campaign(player, "", "", out var missingIdentity);
                 if (campaign == null)
                 {
                     ReportStartupWait(missingIdentity);
@@ -150,7 +142,7 @@ internal sealed class WorldLifecycleCoordinator
             CollectSnapshot(date, player);
             if (WorldInterop.CanShowSocialUi())
                 CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
-                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning, skipWeddingCeremony.Value);
+                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning);
             previousFrameError = null;
         }
         catch (Exception ex)

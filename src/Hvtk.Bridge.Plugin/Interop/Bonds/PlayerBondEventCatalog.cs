@@ -24,25 +24,17 @@ public static class PlayerBondEventCatalog
         "1888805", "1897805", "1901005",
     };
 
-    public static readonly IReadOnlyList<string> MarrySkipCeremonyEventIds = new[]
-    {
-        "1898605", "1898005", "1905005", "1033408", "1908905", "1135808", "3341302",
-        "2205905", "2206005", "2206105", "2206205", "2206305", "2206405",
-        "1905805", "1905905", "1906005", "1906105",
-    };
-
     public static HeroRelationType Normalize(HeroRelationType relationType) =>
         relationType == HeroRelationType.SWORN_BOND ? HeroRelationType.SWORN_SIBLING : relationType;
 
     public static IReadOnlyList<string> SelectEventIds(
         HeroRelationType relationType,
-        bool npcHasSpouse,
-        bool skipWeddingCeremony) =>
+        bool npcHasSpouse) =>
         Normalize(relationType) switch
         {
             HeroRelationType.SWORN_SIBLING => SwornEventIds,
             HeroRelationType.LOVER => npcHasSpouse ? ConfessMarriedEventIds : ConfessUnmarriedEventIds,
-            HeroRelationType.SPOUSE => skipWeddingCeremony ? MarrySkipCeremonyEventIds : MarryMissionEventIds,
+            HeroRelationType.SPOUSE => MarryMissionEventIds,
             _ => Array.Empty<string>(),
         };
 }
