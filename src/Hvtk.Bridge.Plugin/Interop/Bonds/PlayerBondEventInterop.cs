@@ -1,6 +1,7 @@
 using Hvtk.Bridge.Wire;
+using Hvtk.Bridge.Game.Interop.World;
 
-namespace Hvtk.Bridge.Game.Interop;
+namespace Hvtk.Bridge.Game.Interop.Bonds;
 
 internal static class PlayerBondEventInterop
 {

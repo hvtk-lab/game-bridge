@@ -1,6 +1,6 @@
 using Hvtk.Bridge.Wire;
 
-namespace Hvtk.Bridge.Game.Interop;
+namespace Hvtk.Bridge.Game.Interop.Bonds;
 
 public static class PlayerBondEventCatalog
 {

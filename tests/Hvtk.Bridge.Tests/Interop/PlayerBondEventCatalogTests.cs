@@ -1,4 +1,4 @@
-using Hvtk.Bridge.Game.Interop;
+using Hvtk.Bridge.Game.Interop.Bonds;
 using Hvtk.Bridge.Wire;
 using Xunit;
 

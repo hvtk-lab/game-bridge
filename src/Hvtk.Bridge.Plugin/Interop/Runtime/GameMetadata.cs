@@ -1,6 +1,6 @@
 using Hvtk.Bridge.Wire;
 
-namespace Hvtk.Bridge.Game.Interop;
+namespace Hvtk.Bridge.Game.Interop.Runtime;
 
 internal sealed record HeroMetadata(
     string Name,

@@ -2,7 +2,7 @@ using BepInEx.Logging;
 using HarmonyLib;
 using NativeHeroIds = Il2CppSystem.Collections.Generic.List<string>;
 
-namespace Hvtk.Bridge.Game.Interop;
+namespace Hvtk.Bridge.Game.Interop.Bonds;
 
 internal static class PlayerSwornBondInterop
 {

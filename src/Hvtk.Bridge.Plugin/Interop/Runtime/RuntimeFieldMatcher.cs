@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace Hvtk.Bridge.Game.Interop;
+namespace Hvtk.Bridge.Game.Interop.Runtime;
 
 internal enum DiscoveryMode
 {

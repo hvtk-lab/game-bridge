@@ -1,8 +1,9 @@
 using BepInEx.Logging;
 using HarmonyLib;
 using System.Reflection;
+using Hvtk.Bridge.Game.Interop.World;
 
-namespace Hvtk.Bridge.Game.Interop;
+namespace Hvtk.Bridge.Game.Interop.Bonds;
 
 internal static class SwornBondSaveInterop
 {
