@@ -50,7 +50,7 @@ internal sealed class HeroInterop
             else if (Condition(id, "4/义兄弟/3/0/0/") ||
                 (playerRelation != HeroRelationType.SPOUSE && IsNativePlayerBrother(hero, playerId)))
                 playerRelation = HeroRelationType.SWORN_BOND;
-            else if (Condition(id, "4/恋人/3/0/0/") || Condition(id, "4/情人/3/0/0/"))
+            else if (IsNativePlayerLover(id))
                 playerRelation = HeroRelationType.LOVER;
             else if (playerRelation == HeroRelationType.STRANGER && hero.KADGIEPFBMH(playerId))
                 playerRelation = HeroRelationType.HOSTILE;
@@ -87,6 +87,9 @@ internal sealed class HeroInterop
 
     internal static bool IsNativePlayerSpouse(string id) =>
         Condition(id, "4/正室/3/0/0/") || Condition(id, "4/侧室/3/0/0/");
+
+    internal static bool IsNativePlayerLover(string id) =>
+        Condition(id, "4/恋人/3/0/0/") || Condition(id, "4/情人/3/0/0/");
 
     private static bool IsNativePlayerBrother(COAEICEFHJA hero, string playerId)
     {

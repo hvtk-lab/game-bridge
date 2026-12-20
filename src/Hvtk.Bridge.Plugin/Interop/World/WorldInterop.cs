@@ -184,6 +184,11 @@ internal sealed class WorldInterop
             var npcHasSpouse = bonds.HasAnySpouse(npc);
             if (normalized == HeroRelationType.SWORN_SIBLING)
             {
+                if (HeroInterop.IsNativePlayerSpouse(npcId) || HeroInterop.IsNativePlayerLover(npcId))
+                {
+                    log?.Invoke($"Blocked SWORN_SIBLING for {npcId}: native player spouse or lover.");
+                    return true;
+                }
                 var player = Player!.Native;
                 return PlayerSwornBondInterop.Apply(commandId, npcId,
                     () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log),
