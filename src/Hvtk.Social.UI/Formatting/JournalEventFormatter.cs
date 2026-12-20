@@ -2,7 +2,7 @@ using Hvtk.Bridge.Wire;
 using System.Globalization;
 using System.Text;
 
-namespace Hvtk.Social.UI;
+namespace Hvtk.Social.UI.Formatting;
 
 internal static class JournalEventFormatter
 {

@@ -1,4 +1,6 @@
 using Hvtk.Bridge.Wire;
+using Hvtk.Social.UI.Localization;
+using Hvtk.Social.UI.Windows;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;

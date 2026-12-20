@@ -1,6 +1,6 @@
 using Hvtk.Bridge.Tests.Architecture;
 using Hvtk.Bridge.Wire;
-using Hvtk.Social.UI;
+using Hvtk.Social.UI.Formatting;
 using System.Globalization;
 using System.Text.Json;
 using Xunit;

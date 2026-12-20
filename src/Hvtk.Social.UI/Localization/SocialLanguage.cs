@@ -2,9 +2,10 @@ using Hvtk.Bridge.Wire;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Hvtk.Social.UI.Formatting;
 using SocialSession = Hvtk.Bridge.Game.Lifecycle.SocialSession;
 
-namespace Hvtk.Social.UI;
+namespace Hvtk.Social.UI.Localization;
 
 internal enum LanguageChoice { Auto, English, SimplifiedChinese, TraditionalChinese, Japanese, Korean, Vietnamese }
 

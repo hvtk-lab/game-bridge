@@ -2,7 +2,7 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Hvtk.Social.UI;
+namespace Hvtk.Social.UI.Windows;
 
 internal static class ChoiceWindow
 {
