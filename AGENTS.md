@@ -3,7 +3,7 @@
 *Repository-specific instructions for `hvtk-lab/game-bridge` only.*
 
 ## 1. Governance & Context
-1. **Org Constitution & Workflow**: `hvtk-lab/.github` ([`CONSTITUTION.md`](https://github.com/hvtk-lab/.github/blob/main/CONSTITUTION.md), [`WORKFLOW.md`](https://github.com/hvtk-lab/.github/blob/main/WORKFLOW.md))
+1. **Org Constitution & Workflow**: `hvtk-lab/.github` ([`CONSTITUTION.md`](../.github/CONSTITUTION.md), [`WORKFLOW.md`](../.github/WORKFLOW.md))
 2. **Hero AI Architecture & Feature Map**: [`hero-ai-contract/docs/README.md`](../hero-ai-contract/docs/README.md)
 3. **Workshop Release Process**: [`release/README.md`](release/README.md)
 
