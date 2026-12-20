@@ -557,6 +557,10 @@ internal sealed class BondInterop
         return spouses?.Hero?.GetValue(hero) is NativeBondList entries && entries.Count > 0;
     }
 
+    public bool AreSpouses(COAEICEFHJA first, COAEICEFHJA second) =>
+        Read(first, null).GetValueOrDefault(second.GNBJMIDPNMF) == HeroRelationType.SPOUSE ||
+        Read(second, null).GetValueOrDefault(first.GNBJMIDPNMF) == HeroRelationType.SPOUSE;
+
     private static void AddState(NativeList list, string id)
     {
         if (!list.Contains(id))

@@ -19,4 +19,14 @@ public class SwornBondGuardTests
         Assert.Contains("IsNativePlayerLover(npcId)", world, StringComparison.Ordinal);
         Assert.Contains("Blocked SWORN_SIBLING for", world, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void NpcSwornBondIsBlockedForNativeSpouses()
+    {
+        var bonds = PluginSource("Interop/Bonds/BondInterop.cs");
+        var world = PluginSource("Interop/World/WorldInterop.cs");
+
+        Assert.Contains("AreSpouses(", bonds, StringComparison.Ordinal);
+        Assert.Contains("bonds.AreSpouses(first, second)", world, StringComparison.Ordinal);
+    }
 }
