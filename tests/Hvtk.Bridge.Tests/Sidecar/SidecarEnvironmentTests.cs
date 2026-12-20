@@ -56,6 +56,27 @@ public sealed class SidecarEnvironmentTests : IDisposable
         Assert.Equal(SidecarEnvironment.DefaultPort, SidecarEnvironment.Load(file).Port);
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("65536")]
+    [InlineData("99999")]
+    public void OutOfRangePortFallsBackToDefault(string port)
+    {
+        var file = Path.Combine(directory, "hvtk.env");
+        File.WriteAllText(file, $"HVTK_PORT={port}\n");
+        Assert.Equal(SidecarEnvironment.DefaultPort, SidecarEnvironment.Load(file).Port);
+    }
+
+    [Fact]
+    public void ParseStripsMatchingOuterQuotes()
+    {
+        var values = SidecarEnvironment.Parse("HVTK_DB_PATH=\"C:\\My Folder\\memory.db\"\nHVTK_LAUNCHER_PATH='C:\\my server.bat'\nHVTK_PORT=18420\n");
+        Assert.Equal(@"C:\My Folder\memory.db", values[SidecarEnvironment.DatabasePathVariable]);
+        Assert.Equal(@"C:\my server.bat", values[SidecarEnvironment.LauncherPathVariable]);
+        Assert.Equal("18420", values[SidecarEnvironment.PortVariable]);
+    }
+
     [Fact]
     public void ParseIgnoresCommentsBlanksAndMalformedLines()
     {

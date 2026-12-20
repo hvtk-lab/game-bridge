@@ -36,7 +36,7 @@ public sealed class SidecarEnvironment
             : file.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value) ? value
             : null;
 
-        var port = int.TryParse(Resolve(PortVariable), out var parsed) ? parsed : DefaultPort;
+        var port = int.TryParse(Resolve(PortVariable), out var parsed) && parsed is > 0 and <= 65535 ? parsed : DefaultPort;
         return new SidecarEnvironment(port, Resolve(LauncherPathVariable), Resolve(DatabasePathVariable));
     }
 
@@ -51,7 +51,10 @@ public sealed class SidecarEnvironment
             var separator = line.IndexOf('=');
             if (separator <= 0)
                 continue;
-            values[line[..separator].Trim()] = line[(separator + 1)..].Trim();
+            var value = line[(separator + 1)..].Trim();
+            if (value.Length >= 2 && value[0] == value[^1] && value[0] is '"' or '\'')
+                value = value[1..^1];
+            values[line[..separator].Trim()] = value;
         }
         return values;
     }
