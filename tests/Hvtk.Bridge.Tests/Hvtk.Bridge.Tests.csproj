@@ -18,6 +18,7 @@
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Capture/GameMetadataReader.cs" Link="Capture/GameMetadataReader.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/RuntimeFieldMatcher.cs" Link="Interop/RuntimeFieldMatcher.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/InteropHealthReport.cs" Link="Interop/InteropHealthReport.cs" />
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/PlayerBondEventCatalog.cs" Link="Interop/PlayerBondEventCatalog.cs" />
   </ItemGroup>
   <PropertyGroup>
     <ContractFixtures Condition="'$(ContractFixtures)' == ''">$(MSBuildProjectDirectory)/../../../hero-ai-contract/fixtures/v1</ContractFixtures>
