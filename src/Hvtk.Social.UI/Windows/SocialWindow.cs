@@ -22,6 +22,7 @@ internal sealed class SocialWindow
     private readonly Func<string, bool, CancellationToken, Task<PlayerCrushStatus>> setCrush;
     private readonly string[] playerCircleIds;
     private readonly Func<string, RelationMetrics?> readNativeMetrics;
+    private readonly Func<string, string?> findCityName;
     private readonly Func<BridgeConnectionState> readConnectionState;
     private readonly IReadOnlyDictionary<string, string> names;
     private readonly Func<string> languageLabel;
@@ -64,6 +65,7 @@ internal sealed class SocialWindow
         Func<CancellationToken, Task<PlayerCrushes>> readCrushes,
         Func<string, bool, CancellationToken, Task<PlayerCrushStatus>> setCrush,
         Func<string, RelationMetrics?> readNativeMetrics,
+        Func<string, string?> findCityName,
         Func<BridgeConnectionState> readConnectionState,
         SocialLanguage language,
         Func<string> languageLabel,
@@ -82,6 +84,7 @@ internal sealed class SocialWindow
         this.readCrushes = readCrushes;
         this.setCrush = setCrush;
         this.readNativeMetrics = readNativeMetrics;
+        this.findCityName = findCityName;
         LoadCrushes();
         Show();
     }
@@ -481,16 +484,17 @@ internal sealed class SocialWindow
         JournalEventFormatter.FormatCompactEventLine(
             entry,
             language.Date(entry.Date),
-            language.Render(entry.LocalizedDescription, FindName, entry.Description),
+            language.Render(entry.LocalizedDescription, FindName, entry.Description, findCityName),
             language.TryText);
 
     private string JournalEventLine(SocialEvent entry) =>
         JournalEventFormatter.FormatJournalEntry(
             entry,
             language.Date(entry.Date),
-            language.Render(entry.LocalizedDescription, FindName, entry.Description),
+            language.Render(entry.LocalizedDescription, FindName, entry.Description, findCityName),
             language.TryText,
-            language.Text);
+            language.Text,
+            findCityName);
 
     private string? FindName(string id) => names.TryGetValue(id, out var name) ? name : null;
 

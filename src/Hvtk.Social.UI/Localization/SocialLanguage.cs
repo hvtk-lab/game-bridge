@@ -63,7 +63,8 @@ internal sealed class SocialLanguage
         _ => throw new ArgumentOutOfRangeException(nameof(choice)),
     };
 
-    public string Render(LocalizedText? text, Func<string, string?> heroName, string fallback)
+    public string Render(
+        LocalizedText? text, Func<string, string?> heroName, string fallback, Func<string, string?>? cityName = null)
     {
         if (text == null || !catalog.TryGetValue(text.TemplateKey, out var pattern))
             return fallback;
@@ -76,6 +77,8 @@ internal sealed class SocialLanguage
             var value = text.Params[key];
             if (value.HeroId is { } id && heroName(id) is { } name)
                 return name;
+            if (value.CityId is { } cityId && cityName?.Invoke(cityId) is { } localizedCity)
+                return localizedCity;
             if (key == "mode" && catalog.TryGetValue($"mode.{value.Value}", out var mode))
                 return mode;
             return value.FallbackName ?? value.Value ?? value.HeroId ?? value.CityId ?? value.FactionId ?? "";
