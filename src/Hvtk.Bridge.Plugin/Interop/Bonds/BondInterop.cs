@@ -16,6 +16,10 @@ namespace Hvtk.Bridge.Game.Interop.Bonds;
 internal sealed class BondInterop
 {
     private const int MaxSamples = 12;
+    // Spouse candidates can mirror each other on the first samples and on
+    // kin negatives, so spouse discovery scores more positives and all
+    // non-spouse relations as negatives to find a separating signal.
+    private const int SpouseMaxSamples = 48;
     private static readonly Type[] StatePropertyTypes = { typeof(NativeList), typeof(NativeDict) };
 
     private readonly GameMetadata metadata;
@@ -50,8 +54,8 @@ internal sealed class BondInterop
     {
         var metadataSamples = CollectMetadataSamples(type, ids);
         // Spouse positives alone can tie between the real spouse state and a
-        // wider kin/household state that also contains every spouse. Kin
-        // negatives penalize the wider state: it wrongly contains kin,
+        // wider state that also contains every spouse. Non-spouse negatives
+        // penalize the wider state: it wrongly contains non-spouses,
         // the spouse state must not.
         var negativeSamples = type == HeroRelationType.SPOUSE
             ? CollectMetadataNegativeSamples(ids)
@@ -96,7 +100,7 @@ internal sealed class BondInterop
             heroMatch.Score);
 
         log?.Invoke($"BondInterop.Discover({type}): mode={RuntimeFieldMatcher.FormatMode(overallMode)}, " +
-            $"metaSamples={metadataSamples.Count}, " +
+            $"metaSamples={metadataSamples.Count}, negSamples={negativeSamples?.Count ?? 0}, " +
             $"state={stateMatch.Property?.Name ?? "<none>"} ({stateMatch.Property?.PropertyType.Name ?? "-"}, " +
             $"{RuntimeFieldMatcher.FormatMode(stateMatch.Mode)}, score={stateMatch.Score}/{stateMatch.SampleCount}) [{stateMatch.Diagnostics}], " +
             $"hero={heroMatch.Property?.Name ?? "<none>"} ({RuntimeFieldMatcher.FormatMode(heroMatch.Mode)}, " +
@@ -239,6 +243,7 @@ internal sealed class BondInterop
 
     private List<(HeroRecord Hero, string Partner)> CollectMetadataSamples(HeroRelationType type, IReadOnlyList<string> ids)
     {
+        var limit = type == HeroRelationType.SPOUSE ? SpouseMaxSamples : MaxSamples;
         var samples = new List<(HeroRecord Hero, string Partner)>();
         foreach (var id in ids)
         {
@@ -251,7 +256,7 @@ internal sealed class BondInterop
             {
                 if (relation == type)
                     samples.Add((gameHero, partner));
-                if (samples.Count >= MaxSamples)
+                if (samples.Count >= limit)
                     return samples;
             }
         }
@@ -271,15 +276,13 @@ internal sealed class BondInterop
                 continue;
             foreach (var (partner, relation) in hero.Relations)
             {
-                if (relation is not (HeroRelationType.PARENT or HeroRelationType.CHILD
-                    or HeroRelationType.SIBLING or HeroRelationType.BROTHER or HeroRelationType.SISTER
-                    or HeroRelationType.CHILDREN or HeroRelationType.FATHER or HeroRelationType.MOTHER))
+                if (relation == HeroRelationType.SPOUSE)
                     continue;
                 if (string.IsNullOrWhiteSpace(partner) || partner == id)
                     continue;
                 if (seen.Add((id, partner)))
                     samples.Add((gameHero, partner));
-                if (samples.Count >= MaxSamples * 2)
+                if (samples.Count >= SpouseMaxSamples)
                     return samples;
             }
         }
@@ -360,7 +363,7 @@ internal sealed class BondInterop
             {
                 samples.Add(sample);
             }
-            if (samples.Count >= MaxSamples)
+            if (samples.Count >= SpouseMaxSamples)
                 return samples;
         }
 
@@ -370,13 +373,13 @@ internal sealed class BondInterop
 
         foreach (var id in ids)
         {
-            if (samples.Count >= MaxSamples)
+            if (samples.Count >= SpouseMaxSamples)
                 break;
             if (id == player.Id || !HeroInterop.IsNativePlayerSpouse(id))
                 continue;
             if (seen.Add((player.Id, id)))
                 samples.Add((player.Native, id));
-            if (samples.Count < MaxSamples &&
+            if (samples.Count < SpouseMaxSamples &&
                 WorldInterop.FindHero(id) is { AMPFPDCFKML: not null } spouseHero &&
                 seen.Add((id, player.Id)))
             {
