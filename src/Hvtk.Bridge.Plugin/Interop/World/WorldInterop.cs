@@ -198,7 +198,17 @@ internal sealed class WorldInterop
                     () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log),
                     () => player.State()?.CBNFNNLDMML?.ContainsKey(npcId) == true &&
                         npc.State().CBNFNNLDMML?.ContainsKey(playerId) == true,
-                    () => bonds.Apply(player, npc, normalized, log) && bonds.NormalizeSworn(player, npc, log));
+                    () =>
+                    {
+                        if (!bonds.Apply(player, npc, normalized, log) ||
+                            !bonds.NormalizeSworn(player, npc, log))
+                            return false;
+                        // The Brother category marks the player's sworn
+                        // circle; NPC-to-NPC bonds must not set it (the
+                        // native panel then lists the partner twice).
+                        BondInterop.SetBrotherCategory(npc);
+                        return true;
+                    });
             }
             return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log);
         }
@@ -215,7 +225,10 @@ internal sealed class WorldInterop
             log?.Invoke($"Blocked SWORN_SIBLING for {firstId}<->{secondId}: native spouses.");
             return true;
         }
-        if (!bonds.Apply(first, second, normalized, log))
+        var applied = bonds.Apply(first, second, normalized, log);
+        if (applied && normalized == HeroRelationType.SWORN_SIBLING)
+            applied = bonds.NormalizeSworn(first, second, log, promoteLevel: false);
+        if (!applied)
             throw new InvalidOperationException($"Persistent {normalized} bindings could not be verified.");
         return true;
     }

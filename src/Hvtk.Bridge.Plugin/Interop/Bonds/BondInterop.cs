@@ -1,4 +1,4 @@
-using Hvtk.Bridge.Wire;
+﻿using Hvtk.Bridge.Wire;
 using System.Reflection;
 using BondEntry = BLMMJJOKCIG;
 using NativeList = Il2CppSystem.Collections.Generic.List<string>;
@@ -613,7 +613,7 @@ internal sealed class BondInterop
         }
     }
 
-    public bool NormalizeSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
+    public bool NormalizeSworn(HeroRecord first, HeroRecord second, Action<string>? log = null, bool promoteLevel = true)
     {
         var firstBonds = first.State()?.CBNFNNLDMML;
         var secondBonds = second.State()?.CBNFNNLDMML;
@@ -625,16 +625,26 @@ internal sealed class BondInterop
             return false;
         }
 
-        var bonded = Math.Max(firstValue, secondValue);
+        // Native sworn ceremonies record a high bond value (800 on the
+        // known-good player pair). A low written value (the favor floor
+        // from Apply) leaves the partner also classified as a best
+        // friend by the native connections panel, duplicating the entry.
+        var bonded = Math.Max(800, Math.Max(firstValue, secondValue));
         firstBonds[second.NativeId()] = bonded;
         secondBonds[first.NativeId()] = bonded;
-        PromoteLevel(first, second.NativeId());
-        PromoteLevel(second, first.NativeId());
-        SetBrotherCategory(first);
-        SetBrotherCategory(second);
+        // Promotion is player-path only: creating a level-5 entry for an
+        // NPC pair makes the native connections panel list the partner a
+        // second time as Best Friend (native metadata sworn pairs carry
+        // no level entry and render once).
+        if (promoteLevel)
+        {
+            PromoteLevel(first, second.NativeId());
+            PromoteLevel(second, first.NativeId());
+        }
         log?.Invoke($"BondInterop.NormalizeSworn {first.NativeId()}<->{second.NativeId()}: " +
             $"bond {firstValue}/{secondValue}->{bonded}/{bonded}, " +
-            $"level {LevelOf(first, second.NativeId())}/{LevelOf(second, first.NativeId())}.");
+            $"level {LevelOf(first, second.NativeId())}/{LevelOf(second, first.NativeId())}, " +
+            $"favor {first.Favor(second.NativeId())}/{second.Favor(first.NativeId())}.");
         SwornBondSaveInterop.TrackPair(first.NativeId(), second.NativeId());
         return true;
     }
