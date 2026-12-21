@@ -167,13 +167,13 @@ internal static class RuntimeFieldMatcher
         return false;
     }
 
-    private static (PropertyInfo Property, int Score, int Adjusted)[] ScoreCandidates<TSample>(
+    private static (PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[] ScoreCandidates<TSample>(
         PropertyInfo[] candidates,
         IReadOnlyList<TSample> samples,
         Func<PropertyInfo, TSample, bool> matchesSample,
         IReadOnlyList<TSample>? negativeSamples = null)
     {
-        var scored = new (PropertyInfo Property, int Score, int Adjusted)[candidates.Length];
+        var scored = new (PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[candidates.Length];
         for (var i = 0; i < candidates.Length; i++)
         {
             var property = candidates[i];
@@ -194,7 +194,7 @@ internal static class RuntimeFieldMatcher
                 }
             }
 
-            scored[i] = (property, score, score - falsePositives);
+            scored[i] = (property, score, score - falsePositives, IsDictionaryType(property.PropertyType));
         }
 
         Array.Sort(scored, static (left, right) =>
@@ -203,18 +203,34 @@ internal static class RuntimeFieldMatcher
             if (byAdjusted != 0)
                 return byAdjusted;
             var byScore = right.Score.CompareTo(left.Score);
-            return byScore != 0 ? byScore : string.CompareOrdinal(left.Property.Name, right.Property.Name);
+            if (byScore != 0)
+                return byScore;
+            var byType = right.IsDictionary.CompareTo(left.IsDictionary);
+            return byType != 0 ? byType : string.CompareOrdinal(left.Property.Name, right.Property.Name);
         });
         return scored;
     }
 
-    private static bool HasUniqueWinner((PropertyInfo Property, int Score, int Adjusted)[] ranked, int minScore) =>
-        ranked.Length > 0 &&
-        ranked[0].Score >= minScore &&
-        ranked[0].Adjusted > 0 &&
-        (ranked.Length == 1 || ranked[0].Adjusted > ranked[1].Adjusted);
+    private static bool IsDictionaryType(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition().Name.StartsWith("Dictionary", StringComparison.Ordinal);
 
-    private static string FormatDiagnostics((PropertyInfo Property, int Score, int Adjusted)[] ranked, int maxCandidates) =>
+    private static bool HasUniqueWinner((PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[] ranked, int minScore)
+    {
+        if (ranked.Length == 0 || ranked[0].Score < minScore || ranked[0].Adjusted <= 0)
+            return false;
+        if (ranked.Length == 1)
+            return true;
+        if (ranked[0].Adjusted != ranked[1].Adjusted)
+            return ranked[0].Adjusted > ranked[1].Adjusted;
+        // Equal adjusted and positive scores: a dictionary candidate is
+        // preferred over a list candidate (relation state with values,
+        // like the sworn dict). Same-type ties stay unresolved.
+        return ranked[0].Score == ranked[1].Score && ranked[0].IsDictionary && !ranked[1].IsDictionary;
+    }
+
+    private static string FormatDiagnostics((PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[] ranked, int maxCandidates) =>
         string.Join(", ", ranked.Take(maxCandidates).Select(c =>
-            c.Adjusted == c.Score ? $"{c.Property.Name}={c.Score}" : $"{c.Property.Name}={c.Score}-{c.Score - c.Adjusted}"));
+            c.Adjusted == c.Score
+                ? $"{c.Property.Name}={c.Score} ({c.Property.PropertyType.Name})"
+                : $"{c.Property.Name}={c.Score}-{c.Score - c.Adjusted} ({c.Property.PropertyType.Name})"));
 }

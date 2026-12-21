@@ -134,6 +134,29 @@ public sealed class RuntimeFieldMatcherTests
     }
 
     [Fact]
+    public void DictionaryPreferredOverListWhenScoresTieExactly()
+    {
+        var heroA = new FakeNativeState();
+        heroA.Spouses.Add("b");
+        heroA.Sworn["b"] = 100;
+        var heroB = new FakeNativeState();
+        heroB.Spouses.Add("a");
+        heroB.Sworn["a"] = 100;
+        var samples = new[] { new Sample(heroA, "b"), new Sample(heroB, "a") };
+
+        var result = RuntimeFieldMatcher.DiscoverProperty(
+            typeof(FakeNativeState),
+            new[] { typeof(List<string>), typeof(Dictionary<string, int>) },
+            samples,
+            static (prop, sample) => MatchesState(prop, sample.State, sample.PartnerId));
+
+        Assert.True(result.IsVerified);
+        Assert.Equal(DiscoveryMode.Metadata, result.Mode);
+        Assert.Equal(nameof(FakeNativeState.Sworn), result.Property?.Name);
+        Assert.Contains("Spouses=2 (List`1)", result.Diagnostics);
+    }
+
+    [Fact]
     public void ExcludedPropertyIsSkippedDuringDiscovery()
     {
         var heroA = new FakeNativeState();
