@@ -14,7 +14,8 @@ internal sealed record PropertyMatchResult(
     DiscoveryMode Mode,
     int Score,
     int SampleCount,
-    string Diagnostics)
+    string Diagnostics,
+    PropertyInfo? SecondaryProperty = null)
 {
     public bool IsVerified => Property != null && Mode != DiscoveryMode.Unverified;
 }
@@ -89,7 +90,8 @@ internal static class RuntimeFieldMatcher
                     DiscoveryMode.Metadata,
                     ranked[0].Score,
                     metadataSamples.Count,
-                    metadataDiagnostics);
+                    metadataDiagnostics,
+                    SecondaryOf(ranked));
             }
         }
 
@@ -111,7 +113,8 @@ internal static class RuntimeFieldMatcher
                         DiscoveryMode.Fallback,
                         ranked[0].Score,
                         fallbackSamples.Count,
-                        diag);
+                        diag,
+                        SecondaryOf(ranked));
                 }
 
                 return new PropertyMatchResult(
@@ -213,6 +216,18 @@ internal static class RuntimeFieldMatcher
 
     private static bool IsDictionaryType(Type type) =>
         type.IsGenericType && type.GetGenericTypeDefinition().Name.StartsWith("Dictionary", StringComparison.Ordinal);
+
+    // The tied runner-up accepted alongside the winner when the type
+    // preference broke an exact adjusted+positive tie. Callers that write
+    // state (spouse bonds) mirror writes into it, since the native engine
+    // may maintain/read both structures.
+    private static PropertyInfo? SecondaryOf((PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[] ranked) =>
+        ranked.Length > 1 &&
+        ranked[0].Adjusted == ranked[1].Adjusted &&
+        ranked[0].Score == ranked[1].Score &&
+        ranked[0].IsDictionary != ranked[1].IsDictionary
+            ? ranked[1].Property
+            : null;
 
     private static bool HasUniqueWinner((PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[] ranked, int minScore)
     {

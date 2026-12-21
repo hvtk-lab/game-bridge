@@ -27,7 +27,7 @@ internal sealed class BondInterop
     private Binding? spouses;
     private PropertyInfo? relationLevels;
 
-    private sealed record Binding(PropertyInfo? State, PropertyInfo? Hero);
+    private sealed record Binding(PropertyInfo? State, PropertyInfo? Hero, PropertyInfo? SecondaryState = null);
 
     public BondBindingHealth? SwornHealth { get; private set; }
     public BondBindingHealth? SpouseHealth { get; private set; }
@@ -106,7 +106,7 @@ internal sealed class BondInterop
             $"hero={heroMatch.Property?.Name ?? "<none>"} ({RuntimeFieldMatcher.FormatMode(heroMatch.Mode)}, " +
             $"score={heroMatch.Score}/{heroMatch.SampleCount}) [{heroMatch.Diagnostics}]");
 
-        return new Binding(stateMatch.Property, heroMatch.Property);
+        return new Binding(stateMatch.Property, heroMatch.Property, stateMatch.SecondaryProperty);
     }
 
     private PropertyInfo? FindRelationLevels(
@@ -515,32 +515,50 @@ internal sealed class BondInterop
         var heroA = binding?.Hero?.GetValue(first) as NativeBondList;
         var heroB = binding?.Hero?.GetValue(second) as NativeBondList;
 
-        if (rawA is NativeList stateA && rawB is NativeList stateB)
+        var firstFavor = Math.Max(100, first.Favor(second.NativeId()));
+        var secondFavor = Math.Max(100, second.Favor(first.NativeId()));
+        var isSwornBond = type is HeroRelationType.SWORN_BOND or HeroRelationType.SWORN_SIBLING;
+        var favorA = isSwornBond ? Math.Max(firstFavor, secondFavor) : firstFavor;
+        var favorB = isSwornBond ? Math.Max(firstFavor, secondFavor) : secondFavor;
+
+        var applied = WriteState(rawA, second.NativeId(), favorA) && WriteState(rawB, first.NativeId(), favorB);
+        if (!applied)
         {
-            AddState(stateA, second.NativeId());
-            AddState(stateB, first.NativeId());
-            AddHero(heroA, second.NativeId());
-            AddHero(heroB, first.NativeId());
-            return stateA.Contains(second.NativeId()) && stateB.Contains(first.NativeId());
+            log?.Invoke($"BondInterop.Apply({type}) failed: stateProp={binding?.State?.Name ?? "<none>"}, " +
+                $"heroProp={binding?.Hero?.Name ?? "<none>"}, " +
+                $"rawA={rawA?.GetType().Name ?? "null"} ({first.NativeId()}), " +
+                $"rawB={rawB?.GetType().Name ?? "null"} ({second.NativeId()})");
+            return false;
         }
 
-        if (rawA is NativeDict dictA && rawB is NativeDict dictB)
+        AddHero(heroA, second.NativeId());
+        AddHero(heroB, first.NativeId());
+
+        // Spouse discovery may accept a tied secondary structure (the
+        // mirror list/dict pair). The native engine may maintain and read
+        // both, so mirror the write there best-effort.
+        if (binding?.SecondaryState is { } secondary)
         {
-            var firstFavor = Math.Max(100, first.Favor(second.NativeId()));
-            var secondFavor = Math.Max(100, second.Favor(first.NativeId()));
-            var sworn = type is HeroRelationType.SWORN_BOND or HeroRelationType.SWORN_SIBLING;
-            AddDict(dictA, second.NativeId(), sworn ? Math.Max(firstFavor, secondFavor) : firstFavor);
-            AddDict(dictB, first.NativeId(), sworn ? Math.Max(firstFavor, secondFavor) : secondFavor);
-            AddHero(heroA, second.NativeId());
-            AddHero(heroB, first.NativeId());
-            return dictA.ContainsKey(second.NativeId()) && dictB.ContainsKey(first.NativeId());
+            WriteState(secondary.GetValue(first.State()), second.NativeId(), favorA);
+            WriteState(secondary.GetValue(second.State()), first.NativeId(), favorB);
         }
 
-        log?.Invoke($"BondInterop.Apply({type}) failed: stateProp={binding?.State?.Name ?? "<none>"}, " +
-            $"heroProp={binding?.Hero?.Name ?? "<none>"}, " +
-            $"rawA={rawA?.GetType().Name ?? "null"} ({first.NativeId()}), " +
-            $"rawB={rawB?.GetType().Name ?? "null"} ({second.NativeId()})");
-        return false;
+        return true;
+    }
+
+    private static bool WriteState(object? raw, string partnerId, int favor)
+    {
+        switch (raw)
+        {
+            case NativeList list:
+                AddState(list, partnerId);
+                return list.Contains(partnerId);
+            case NativeDict dict:
+                AddDict(dict, partnerId, favor);
+                return dict.ContainsKey(partnerId);
+            default:
+                return false;
+        }
     }
 
     public bool NormalizeSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)

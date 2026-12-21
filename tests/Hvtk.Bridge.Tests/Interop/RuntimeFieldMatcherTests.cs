@@ -153,6 +153,7 @@ public sealed class RuntimeFieldMatcherTests
         Assert.True(result.IsVerified);
         Assert.Equal(DiscoveryMode.Metadata, result.Mode);
         Assert.Equal(nameof(FakeNativeState.Sworn), result.Property?.Name);
+        Assert.Equal(nameof(FakeNativeState.Spouses), result.SecondaryProperty?.Name);
         Assert.Contains("Spouses=2 (List`1)", result.Diagnostics);
     }
 
