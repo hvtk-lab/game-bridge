@@ -6,6 +6,14 @@ namespace Hvtk.Bridge.Tests.Interop;
 
 public sealed class PlayerBondEventCatalogTests
 {
+    [Fact]
+    public void SwornCeremonyIdsMatchVanillaCeremony()
+    {
+        Assert.Equal("1915805", PlayerBondEventCatalog.SwornCeremonyEventId);
+        Assert.Equal("1000705", PlayerBondEventCatalog.SwornCeremonyMissionId);
+        Assert.Equal("10149405", PlayerBondEventCatalog.SwornCeremonyConversationId);
+    }
+
     [Theory]
     [InlineData(HeroRelationType.SWORN_SIBLING)]
     [InlineData(HeroRelationType.SWORN_BOND)]

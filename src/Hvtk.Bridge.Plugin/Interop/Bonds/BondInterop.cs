@@ -1,10 +1,15 @@
 using Hvtk.Bridge.Wire;
 using System.Reflection;
+using BondEntry = BLMMJJOKCIG;
 using NativeList = Il2CppSystem.Collections.Generic.List<string>;
 using NativeDict = Il2CppSystem.Collections.Generic.Dictionary<string, int>;
 using NativeBondList = Il2CppSystem.Collections.Generic.List<BLMMJJOKCIG>;
 using Hvtk.Bridge.Game.Interop.Runtime;
 using Hvtk.Bridge.Game.Interop.World;
+
+using HeroRecord = COAEICEFHJA;
+using BondState = DCPAPDEEPKC;
+using NativeRelationKind = NOEGKGAGHIA;
 
 namespace Hvtk.Bridge.Game.Interop.Bonds;
 
@@ -44,23 +49,23 @@ internal sealed class BondInterop
         out BondBindingHealth health)
     {
         var metadataSamples = CollectMetadataSamples(type, ids);
-        IReadOnlyList<(COAEICEFHJA Hero, string Partner)>? cachedFallbackSamples = null;
-        IReadOnlyList<(COAEICEFHJA Hero, string Partner)> GetFallbackSamples() =>
+        IReadOnlyList<(HeroRecord Hero, string Partner)>? cachedFallbackSamples = null;
+        IReadOnlyList<(HeroRecord Hero, string Partner)> GetFallbackSamples() =>
             cachedFallbackSamples ??= type == HeroRelationType.SWORN_BOND
                 ? CollectSwornFallbackSamples(ids, metadataSamples, excluded)
                 : CollectSpouseFallbackSamples(ids, metadataSamples);
 
         var excludedState = excluded?.State == null ? Array.Empty<PropertyInfo>() : new[] { excluded.State };
         var stateMatch = RuntimeFieldMatcher.DiscoverProperty(
-            typeof(DCPAPDEEPKC),
+            typeof(BondState),
             StatePropertyTypes,
             metadataSamples,
-            static (property, sample) => MatchesState(property, sample.Hero.AMPFPDCFKML, sample.Partner),
+            static (property, sample) => MatchesState(property, sample.Hero.State(), sample.Partner),
             excludedState,
             GetFallbackSamples);
 
         var heroMatch = RuntimeFieldMatcher.DiscoverProperty(
-            typeof(COAEICEFHJA),
+            typeof(HeroRecord),
             typeof(NativeBondList),
             metadataSamples,
             static (property, sample) => MatchesHeroList(property, sample.Hero, sample.Partner),
@@ -103,15 +108,15 @@ internal sealed class BondInterop
             .Cast<PropertyInfo>()
             .ToArray();
         var metadataSamples = CollectRelationLevelMetadataSamples(ids);
-        IReadOnlyList<(COAEICEFHJA Hero, string Partner, int Code)>? cachedFallbackSamples = null;
-        IReadOnlyList<(COAEICEFHJA Hero, string Partner, int Code)> GetFallbackSamples() =>
+        IReadOnlyList<(HeroRecord Hero, string Partner, int Code)>? cachedFallbackSamples = null;
+        IReadOnlyList<(HeroRecord Hero, string Partner, int Code)> GetFallbackSamples() =>
             cachedFallbackSamples ??= CollectRelationLevelFallbackSamples(ids, metadataSamples, excluded);
 
         var match = RuntimeFieldMatcher.DiscoverProperty(
-            typeof(DCPAPDEEPKC),
+            typeof(BondState),
             new[] { typeof(NativeDict) },
             metadataSamples,
-            static (property, sample) => MatchesRelationLevel(property, sample.Hero.AMPFPDCFKML, sample.Partner, sample.Code),
+            static (property, sample) => MatchesRelationLevel(property, sample.Hero.State(), sample.Partner, sample.Code),
             excluded,
             GetFallbackSamples);
 
@@ -133,16 +138,16 @@ internal sealed class BondInterop
         return match.Property;
     }
 
-    private List<(COAEICEFHJA Hero, string Partner, int Code)> CollectRelationLevelMetadataSamples(IReadOnlyList<string> ids)
+    private List<(HeroRecord Hero, string Partner, int Code)> CollectRelationLevelMetadataSamples(IReadOnlyList<string> ids)
     {
-        var negativeSamples = new List<(COAEICEFHJA Hero, string Partner, int Code)>();
-        var positiveSamples = new List<(COAEICEFHJA Hero, string Partner, int Code)>();
+        var negativeSamples = new List<(HeroRecord Hero, string Partner, int Code)>();
+        var positiveSamples = new List<(HeroRecord Hero, string Partner, int Code)>();
         foreach (var id in ids)
         {
             if (!metadata.Heroes.TryGetValue(id, out var hero) || hero.HistoricalAffinity.Count == 0)
                 continue;
             var gameHero = WorldInterop.FindHero(id);
-            if (gameHero?.AMPFPDCFKML == null)
+            if (gameHero?.State() == null)
                 continue;
             foreach (var (partner, code) in hero.HistoricalAffinity)
             {
@@ -156,7 +161,7 @@ internal sealed class BondInterop
                     break;
             }
         }
-        var combined = new List<(COAEICEFHJA Hero, string Partner, int Code)>(MaxSamples);
+        var combined = new List<(HeroRecord Hero, string Partner, int Code)>(MaxSamples);
         var half = MaxSamples / 2;
         var negativeTake = Math.Min(negativeSamples.Count, Math.Max(half, MaxSamples - positiveSamples.Count));
         for (var i = 0; i < negativeTake; i++)
@@ -166,16 +171,16 @@ internal sealed class BondInterop
         return combined;
     }
 
-    private static List<(COAEICEFHJA Hero, string Partner, int Code)> CollectRelationLevelFallbackSamples(
+    private static List<(HeroRecord Hero, string Partner, int Code)> CollectRelationLevelFallbackSamples(
         IReadOnlyList<string> ids,
-        IReadOnlyList<(COAEICEFHJA Hero, string Partner, int Code)> metadataSamples,
+        IReadOnlyList<(HeroRecord Hero, string Partner, int Code)> metadataSamples,
         PropertyInfo[] excluded)
     {
-        var samples = new List<(COAEICEFHJA Hero, string Partner, int Code)>();
+        var samples = new List<(HeroRecord Hero, string Partner, int Code)>();
         var seen = new HashSet<(string HeroId, string PartnerId)>();
         foreach (var sample in metadataSamples)
         {
-            var heroId = sample.Hero.GNBJMIDPNMF;
+            var heroId = sample.Hero.NativeId();
             if (!string.IsNullOrWhiteSpace(heroId) && !string.IsNullOrWhiteSpace(sample.Partner) &&
                 seen.Add((heroId, sample.Partner)))
             {
@@ -185,13 +190,13 @@ internal sealed class BondInterop
                 return samples;
         }
 
-        var dictCandidates = RuntimeFieldMatcher.CandidateProperties(typeof(DCPAPDEEPKC), new[] { typeof(NativeDict) }, excluded);
+        var dictCandidates = RuntimeFieldMatcher.CandidateProperties(typeof(BondState), new[] { typeof(NativeDict) }, excluded);
         foreach (var id in ids)
         {
             if (samples.Count >= MaxSamples)
                 break;
             var hero = WorldInterop.FindHero(id);
-            if (hero?.AMPFPDCFKML == null)
+            if (hero?.State() == null)
                 continue;
 
             var partnerIds = CollectCandidatePartnerIds(hero, dictCandidates, Array.Empty<PropertyInfo>());
@@ -211,7 +216,7 @@ internal sealed class BondInterop
         return samples;
     }
 
-    private static bool MatchesRelationLevel(PropertyInfo property, DCPAPDEEPKC? state, string partnerId, int code)
+    private static bool MatchesRelationLevel(PropertyInfo property, BondState? state, string partnerId, int code)
     {
         if (state == null ||
             !RuntimeFieldMatcher.TryGetValue<NativeDict>(property, state, out var dict) ||
@@ -223,15 +228,15 @@ internal sealed class BondInterop
         return code <= 3 ? level is >= -3 and < 0 : level is > 0 and <= 5;
     }
 
-    private List<(COAEICEFHJA Hero, string Partner)> CollectMetadataSamples(HeroRelationType type, IReadOnlyList<string> ids)
+    private List<(HeroRecord Hero, string Partner)> CollectMetadataSamples(HeroRelationType type, IReadOnlyList<string> ids)
     {
-        var samples = new List<(COAEICEFHJA Hero, string Partner)>();
+        var samples = new List<(HeroRecord Hero, string Partner)>();
         foreach (var id in ids)
         {
             if (!metadata.Heroes.TryGetValue(id, out var hero))
                 continue;
             var gameHero = WorldInterop.FindHero(id);
-            if (gameHero?.AMPFPDCFKML == null)
+            if (gameHero?.State() == null)
                 continue;
             foreach (var (partner, relation) in hero.Relations)
             {
@@ -244,16 +249,16 @@ internal sealed class BondInterop
         return samples;
     }
 
-    private static List<(COAEICEFHJA Hero, string Partner)> CollectSwornFallbackSamples(
+    private static List<(HeroRecord Hero, string Partner)> CollectSwornFallbackSamples(
         IReadOnlyList<string> ids,
-        IReadOnlyList<(COAEICEFHJA Hero, string Partner)> metadataSamples,
+        IReadOnlyList<(HeroRecord Hero, string Partner)> metadataSamples,
         Binding? excluded)
     {
-        var samples = new List<(COAEICEFHJA Hero, string Partner)>();
+        var samples = new List<(HeroRecord Hero, string Partner)>();
         var seen = new HashSet<(string HeroId, string PartnerId)>();
         foreach (var sample in metadataSamples)
         {
-            var heroId = sample.Hero.GNBJMIDPNMF;
+            var heroId = sample.Hero.NativeId();
             if (!string.IsNullOrWhiteSpace(heroId) && !string.IsNullOrWhiteSpace(sample.Partner) &&
                 seen.Add((heroId, sample.Partner)))
             {
@@ -272,15 +277,15 @@ internal sealed class BondInterop
 
         var excludedState = excluded?.State == null ? Array.Empty<PropertyInfo>() : new[] { excluded.State };
         var excludedHero = excluded?.Hero == null ? Array.Empty<PropertyInfo>() : new[] { excluded.Hero };
-        var stateCandidates = RuntimeFieldMatcher.CandidateProperties(typeof(DCPAPDEEPKC), StatePropertyTypes, excludedState);
-        var heroCandidates = RuntimeFieldMatcher.CandidateProperties(typeof(COAEICEFHJA), new[] { typeof(NativeBondList) }, excludedHero);
+        var stateCandidates = RuntimeFieldMatcher.CandidateProperties(typeof(BondState), StatePropertyTypes, excludedState);
+        var heroCandidates = RuntimeFieldMatcher.CandidateProperties(typeof(HeroRecord), new[] { typeof(NativeBondList) }, excludedHero);
 
         foreach (var id in ids)
         {
             if (samples.Count >= MaxSamples)
                 break;
             var hero = WorldInterop.FindHero(id);
-            if (hero?.AMPFPDCFKML == null)
+            if (hero?.State() == null)
                 continue;
 
             var partnerIds = CollectCandidatePartnerIds(hero, stateCandidates, heroCandidates);
@@ -304,15 +309,15 @@ internal sealed class BondInterop
         return samples;
     }
 
-    private static List<(COAEICEFHJA Hero, string Partner)> CollectSpouseFallbackSamples(
+    private static List<(HeroRecord Hero, string Partner)> CollectSpouseFallbackSamples(
         IReadOnlyList<string> ids,
-        IReadOnlyList<(COAEICEFHJA Hero, string Partner)> metadataSamples)
+        IReadOnlyList<(HeroRecord Hero, string Partner)> metadataSamples)
     {
-        var samples = new List<(COAEICEFHJA Hero, string Partner)>();
+        var samples = new List<(HeroRecord Hero, string Partner)>();
         var seen = new HashSet<(string HeroId, string PartnerId)>();
         foreach (var sample in metadataSamples)
         {
-            var heroId = sample.Hero.GNBJMIDPNMF;
+            var heroId = sample.Hero.NativeId();
             if (!string.IsNullOrWhiteSpace(heroId) && !string.IsNullOrWhiteSpace(sample.Partner) &&
                 seen.Add((heroId, sample.Partner)))
             {
@@ -345,12 +350,12 @@ internal sealed class BondInterop
     }
 
     private static HashSet<string> CollectCandidatePartnerIds(
-        COAEICEFHJA hero,
+        HeroRecord hero,
         PropertyInfo[] stateCandidates,
         PropertyInfo[] heroCandidates)
     {
         var partners = new HashSet<string>(StringComparer.Ordinal);
-        var state = hero.AMPFPDCFKML;
+        var state = hero.State();
         if (state != null)
         {
             for (var i = 0; i < stateCandidates.Length; i++)
@@ -384,13 +389,13 @@ internal sealed class BondInterop
         return partners;
     }
 
-    private static bool IsBrothership(COAEICEFHJA hero, string partnerId)
+    private static bool IsBrothership(HeroRecord hero, string partnerId)
     {
         var value = 0;
-        return hero.AEGOGDEFHJD(partnerId, ref value) == NOEGKGAGHIA.Brothership;
+        return hero.RelationKind(partnerId, ref value) == NativeRelationKind.Brothership;
     }
 
-    private static bool MatchesState(PropertyInfo property, DCPAPDEEPKC? state, string partnerId)
+    private static bool MatchesState(PropertyInfo property, BondState? state, string partnerId)
     {
         if (state == null || !RuntimeFieldMatcher.TryGetValue<object>(property, state, out var raw))
             return false;
@@ -402,12 +407,12 @@ internal sealed class BondInterop
         };
     }
 
-    private static bool MatchesHeroList(PropertyInfo property, COAEICEFHJA hero, string partnerId) =>
+    private static bool MatchesHeroList(PropertyInfo property, HeroRecord hero, string partnerId) =>
         RuntimeFieldMatcher.TryGetValue<NativeBondList>(property, hero, out var list) &&
         list != null &&
         Contains(list, partnerId);
 
-    public Dictionary<string, HeroRelationType> Read(COAEICEFHJA hero, HeroMetadata? baseline)
+    public Dictionary<string, HeroRelationType> Read(HeroRecord hero, HeroMetadata? baseline)
     {
         var relations = baseline == null
             ? new Dictionary<string, HeroRelationType>(StringComparer.Ordinal)
@@ -415,12 +420,12 @@ internal sealed class BondInterop
         Add(sworn, HeroRelationType.SWORN_BOND);
         Add(spouses, HeroRelationType.SPOUSE);
         AddHostileLevels();
-        relations.Remove(hero.GNBJMIDPNMF);
+        relations.Remove(hero.NativeId());
         return relations;
 
         void Add(Binding? binding, HeroRelationType type)
         {
-            var rawState = binding?.State?.GetValue(hero.AMPFPDCFKML);
+            var rawState = binding?.State?.GetValue(hero.State());
             if (rawState is NativeList state)
             {
                 for (var i = 0; i < state.Count; i++)
@@ -441,7 +446,7 @@ internal sealed class BondInterop
 
         void AddHostileLevels()
         {
-            if (hero.AMPFPDCFKML is not { } state ||
+            if (hero.State() is not { } state ||
                 relationLevels == null ||
                 !RuntimeFieldMatcher.TryGetValue<NativeDict>(relationLevels, state, out var levels) ||
                 levels == null)
@@ -462,94 +467,94 @@ internal sealed class BondInterop
         }
     }
 
-    public bool Apply(COAEICEFHJA first, COAEICEFHJA second, HeroRelationType type, Action<string>? log = null)
+    public bool Apply(HeroRecord first, HeroRecord second, HeroRelationType type, Action<string>? log = null)
     {
         var binding = type == HeroRelationType.SPOUSE ? spouses : sworn;
-        var rawA = binding?.State?.GetValue(first.AMPFPDCFKML);
-        var rawB = binding?.State?.GetValue(second.AMPFPDCFKML);
+        var rawA = binding?.State?.GetValue(first.State());
+        var rawB = binding?.State?.GetValue(second.State());
         var heroA = binding?.Hero?.GetValue(first) as NativeBondList;
         var heroB = binding?.Hero?.GetValue(second) as NativeBondList;
 
         if (rawA is NativeList stateA && rawB is NativeList stateB)
         {
-            AddState(stateA, second.GNBJMIDPNMF);
-            AddState(stateB, first.GNBJMIDPNMF);
-            AddHero(heroA, second.GNBJMIDPNMF);
-            AddHero(heroB, first.GNBJMIDPNMF);
-            return stateA.Contains(second.GNBJMIDPNMF) && stateB.Contains(first.GNBJMIDPNMF);
+            AddState(stateA, second.NativeId());
+            AddState(stateB, first.NativeId());
+            AddHero(heroA, second.NativeId());
+            AddHero(heroB, first.NativeId());
+            return stateA.Contains(second.NativeId()) && stateB.Contains(first.NativeId());
         }
 
         if (rawA is NativeDict dictA && rawB is NativeDict dictB)
         {
-            var firstFavor = Math.Max(100, first.AEGOGDEFHJD(second.GNBJMIDPNMF));
-            var secondFavor = Math.Max(100, second.AEGOGDEFHJD(first.GNBJMIDPNMF));
+            var firstFavor = Math.Max(100, first.Favor(second.NativeId()));
+            var secondFavor = Math.Max(100, second.Favor(first.NativeId()));
             var sworn = type is HeroRelationType.SWORN_BOND or HeroRelationType.SWORN_SIBLING;
-            AddDict(dictA, second.GNBJMIDPNMF, sworn ? Math.Max(firstFavor, secondFavor) : firstFavor);
-            AddDict(dictB, first.GNBJMIDPNMF, sworn ? Math.Max(firstFavor, secondFavor) : secondFavor);
-            AddHero(heroA, second.GNBJMIDPNMF);
-            AddHero(heroB, first.GNBJMIDPNMF);
-            return dictA.ContainsKey(second.GNBJMIDPNMF) && dictB.ContainsKey(first.GNBJMIDPNMF);
+            AddDict(dictA, second.NativeId(), sworn ? Math.Max(firstFavor, secondFavor) : firstFavor);
+            AddDict(dictB, first.NativeId(), sworn ? Math.Max(firstFavor, secondFavor) : secondFavor);
+            AddHero(heroA, second.NativeId());
+            AddHero(heroB, first.NativeId());
+            return dictA.ContainsKey(second.NativeId()) && dictB.ContainsKey(first.NativeId());
         }
 
         log?.Invoke($"BondInterop.Apply({type}) failed: stateProp={binding?.State?.Name ?? "<none>"}, " +
             $"heroProp={binding?.Hero?.Name ?? "<none>"}, " +
-            $"rawA={rawA?.GetType().Name ?? "null"} ({first.GNBJMIDPNMF}), " +
-            $"rawB={rawB?.GetType().Name ?? "null"} ({second.GNBJMIDPNMF})");
+            $"rawA={rawA?.GetType().Name ?? "null"} ({first.NativeId()}), " +
+            $"rawB={rawB?.GetType().Name ?? "null"} ({second.NativeId()})");
         return false;
     }
 
-    public bool NormalizeSworn(COAEICEFHJA first, COAEICEFHJA second, Action<string>? log = null)
+    public bool NormalizeSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
     {
-        var firstBonds = first.AMPFPDCFKML?.CBNFNNLDMML;
-        var secondBonds = second.AMPFPDCFKML?.CBNFNNLDMML;
+        var firstBonds = first.State()?.CBNFNNLDMML;
+        var secondBonds = second.State()?.CBNFNNLDMML;
         if (firstBonds == null || secondBonds == null ||
-            !firstBonds.TryGetValue(second.GNBJMIDPNMF, out var firstValue) ||
-            !secondBonds.TryGetValue(first.GNBJMIDPNMF, out var secondValue))
+            !firstBonds.TryGetValue(second.NativeId(), out var firstValue) ||
+            !secondBonds.TryGetValue(first.NativeId(), out var secondValue))
         {
-            log?.Invoke($"BondInterop.NormalizeSworn failed: bond missing {first.GNBJMIDPNMF}<->{second.GNBJMIDPNMF}.");
+            log?.Invoke($"BondInterop.NormalizeSworn failed: bond missing {first.NativeId()}<->{second.NativeId()}.");
             return false;
         }
 
         var bonded = Math.Max(firstValue, secondValue);
-        firstBonds[second.GNBJMIDPNMF] = bonded;
-        secondBonds[first.GNBJMIDPNMF] = bonded;
-        PromoteLevel(first, second.GNBJMIDPNMF);
-        PromoteLevel(second, first.GNBJMIDPNMF);
+        firstBonds[second.NativeId()] = bonded;
+        secondBonds[first.NativeId()] = bonded;
+        PromoteLevel(first, second.NativeId());
+        PromoteLevel(second, first.NativeId());
         SetBrotherCategory(first);
         SetBrotherCategory(second);
-        log?.Invoke($"BondInterop.NormalizeSworn {first.GNBJMIDPNMF}<->{second.GNBJMIDPNMF}: " +
+        log?.Invoke($"BondInterop.NormalizeSworn {first.NativeId()}<->{second.NativeId()}: " +
             $"bond {firstValue}/{secondValue}->{bonded}/{bonded}, " +
-            $"level {LevelOf(first, second.GNBJMIDPNMF)}/{LevelOf(second, first.GNBJMIDPNMF)}.");
-        SwornBondSaveInterop.TrackPair(first.GNBJMIDPNMF, second.GNBJMIDPNMF);
+            $"level {LevelOf(first, second.NativeId())}/{LevelOf(second, first.NativeId())}.");
+        SwornBondSaveInterop.TrackPair(first.NativeId(), second.NativeId());
         return true;
     }
 
-    private static int? LevelOf(COAEICEFHJA hero, string otherId) =>
-        hero.AMPFPDCFKML?.CDGIJNJECOF?.TryGetValue(otherId, out var level) == true ? level : null;
+    private static int? LevelOf(HeroRecord hero, string otherId) =>
+        hero.State()?.CDGIJNJECOF?.TryGetValue(otherId, out var level) == true ? level : null;
 
-    private static void PromoteLevel(COAEICEFHJA hero, string otherId)
+    private static void PromoteLevel(HeroRecord hero, string otherId)
     {
-        var levels = hero.AMPFPDCFKML?.CDGIJNJECOF;
+        var levels = hero.State()?.CDGIJNJECOF;
         if (levels == null)
             return;
         if (!levels.TryGetValue(otherId, out var level) || level < 5)
             levels[otherId] = 5;
     }
 
-    internal static void SetBrotherCategory(COAEICEFHJA hero)
+    internal static void SetBrotherCategory(HeroRecord hero)
     {
-        if (hero.GNBJMIDPNMF == WorldInterop.Player?.Id)
+        if (hero.NativeId() == WorldInterop.Player?.Id)
             return;
-        var property = typeof(COAEICEFHJA).GetProperty("EIFHBOLCBLH");
+        var property = typeof(HeroRecord).GetProperty("EIFHBOLCBLH");
         if (property == null)
             return;
         try { property.SetValue(hero, Enum.Parse(property.PropertyType, "Brother")); }
         catch (Exception) { }
     }
 
-    public bool HasAnySpouse(COAEICEFHJA hero)
+    public bool HasAnySpouse(HeroRecord hero)
     {
-        var raw = spouses?.State?.GetValue(hero.AMPFPDCFKML);
+        var raw = spouses?.State?.GetValue(hero.State());
         if (raw is NativeList list && list.Count > 0)
             return true;
         if (raw is NativeDict dict && dict.Count > 0)
@@ -572,7 +577,7 @@ internal sealed class BondInterop
     private static void AddHero(NativeBondList? list, string id)
     {
         if (list != null && !Contains(list, id))
-            list.Add(new BLMMJJOKCIG { GNBJMIDPNMF = id, CCEPLGKOGKF = 1000 });
+            list.Add(new BondEntry { GNBJMIDPNMF = id, CCEPLGKOGKF = 1000 });
     }
 
     private static bool Contains(NativeBondList list, string id)
