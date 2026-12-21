@@ -49,6 +49,13 @@ internal sealed class BondInterop
         out BondBindingHealth health)
     {
         var metadataSamples = CollectMetadataSamples(type, ids);
+        // Spouse positives alone can tie between the real spouse state and a
+        // wider kin/household state that also contains every spouse. Kin
+        // negatives penalize the wider state: it wrongly contains kin,
+        // the spouse state must not.
+        var negativeSamples = type == HeroRelationType.SPOUSE
+            ? CollectMetadataNegativeSamples(ids)
+            : null;
         IReadOnlyList<(HeroRecord Hero, string Partner)>? cachedFallbackSamples = null;
         IReadOnlyList<(HeroRecord Hero, string Partner)> GetFallbackSamples() =>
             cachedFallbackSamples ??= type == HeroRelationType.SWORN_BOND
@@ -62,7 +69,8 @@ internal sealed class BondInterop
             metadataSamples,
             static (property, sample) => MatchesState(property, sample.Hero.State(), sample.Partner),
             excludedState,
-            GetFallbackSamples);
+            GetFallbackSamples,
+            negativeSamples: negativeSamples);
 
         var heroMatch = RuntimeFieldMatcher.DiscoverProperty(
             typeof(HeroRecord),
@@ -70,7 +78,8 @@ internal sealed class BondInterop
             metadataSamples,
             static (property, sample) => MatchesHeroList(property, sample.Hero, sample.Partner),
             excluded?.Hero,
-            GetFallbackSamples);
+            GetFallbackSamples,
+            negativeSamples: negativeSamples);
 
         var overallMode = stateMatch.Property == null
             ? DiscoveryMode.Unverified
@@ -243,6 +252,34 @@ internal sealed class BondInterop
                 if (relation == type)
                     samples.Add((gameHero, partner));
                 if (samples.Count >= MaxSamples)
+                    return samples;
+            }
+        }
+        return samples;
+    }
+
+    private List<(HeroRecord Hero, string Partner)> CollectMetadataNegativeSamples(IReadOnlyList<string> ids)
+    {
+        var samples = new List<(HeroRecord Hero, string Partner)>();
+        var seen = new HashSet<(string HeroId, string PartnerId)>();
+        foreach (var id in ids)
+        {
+            if (!metadata.Heroes.TryGetValue(id, out var hero))
+                continue;
+            var gameHero = WorldInterop.FindHero(id);
+            if (gameHero?.State() == null)
+                continue;
+            foreach (var (partner, relation) in hero.Relations)
+            {
+                if (relation is not (HeroRelationType.PARENT or HeroRelationType.CHILD
+                    or HeroRelationType.SIBLING or HeroRelationType.BROTHER or HeroRelationType.SISTER
+                    or HeroRelationType.CHILDREN or HeroRelationType.FATHER or HeroRelationType.MOTHER))
+                    continue;
+                if (string.IsNullOrWhiteSpace(partner) || partner == id)
+                    continue;
+                if (seen.Add((id, partner)))
+                    samples.Add((gameHero, partner));
+                if (samples.Count >= MaxSamples * 2)
                     return samples;
             }
         }

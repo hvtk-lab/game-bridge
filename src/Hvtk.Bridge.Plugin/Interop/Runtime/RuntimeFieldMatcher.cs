@@ -38,7 +38,8 @@ internal static class RuntimeFieldMatcher
         Func<PropertyInfo, int, int, bool>? fallbackAccept = null,
         int minMetadataScore = 2,
         int minFallbackScore = 1,
-        int maxDiagnosticsCandidates = 5) =>
+        int maxDiagnosticsCandidates = 5,
+        IReadOnlyList<TSample>? negativeSamples = null) =>
         DiscoverProperty(
             ownerType,
             new[] { propertyType },
@@ -49,7 +50,8 @@ internal static class RuntimeFieldMatcher
             fallbackAccept,
             minMetadataScore,
             minFallbackScore,
-            maxDiagnosticsCandidates);
+            maxDiagnosticsCandidates,
+            negativeSamples);
 
     public static PropertyMatchResult DiscoverProperty<TSample>(
         Type ownerType,
@@ -61,7 +63,8 @@ internal static class RuntimeFieldMatcher
         Func<PropertyInfo, int, int, bool>? fallbackAccept = null,
         int minMetadataScore = 2,
         int minFallbackScore = 1,
-        int maxDiagnosticsCandidates = 5)
+        int maxDiagnosticsCandidates = 5,
+        IReadOnlyList<TSample>? negativeSamples = null)
     {
         if (minMetadataScore < 1)
             throw new ArgumentOutOfRangeException(nameof(minMetadataScore), "Minimum metadata score must be at least 1.");
@@ -76,7 +79,7 @@ internal static class RuntimeFieldMatcher
         var bestMetadataScore = 0;
         if (metadataSamples.Count >= minMetadataScore)
         {
-            var ranked = ScoreCandidates(candidates, metadataSamples, matchesSample);
+            var ranked = ScoreCandidates(candidates, metadataSamples, matchesSample, negativeSamples);
             metadataDiagnostics = FormatDiagnostics(ranked, maxDiagnosticsCandidates);
             bestMetadataScore = ranked[0].Score;
             if (HasUniqueWinner(ranked, minMetadataScore))
@@ -95,7 +98,7 @@ internal static class RuntimeFieldMatcher
             var fallbackSamples = fallbackSampleProvider();
             if (fallbackSamples.Count >= minFallbackScore)
             {
-                var ranked = ScoreCandidates(candidates, fallbackSamples, matchesSample);
+                var ranked = ScoreCandidates(candidates, fallbackSamples, matchesSample, negativeSamples);
                 var fallbackDiagnostics = FormatDiagnostics(ranked, maxDiagnosticsCandidates);
                 var diag = metadataDiagnostics.Length == 0
                     ? fallbackDiagnostics
@@ -164,12 +167,13 @@ internal static class RuntimeFieldMatcher
         return false;
     }
 
-    private static (PropertyInfo Property, int Score)[] ScoreCandidates<TSample>(
+    private static (PropertyInfo Property, int Score, int Adjusted)[] ScoreCandidates<TSample>(
         PropertyInfo[] candidates,
         IReadOnlyList<TSample> samples,
-        Func<PropertyInfo, TSample, bool> matchesSample)
+        Func<PropertyInfo, TSample, bool> matchesSample,
+        IReadOnlyList<TSample>? negativeSamples = null)
     {
-        var scored = new (PropertyInfo Property, int Score)[candidates.Length];
+        var scored = new (PropertyInfo Property, int Score, int Adjusted)[candidates.Length];
         for (var i = 0; i < candidates.Length; i++)
         {
             var property = candidates[i];
@@ -179,22 +183,38 @@ internal static class RuntimeFieldMatcher
                 if (matchesSample(property, samples[s]))
                     score++;
             }
-            scored[i] = (property, score);
+
+            var falsePositives = 0;
+            if (negativeSamples != null)
+            {
+                for (var s = 0; s < negativeSamples.Count; s++)
+                {
+                    if (matchesSample(property, negativeSamples[s]))
+                        falsePositives++;
+                }
+            }
+
+            scored[i] = (property, score, score - falsePositives);
         }
 
         Array.Sort(scored, static (left, right) =>
         {
+            var byAdjusted = right.Adjusted.CompareTo(left.Adjusted);
+            if (byAdjusted != 0)
+                return byAdjusted;
             var byScore = right.Score.CompareTo(left.Score);
             return byScore != 0 ? byScore : string.CompareOrdinal(left.Property.Name, right.Property.Name);
         });
         return scored;
     }
 
-    private static bool HasUniqueWinner((PropertyInfo Property, int Score)[] ranked, int minScore) =>
+    private static bool HasUniqueWinner((PropertyInfo Property, int Score, int Adjusted)[] ranked, int minScore) =>
         ranked.Length > 0 &&
         ranked[0].Score >= minScore &&
-        (ranked.Length == 1 || ranked[0].Score > ranked[1].Score);
+        ranked[0].Adjusted > 0 &&
+        (ranked.Length == 1 || ranked[0].Adjusted > ranked[1].Adjusted);
 
-    private static string FormatDiagnostics((PropertyInfo Property, int Score)[] ranked, int maxCandidates) =>
-        string.Join(", ", ranked.Take(maxCandidates).Select(c => $"{c.Property.Name}={c.Score}"));
+    private static string FormatDiagnostics((PropertyInfo Property, int Score, int Adjusted)[] ranked, int maxCandidates) =>
+        string.Join(", ", ranked.Take(maxCandidates).Select(c =>
+            c.Adjusted == c.Score ? $"{c.Property.Name}={c.Score}" : $"{c.Property.Name}={c.Score}-{c.Score - c.Adjusted}"));
 }
