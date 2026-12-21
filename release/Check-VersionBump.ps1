@@ -1,8 +1,10 @@
 <#
 .SYNOPSIS
-  Fails when a PR changes shipped code (src/**) or the release lock
-  (release/inputs.json) without bumping the BepInEx plugin version
+  Fails when a PR changes the release lock (release/inputs.json,
+  server/contract pins) without bumping the BepInEx plugin version
   (VersionPrefix in src/Hvtk.Social.UI/Hvtk.Social.UI.csproj).
+  Changes under src/** alone do not require a bump: the Workshop tag
+  drives the shipped version at publish time.
 
 .DESCRIPTION
   The Workshop release derives the plugin display version from the git tag
@@ -10,10 +12,10 @@
   is what local builds show and what reviewers see in a PR. This guard makes
   the bump explicit in the same PR that changes shipped behavior or pins:
 
-    - patch bump for fixes and release-pin updates (e.g. 1.2.1 -> 1.2.2)
-    - minor bump for features (e.g. 1.2.1 -> 1.3.0)
+    - patch bump for release-pin updates (e.g. 1.2.1 -> 1.2.2)
+    - minor bump when stacked bridge changes are substantial (e.g. 1.2.1 -> 1.3.0)
 
-  Docs-only, test-only, and CI-only changes do not require a bump.
+  Src-only, docs-only, test-only, and CI-only changes do not require a bump.
 
 .EXAMPLE
   ./release/Check-VersionBump.ps1 -BaseRef origin/main
@@ -57,17 +59,17 @@ $baseVersion = Get-VersionPrefix ($baseText -join "`n")
 
 $changed = & git -C $root diff --name-only "$BaseRef...HEAD"
 if ($LASTEXITCODE -ne 0) { throw "Cannot diff $BaseRef...HEAD (full history required)." }
-$shipped = @($changed | Where-Object { $_ -like 'src/*' -or $_ -eq 'release/inputs.json' })
+$shipped = @($changed | Where-Object { $_ -eq 'release/inputs.json' })
 
 if ($shipped.Count -eq 0) {
-    Write-Host "No shipped changes since $BaseRef; no plugin version bump required."
+    Write-Host "No release-pin changes since $BaseRef; no plugin version bump required."
     return
 }
 
 if ((Compare-Version $headVersion $baseVersion) -le 0) {
-    throw ("Shipped files changed but plugin version was not bumped " +
+    throw ("Release pins changed but plugin version was not bumped " +
         "($baseVersion -> $headVersion). Bump VersionPrefix in $projectPath " +
-        "(patch for fixes/pins, minor for features). Changed: " +
+        "(patch for pin updates, minor for substantial stacked changes). Changed: " +
         ($shipped -join ', '))
 }
 
