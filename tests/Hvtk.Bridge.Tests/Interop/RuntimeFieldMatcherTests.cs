@@ -81,6 +81,83 @@ public sealed class RuntimeFieldMatcherTests
     }
 
     [Fact]
+    public void NegativeSamplesBreakPositiveTieBetweenMirroredProperties()
+    {
+        var heroA = new FakeNativeState();
+        heroA.Spouses.Add("b");
+        heroA.Friends.Add("b");
+        heroA.Friends.Add("child_a");
+        var heroB = new FakeNativeState();
+        heroB.Spouses.Add("a");
+        heroB.Friends.Add("a");
+        heroB.Friends.Add("child_b");
+        var samples = new[] { new Sample(heroA, "b"), new Sample(heroB, "a") };
+        var negativeSamples = new[] { new Sample(heroA, "child_a"), new Sample(heroB, "child_b") };
+
+        var result = RuntimeFieldMatcher.DiscoverProperty(
+            typeof(FakeNativeState),
+            new[] { typeof(List<string>) },
+            samples,
+            static (prop, sample) => MatchesState(prop, sample.State, sample.PartnerId),
+            negativeSamples: negativeSamples);
+
+        Assert.True(result.IsVerified);
+        Assert.Equal(DiscoveryMode.Metadata, result.Mode);
+        Assert.Equal(nameof(FakeNativeState.Spouses), result.Property?.Name);
+        Assert.Equal(2, result.Score);
+        Assert.Contains("Friends=2-2", result.Diagnostics);
+    }
+
+    [Fact]
+    public void NegativeFalsePositivesCanErasePositiveLead()
+    {
+        var heroA = new FakeNativeState();
+        heroA.Spouses.Add("b");
+        heroA.Spouses.Add("child_a");
+        var heroB = new FakeNativeState();
+        heroB.Spouses.Add("a");
+        heroB.Spouses.Add("child_b");
+        var samples = new[] { new Sample(heroA, "b"), new Sample(heroB, "a") };
+        var negativeSamples = new[] { new Sample(heroA, "child_a"), new Sample(heroB, "child_b") };
+
+        var result = RuntimeFieldMatcher.DiscoverProperty(
+            typeof(FakeNativeState),
+            new[] { typeof(List<string>) },
+            samples,
+            static (prop, sample) => MatchesState(prop, sample.State, sample.PartnerId),
+            negativeSamples: negativeSamples);
+
+        Assert.False(result.IsVerified);
+        Assert.Null(result.Property);
+        Assert.Equal(DiscoveryMode.Unverified, result.Mode);
+        Assert.Contains("Spouses=2-2", result.Diagnostics);
+    }
+
+    [Fact]
+    public void DictionaryPreferredOverListWhenScoresTieExactly()
+    {
+        var heroA = new FakeNativeState();
+        heroA.Spouses.Add("b");
+        heroA.Sworn["b"] = 100;
+        var heroB = new FakeNativeState();
+        heroB.Spouses.Add("a");
+        heroB.Sworn["a"] = 100;
+        var samples = new[] { new Sample(heroA, "b"), new Sample(heroB, "a") };
+
+        var result = RuntimeFieldMatcher.DiscoverProperty(
+            typeof(FakeNativeState),
+            new[] { typeof(List<string>), typeof(Dictionary<string, int>) },
+            samples,
+            static (prop, sample) => MatchesState(prop, sample.State, sample.PartnerId));
+
+        Assert.True(result.IsVerified);
+        Assert.Equal(DiscoveryMode.Metadata, result.Mode);
+        Assert.Equal(nameof(FakeNativeState.Sworn), result.Property?.Name);
+        Assert.Equal(nameof(FakeNativeState.Spouses), result.SecondaryProperty?.Name);
+        Assert.Contains("Spouses=2 (List`1)", result.Diagnostics);
+    }
+
+    [Fact]
     public void ExcludedPropertyIsSkippedDuringDiscovery()
     {
         var heroA = new FakeNativeState();

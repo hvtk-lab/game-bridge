@@ -14,7 +14,8 @@ internal sealed record PropertyMatchResult(
     DiscoveryMode Mode,
     int Score,
     int SampleCount,
-    string Diagnostics)
+    string Diagnostics,
+    PropertyInfo? SecondaryProperty = null)
 {
     public bool IsVerified => Property != null && Mode != DiscoveryMode.Unverified;
 }
@@ -38,7 +39,8 @@ internal static class RuntimeFieldMatcher
         Func<PropertyInfo, int, int, bool>? fallbackAccept = null,
         int minMetadataScore = 2,
         int minFallbackScore = 1,
-        int maxDiagnosticsCandidates = 5) =>
+        int maxDiagnosticsCandidates = 5,
+        IReadOnlyList<TSample>? negativeSamples = null) =>
         DiscoverProperty(
             ownerType,
             new[] { propertyType },
@@ -49,7 +51,8 @@ internal static class RuntimeFieldMatcher
             fallbackAccept,
             minMetadataScore,
             minFallbackScore,
-            maxDiagnosticsCandidates);
+            maxDiagnosticsCandidates,
+            negativeSamples);
 
     public static PropertyMatchResult DiscoverProperty<TSample>(
         Type ownerType,
@@ -61,7 +64,8 @@ internal static class RuntimeFieldMatcher
         Func<PropertyInfo, int, int, bool>? fallbackAccept = null,
         int minMetadataScore = 2,
         int minFallbackScore = 1,
-        int maxDiagnosticsCandidates = 5)
+        int maxDiagnosticsCandidates = 5,
+        IReadOnlyList<TSample>? negativeSamples = null)
     {
         if (minMetadataScore < 1)
             throw new ArgumentOutOfRangeException(nameof(minMetadataScore), "Minimum metadata score must be at least 1.");
@@ -76,7 +80,7 @@ internal static class RuntimeFieldMatcher
         var bestMetadataScore = 0;
         if (metadataSamples.Count >= minMetadataScore)
         {
-            var ranked = ScoreCandidates(candidates, metadataSamples, matchesSample);
+            var ranked = ScoreCandidates(candidates, metadataSamples, matchesSample, negativeSamples);
             metadataDiagnostics = FormatDiagnostics(ranked, maxDiagnosticsCandidates);
             bestMetadataScore = ranked[0].Score;
             if (HasUniqueWinner(ranked, minMetadataScore))
@@ -86,7 +90,8 @@ internal static class RuntimeFieldMatcher
                     DiscoveryMode.Metadata,
                     ranked[0].Score,
                     metadataSamples.Count,
-                    metadataDiagnostics);
+                    metadataDiagnostics,
+                    SecondaryOf(ranked));
             }
         }
 
@@ -95,7 +100,7 @@ internal static class RuntimeFieldMatcher
             var fallbackSamples = fallbackSampleProvider();
             if (fallbackSamples.Count >= minFallbackScore)
             {
-                var ranked = ScoreCandidates(candidates, fallbackSamples, matchesSample);
+                var ranked = ScoreCandidates(candidates, fallbackSamples, matchesSample, negativeSamples);
                 var fallbackDiagnostics = FormatDiagnostics(ranked, maxDiagnosticsCandidates);
                 var diag = metadataDiagnostics.Length == 0
                     ? fallbackDiagnostics
@@ -108,7 +113,8 @@ internal static class RuntimeFieldMatcher
                         DiscoveryMode.Fallback,
                         ranked[0].Score,
                         fallbackSamples.Count,
-                        diag);
+                        diag,
+                        SecondaryOf(ranked));
                 }
 
                 return new PropertyMatchResult(
@@ -164,12 +170,13 @@ internal static class RuntimeFieldMatcher
         return false;
     }
 
-    private static (PropertyInfo Property, int Score)[] ScoreCandidates<TSample>(
+    private static (PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[] ScoreCandidates<TSample>(
         PropertyInfo[] candidates,
         IReadOnlyList<TSample> samples,
-        Func<PropertyInfo, TSample, bool> matchesSample)
+        Func<PropertyInfo, TSample, bool> matchesSample,
+        IReadOnlyList<TSample>? negativeSamples = null)
     {
-        var scored = new (PropertyInfo Property, int Score)[candidates.Length];
+        var scored = new (PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[candidates.Length];
         for (var i = 0; i < candidates.Length; i++)
         {
             var property = candidates[i];
@@ -179,22 +186,66 @@ internal static class RuntimeFieldMatcher
                 if (matchesSample(property, samples[s]))
                     score++;
             }
-            scored[i] = (property, score);
+
+            var falsePositives = 0;
+            if (negativeSamples != null)
+            {
+                for (var s = 0; s < negativeSamples.Count; s++)
+                {
+                    if (matchesSample(property, negativeSamples[s]))
+                        falsePositives++;
+                }
+            }
+
+            scored[i] = (property, score, score - falsePositives, IsDictionaryType(property.PropertyType));
         }
 
         Array.Sort(scored, static (left, right) =>
         {
+            var byAdjusted = right.Adjusted.CompareTo(left.Adjusted);
+            if (byAdjusted != 0)
+                return byAdjusted;
             var byScore = right.Score.CompareTo(left.Score);
-            return byScore != 0 ? byScore : string.CompareOrdinal(left.Property.Name, right.Property.Name);
+            if (byScore != 0)
+                return byScore;
+            var byType = right.IsDictionary.CompareTo(left.IsDictionary);
+            return byType != 0 ? byType : string.CompareOrdinal(left.Property.Name, right.Property.Name);
         });
         return scored;
     }
 
-    private static bool HasUniqueWinner((PropertyInfo Property, int Score)[] ranked, int minScore) =>
-        ranked.Length > 0 &&
-        ranked[0].Score >= minScore &&
-        (ranked.Length == 1 || ranked[0].Score > ranked[1].Score);
+    private static bool IsDictionaryType(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition().Name.StartsWith("Dictionary", StringComparison.Ordinal);
 
-    private static string FormatDiagnostics((PropertyInfo Property, int Score)[] ranked, int maxCandidates) =>
-        string.Join(", ", ranked.Take(maxCandidates).Select(c => $"{c.Property.Name}={c.Score}"));
+    // The tied runner-up accepted alongside the winner when the type
+    // preference broke an exact adjusted+positive tie. Callers that write
+    // state (spouse bonds) mirror writes into it, since the native engine
+    // may maintain/read both structures.
+    private static PropertyInfo? SecondaryOf((PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[] ranked) =>
+        ranked.Length > 1 &&
+        ranked[0].Adjusted == ranked[1].Adjusted &&
+        ranked[0].Score == ranked[1].Score &&
+        ranked[0].IsDictionary != ranked[1].IsDictionary
+            ? ranked[1].Property
+            : null;
+
+    private static bool HasUniqueWinner((PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[] ranked, int minScore)
+    {
+        if (ranked.Length == 0 || ranked[0].Score < minScore || ranked[0].Adjusted <= 0)
+            return false;
+        if (ranked.Length == 1)
+            return true;
+        if (ranked[0].Adjusted != ranked[1].Adjusted)
+            return ranked[0].Adjusted > ranked[1].Adjusted;
+        // Equal adjusted and positive scores: a dictionary candidate is
+        // preferred over a list candidate (relation state with values,
+        // like the sworn dict). Same-type ties stay unresolved.
+        return ranked[0].Score == ranked[1].Score && ranked[0].IsDictionary && !ranked[1].IsDictionary;
+    }
+
+    private static string FormatDiagnostics((PropertyInfo Property, int Score, int Adjusted, bool IsDictionary)[] ranked, int maxCandidates) =>
+        string.Join(", ", ranked.Take(maxCandidates).Select(c =>
+            c.Adjusted == c.Score
+                ? $"{c.Property.Name}={c.Score} ({c.Property.PropertyType.Name})"
+                : $"{c.Property.Name}={c.Score}-{c.Score - c.Adjusted} ({c.Property.PropertyType.Name})"));
 }

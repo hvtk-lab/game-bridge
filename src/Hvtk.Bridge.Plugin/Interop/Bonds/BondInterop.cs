@@ -16,6 +16,10 @@ namespace Hvtk.Bridge.Game.Interop.Bonds;
 internal sealed class BondInterop
 {
     private const int MaxSamples = 12;
+    // Spouse candidates can mirror each other on the first samples and on
+    // kin negatives, so spouse discovery scores more positives and all
+    // non-spouse relations as negatives to find a separating signal.
+    private const int SpouseMaxSamples = 48;
     private static readonly Type[] StatePropertyTypes = { typeof(NativeList), typeof(NativeDict) };
 
     private readonly GameMetadata metadata;
@@ -23,7 +27,7 @@ internal sealed class BondInterop
     private Binding? spouses;
     private PropertyInfo? relationLevels;
 
-    private sealed record Binding(PropertyInfo? State, PropertyInfo? Hero);
+    private sealed record Binding(PropertyInfo? State, PropertyInfo? Hero, PropertyInfo? SecondaryState = null);
 
     public BondBindingHealth? SwornHealth { get; private set; }
     public BondBindingHealth? SpouseHealth { get; private set; }
@@ -49,6 +53,13 @@ internal sealed class BondInterop
         out BondBindingHealth health)
     {
         var metadataSamples = CollectMetadataSamples(type, ids);
+        // Spouse positives alone can tie between the real spouse state and a
+        // wider state that also contains every spouse. Non-spouse negatives
+        // penalize the wider state: it wrongly contains non-spouses,
+        // the spouse state must not.
+        var negativeSamples = type == HeroRelationType.SPOUSE
+            ? CollectMetadataNegativeSamples(ids)
+            : null;
         IReadOnlyList<(HeroRecord Hero, string Partner)>? cachedFallbackSamples = null;
         IReadOnlyList<(HeroRecord Hero, string Partner)> GetFallbackSamples() =>
             cachedFallbackSamples ??= type == HeroRelationType.SWORN_BOND
@@ -62,7 +73,8 @@ internal sealed class BondInterop
             metadataSamples,
             static (property, sample) => MatchesState(property, sample.Hero.State(), sample.Partner),
             excludedState,
-            GetFallbackSamples);
+            GetFallbackSamples,
+            negativeSamples: negativeSamples);
 
         var heroMatch = RuntimeFieldMatcher.DiscoverProperty(
             typeof(HeroRecord),
@@ -70,7 +82,8 @@ internal sealed class BondInterop
             metadataSamples,
             static (property, sample) => MatchesHeroList(property, sample.Hero, sample.Partner),
             excluded?.Hero,
-            GetFallbackSamples);
+            GetFallbackSamples,
+            negativeSamples: negativeSamples);
 
         var overallMode = stateMatch.Property == null
             ? DiscoveryMode.Unverified
@@ -87,13 +100,13 @@ internal sealed class BondInterop
             heroMatch.Score);
 
         log?.Invoke($"BondInterop.Discover({type}): mode={RuntimeFieldMatcher.FormatMode(overallMode)}, " +
-            $"metaSamples={metadataSamples.Count}, " +
+            $"metaSamples={metadataSamples.Count}, negSamples={negativeSamples?.Count ?? 0}, " +
             $"state={stateMatch.Property?.Name ?? "<none>"} ({stateMatch.Property?.PropertyType.Name ?? "-"}, " +
             $"{RuntimeFieldMatcher.FormatMode(stateMatch.Mode)}, score={stateMatch.Score}/{stateMatch.SampleCount}) [{stateMatch.Diagnostics}], " +
             $"hero={heroMatch.Property?.Name ?? "<none>"} ({RuntimeFieldMatcher.FormatMode(heroMatch.Mode)}, " +
             $"score={heroMatch.Score}/{heroMatch.SampleCount}) [{heroMatch.Diagnostics}]");
 
-        return new Binding(stateMatch.Property, heroMatch.Property);
+        return new Binding(stateMatch.Property, heroMatch.Property, stateMatch.SecondaryProperty);
     }
 
     private PropertyInfo? FindRelationLevels(
@@ -230,6 +243,7 @@ internal sealed class BondInterop
 
     private List<(HeroRecord Hero, string Partner)> CollectMetadataSamples(HeroRelationType type, IReadOnlyList<string> ids)
     {
+        var limit = type == HeroRelationType.SPOUSE ? SpouseMaxSamples : MaxSamples;
         var samples = new List<(HeroRecord Hero, string Partner)>();
         foreach (var id in ids)
         {
@@ -242,7 +256,33 @@ internal sealed class BondInterop
             {
                 if (relation == type)
                     samples.Add((gameHero, partner));
-                if (samples.Count >= MaxSamples)
+                if (samples.Count >= limit)
+                    return samples;
+            }
+        }
+        return samples;
+    }
+
+    private List<(HeroRecord Hero, string Partner)> CollectMetadataNegativeSamples(IReadOnlyList<string> ids)
+    {
+        var samples = new List<(HeroRecord Hero, string Partner)>();
+        var seen = new HashSet<(string HeroId, string PartnerId)>();
+        foreach (var id in ids)
+        {
+            if (!metadata.Heroes.TryGetValue(id, out var hero))
+                continue;
+            var gameHero = WorldInterop.FindHero(id);
+            if (gameHero?.State() == null)
+                continue;
+            foreach (var (partner, relation) in hero.Relations)
+            {
+                if (relation == HeroRelationType.SPOUSE)
+                    continue;
+                if (string.IsNullOrWhiteSpace(partner) || partner == id)
+                    continue;
+                if (seen.Add((id, partner)))
+                    samples.Add((gameHero, partner));
+                if (samples.Count >= SpouseMaxSamples)
                     return samples;
             }
         }
@@ -323,7 +363,7 @@ internal sealed class BondInterop
             {
                 samples.Add(sample);
             }
-            if (samples.Count >= MaxSamples)
+            if (samples.Count >= SpouseMaxSamples)
                 return samples;
         }
 
@@ -333,13 +373,13 @@ internal sealed class BondInterop
 
         foreach (var id in ids)
         {
-            if (samples.Count >= MaxSamples)
+            if (samples.Count >= SpouseMaxSamples)
                 break;
             if (id == player.Id || !HeroInterop.IsNativePlayerSpouse(id))
                 continue;
             if (seen.Add((player.Id, id)))
                 samples.Add((player.Native, id));
-            if (samples.Count < MaxSamples &&
+            if (samples.Count < SpouseMaxSamples &&
                 WorldInterop.FindHero(id) is { AMPFPDCFKML: not null } spouseHero &&
                 seen.Add((id, player.Id)))
             {
@@ -475,32 +515,50 @@ internal sealed class BondInterop
         var heroA = binding?.Hero?.GetValue(first) as NativeBondList;
         var heroB = binding?.Hero?.GetValue(second) as NativeBondList;
 
-        if (rawA is NativeList stateA && rawB is NativeList stateB)
+        var firstFavor = Math.Max(100, first.Favor(second.NativeId()));
+        var secondFavor = Math.Max(100, second.Favor(first.NativeId()));
+        var isSwornBond = type is HeroRelationType.SWORN_BOND or HeroRelationType.SWORN_SIBLING;
+        var favorA = isSwornBond ? Math.Max(firstFavor, secondFavor) : firstFavor;
+        var favorB = isSwornBond ? Math.Max(firstFavor, secondFavor) : secondFavor;
+
+        var applied = WriteState(rawA, second.NativeId(), favorA) && WriteState(rawB, first.NativeId(), favorB);
+        if (!applied)
         {
-            AddState(stateA, second.NativeId());
-            AddState(stateB, first.NativeId());
-            AddHero(heroA, second.NativeId());
-            AddHero(heroB, first.NativeId());
-            return stateA.Contains(second.NativeId()) && stateB.Contains(first.NativeId());
+            log?.Invoke($"BondInterop.Apply({type}) failed: stateProp={binding?.State?.Name ?? "<none>"}, " +
+                $"heroProp={binding?.Hero?.Name ?? "<none>"}, " +
+                $"rawA={rawA?.GetType().Name ?? "null"} ({first.NativeId()}), " +
+                $"rawB={rawB?.GetType().Name ?? "null"} ({second.NativeId()})");
+            return false;
         }
 
-        if (rawA is NativeDict dictA && rawB is NativeDict dictB)
+        AddHero(heroA, second.NativeId());
+        AddHero(heroB, first.NativeId());
+
+        // Spouse discovery may accept a tied secondary structure (the
+        // mirror list/dict pair). The native engine may maintain and read
+        // both, so mirror the write there best-effort.
+        if (binding?.SecondaryState is { } secondary)
         {
-            var firstFavor = Math.Max(100, first.Favor(second.NativeId()));
-            var secondFavor = Math.Max(100, second.Favor(first.NativeId()));
-            var sworn = type is HeroRelationType.SWORN_BOND or HeroRelationType.SWORN_SIBLING;
-            AddDict(dictA, second.NativeId(), sworn ? Math.Max(firstFavor, secondFavor) : firstFavor);
-            AddDict(dictB, first.NativeId(), sworn ? Math.Max(firstFavor, secondFavor) : secondFavor);
-            AddHero(heroA, second.NativeId());
-            AddHero(heroB, first.NativeId());
-            return dictA.ContainsKey(second.NativeId()) && dictB.ContainsKey(first.NativeId());
+            WriteState(secondary.GetValue(first.State()), second.NativeId(), favorA);
+            WriteState(secondary.GetValue(second.State()), first.NativeId(), favorB);
         }
 
-        log?.Invoke($"BondInterop.Apply({type}) failed: stateProp={binding?.State?.Name ?? "<none>"}, " +
-            $"heroProp={binding?.Hero?.Name ?? "<none>"}, " +
-            $"rawA={rawA?.GetType().Name ?? "null"} ({first.NativeId()}), " +
-            $"rawB={rawB?.GetType().Name ?? "null"} ({second.NativeId()})");
-        return false;
+        return true;
+    }
+
+    private static bool WriteState(object? raw, string partnerId, int favor)
+    {
+        switch (raw)
+        {
+            case NativeList list:
+                AddState(list, partnerId);
+                return list.Contains(partnerId);
+            case NativeDict dict:
+                AddDict(dict, partnerId, favor);
+                return dict.ContainsKey(partnerId);
+            default:
+                return false;
+        }
     }
 
     public bool NormalizeSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
