@@ -24,12 +24,12 @@
     "BepInEx/core/BepInEx.Core.dll": "1d492eeecd40cd4feb7dc35aff7f08839928ac1637d4993bbde0060de36b7e0a",
     "BepInEx/core/BepInEx.Unity.IL2CPP.dll": "46cf1ef802bdf8cb6587fc1e4d98f7af1073a60487b39a64e230e6f6e4c23aec",
     "BepInEx/core/Il2CppInterop.Runtime.dll": "65ab051a681c2c1e52df7596ff738be401aae72cff882ff18241cf54a3ea38a4",
-    "BepInEx/interop/Assembly-CSharp.dll": "32e14dcffe815e0cc6a9fb2306cb031165cf42a53bf67b338c743dfeef964e2d",
-    "BepInEx/interop/Il2Cppmscorlib.dll": "fe412ba2329b1483e914fcd8944c2064816dbe17c84fc3b471aa497d1bbf2ec6",
-    "BepInEx/interop/UnityEngine.CoreModule.dll": "a75cd56e1a5cbfdf5419b9f191ad6c4e04744427882d33fc1557b1357a52484f",
-    "BepInEx/interop/UnityEngine.InputLegacyModule.dll": "7481a2e08fb649807b655792372e83d058f4a0de93c6eddba853bab3e46a6aae",
-    "BepInEx/interop/UnityEngine.TextRenderingModule.dll": "f3f094eba9d14a1ce5bfae403d5b4076a0374cd70bff90020137bdd90f5dd66c",
-    "BepInEx/interop/UnityEngine.UI.dll": "8ac469e570c210dd39ecb36b8828252d54981d22e42f8ba6188adb3ee8fbca17",
-    "BepInEx/interop/UnityEngine.UIModule.dll": "d123d3ae04ca272d43b414369c2efe0cb8d027ead24df106121b85a89a359381"
+    "BepInEx/interop/Assembly-CSharp.dll": "14a0fffc884d79de62b0befa5c0b95724879879a9497423efc586c871c253ad3",
+    "BepInEx/interop/Il2Cppmscorlib.dll": "ce0bdf66409a1ce43184794cbdd8f093fa3fba608bce4bf02544d8ad9634f14c",
+    "BepInEx/interop/UnityEngine.CoreModule.dll": "d0899e1db6cb3475612a836eed50f8181575b995c7126f1b04579f68afa4ed2a",
+    "BepInEx/interop/UnityEngine.InputLegacyModule.dll": "82dbadb5eb54d1b20d36eda8659d0e1487274be60ee16fec0354eb10a2b90379",
+    "BepInEx/interop/UnityEngine.TextRenderingModule.dll": "751bd45b80b4084a7456bdc13eb32bd2c6722919897f4843e84e57b99b9bd9b6",
+    "BepInEx/interop/UnityEngine.UI.dll": "673ef11c052d776f65c86fb61965dd730ef161e85f21e78e89da297a983ac181",
+    "BepInEx/interop/UnityEngine.UIModule.dll": "639db3753a3b5edbcaf058681aeca59783fa4a226dcb4298849885231305b74d"
   }
 }
