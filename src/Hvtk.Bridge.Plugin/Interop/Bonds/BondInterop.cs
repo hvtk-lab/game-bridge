@@ -458,7 +458,7 @@ internal sealed class BondInterop
             ? new Dictionary<string, HeroRelationType>(StringComparer.Ordinal)
             : new Dictionary<string, HeroRelationType>(baseline.Relations, StringComparer.Ordinal);
         Add(sworn, HeroRelationType.SWORN_BOND);
-        Add(spouses, HeroRelationType.SPOUSE);
+        AddSpouses();
         AddHostileLevels();
         relations.Remove(hero.NativeId());
         return relations;
@@ -482,6 +482,56 @@ internal sealed class BondInterop
                 for (var i = 0; i < entries.Count; i++)
                     if (!string.IsNullOrWhiteSpace(entries[i]?.GNBJMIDPNMF))
                         relations[entries[i].GNBJMIDPNMF] = type;
+        }
+
+        // Native derivation: dictionary entry alone reads as Lover, the
+        // mirrored list entry promotes it to Spouse (see Apply). Pairs in
+        // the secondary list but not the primary dict keep Spouse.
+        void AddSpouses()
+        {
+            if (spouses == null)
+                return;
+            var primaryIds = StateIds(spouses.State);
+            var secondaryIds = StateIds(spouses.SecondaryState);
+            if (primaryIds != null)
+            {
+                foreach (var id in primaryIds)
+                    relations[id] = secondaryIds == null || secondaryIds.Contains(id)
+                        ? HeroRelationType.SPOUSE
+                        : HeroRelationType.LOVER;
+            }
+            if (secondaryIds != null)
+            {
+                foreach (var id in secondaryIds)
+                    relations[id] = HeroRelationType.SPOUSE;
+            }
+            if (spouses.Hero?.GetValue(hero) is NativeBondList entries)
+                for (var i = 0; i < entries.Count; i++)
+                    if (!string.IsNullOrWhiteSpace(entries[i]?.GNBJMIDPNMF))
+                        relations[entries[i].GNBJMIDPNMF] = HeroRelationType.SPOUSE;
+        }
+
+        HashSet<string>? StateIds(PropertyInfo? property)
+        {
+            if (property == null)
+                return null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            switch (property.GetValue(hero.State()))
+            {
+                case NativeList list:
+                    for (var i = 0; i < list.Count; i++)
+                        if (!string.IsNullOrWhiteSpace(list[i]))
+                            ids.Add(list[i]);
+                    break;
+                case NativeDict dict:
+                    foreach (var entry in dict)
+                        if (!string.IsNullOrWhiteSpace(entry.Key))
+                            ids.Add(entry.Key);
+                    break;
+                default:
+                    return ids;
+            }
+            return ids;
         }
 
         void AddHostileLevels()
@@ -509,7 +559,7 @@ internal sealed class BondInterop
 
     public bool Apply(HeroRecord first, HeroRecord second, HeroRelationType type, Action<string>? log = null)
     {
-        var binding = type == HeroRelationType.SPOUSE ? spouses : sworn;
+        var binding = type is HeroRelationType.SPOUSE or HeroRelationType.LOVER ? spouses : sworn;
         var rawA = binding?.State?.GetValue(first.State());
         var rawB = binding?.State?.GetValue(second.State());
         var heroA = binding?.Hero?.GetValue(first) as NativeBondList;
@@ -536,8 +586,10 @@ internal sealed class BondInterop
 
         // Spouse discovery may accept a tied secondary structure (the
         // mirror list/dict pair). The native engine may maintain and read
-        // both, so mirror the write there best-effort.
-        if (binding?.SecondaryState is { } secondary)
+        // both, so mirror the write there best-effort. LOVER intentionally
+        // skips the mirror: the dictionary entry alone derives the native
+        // Lover kind, the list entry is what promotes it to Spouse.
+        if (type == HeroRelationType.SPOUSE && binding?.SecondaryState is { } secondary)
         {
             WriteState(secondary.GetValue(first.State()), second.NativeId(), favorA);
             WriteState(secondary.GetValue(second.State()), first.NativeId(), favorB);
