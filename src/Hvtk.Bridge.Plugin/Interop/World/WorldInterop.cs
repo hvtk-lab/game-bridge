@@ -61,6 +61,11 @@ internal sealed class WorldInterop
     public static HeroRecord? FindHero(string id) =>
         GameDataTables.DBFAOPOHEEP is { } heroes && heroes.TryGetValue(id, out var hero) ? hero : null;
 
+    public static string? FindCityName(string id) =>
+        AKPDLMELHJO.GLCKKGJNMFO is { } cities && cities.TryGetValue(id, out var city)
+            ? EmptyAsNull(city?.JMJGHPPALCM(false))
+            : null;
+
     public static List<string> RosterIds()
     {
         var ids = new List<string>();

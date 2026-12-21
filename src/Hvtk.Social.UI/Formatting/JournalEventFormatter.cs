@@ -46,7 +46,8 @@ internal static class JournalEventFormatter
         string formattedDate,
         string renderedDescription,
         Func<string, string?> tryText,
-        Func<string, object[], string> formatText)
+        Func<string, object[], string> formatText,
+        Func<string, string?>? cityName = null)
     {
         var header = FormatCompactEventLine(entry, formattedDate, renderedDescription, tryText);
         if (entry.ReasonDetails.Count == 0)
@@ -58,7 +59,7 @@ internal static class JournalEventFormatter
             var detail = entry.ReasonDetails[i];
             if (string.IsNullOrWhiteSpace(detail?.Code))
                 continue;
-            formattedDetails.Add(FormatReasonDetail(detail, tryText, formatText));
+            formattedDetails.Add(FormatReasonDetail(detail, tryText, formatText, cityName));
         }
 
         if (formattedDetails.Count == 0)
@@ -78,7 +79,8 @@ internal static class JournalEventFormatter
     public static string FormatReasonDetail(
         SocialReason item,
         Func<string, string?> tryText,
-        Func<string, object[], string> formatText)
+        Func<string, object[], string> formatText,
+        Func<string, string?>? cityName)
     {
         var key = item.Code.ToLowerInvariant();
         if (!item.Params.TryGetValue("value", out var rawValue))
@@ -87,7 +89,7 @@ internal static class JournalEventFormatter
             return item.Params.Count == 0 ? label : $"{label}: {string.Join(", ", item.Params.Values)}";
         }
 
-        var value = ResolveDetailValue(key, rawValue, tryText);
+        var value = key == "city" ? cityName?.Invoke(rawValue) ?? rawValue : ResolveDetailValue(key, rawValue, tryText);
         var detailPattern = tryText($"detail.{key}");
         return detailPattern != null
             ? formatText($"detail.{key}", new object[] { value })

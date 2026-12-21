@@ -92,6 +92,27 @@ public sealed class JournalEventFormatterTests
             journal);
     }
 
+    [Theory]
+    [InlineData("city_123", "Xiapi")]
+    [InlineData("unknown_city", "unknown_city")]
+    [InlineData("Xia Pi", "Xia Pi")]
+    public void JournalRendersStoredCityValuesWithLookupAndFallback(string storedValue, string expected)
+    {
+        var en = LoadLocale("en");
+        var entry = new SocialEvent(
+            1, new GameDate(190, 3, 15), "SOCIAL", "Two officers met.",
+            ReasonDetails: new[]
+            {
+                new SocialReason("CITY", new Dictionary<string, string> { ["value"] = storedValue })
+            });
+
+        var rendered = JournalEventFormatter.FormatJournalEntry(
+            entry, "03/15/190", entry.Description, TryFrom(en), FormatFrom(en, CultureInfo.GetCultureInfo("en")),
+            id => id == "city_123" ? "Xiapi" : null);
+
+        Assert.Contains($"City: {expected}", rendered);
+    }
+
     [Fact]
     public void AllSixLocalesHaveEveryReasonAndDetailKeyWithoutJournalPrefixCollisions()
     {

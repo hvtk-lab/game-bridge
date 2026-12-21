@@ -39,6 +39,8 @@ public sealed class SocialSession
 
     public static string CurrentGameLanguage => WorldInterop.CurrentLanguage;
 
+    public string? FindCityName(string cityId) => active ? WorldInterop.FindCityName(cityId) : null;
+
     public PromptPlayerChoice? PendingChoice() => world.PendingCommands().OfType<PromptPlayerChoice>()
         .FirstOrDefault(prompt => prompt.Choices.Count > 0);
 

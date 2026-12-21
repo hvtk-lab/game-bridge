@@ -122,7 +122,8 @@ public sealed class Plugin : BasePlugin
             {
                 ResolveLanguage();
                 window = new SocialWindow(active.Roster, active.PlayerId, active.ReadJournal, active.ReadCrushes,
-                    active.SetCrush, active.ReadMetrics, () => active.ConnectionState, language, LanguageLabel, CycleLanguage);
+                    active.SetCrush, active.ReadMetrics, active.FindCityName, () => active.ConnectionState,
+                    language, LanguageLabel, CycleLanguage);
             }
             lastError = null;
         }
