@@ -35,8 +35,12 @@ foreach ($entry in $inputs.gameInputSha256.GetEnumerator()) {
         throw "Game input hash mismatch: $($entry.Key)"
     }
 }
-if ((Invoke-Native dotnet @('--version')).Trim() -ne $inputs.dotnetSdk) {
-    throw "Expected .NET SDK $($inputs.dotnetSdk)."
+$installedSdk = (Invoke-Native dotnet @('--version')).Trim()
+$expectedSdk = [Version] $inputs.dotnetSdk
+$actualSdk = $null
+try { $actualSdk = [Version] ($installedSdk -replace '-.*$', '') } catch { }
+if ($null -eq $actualSdk -or $actualSdk.Major -ne $expectedSdk.Major -or $actualSdk.Minor -ne $expectedSdk.Minor -or $actualSdk.Build -lt $expectedSdk.Build) {
+    throw "Expected .NET SDK $($inputs.dotnetSdk) or a later $($expectedSdk.Major).$($expectedSdk.Minor).x servicing release, got $installedSdk."
 }
 $uiProject = Join-Path $bridge 'src/Hvtk.Social.UI/Hvtk.Social.UI.csproj'
 $hostProject = Join-Path $bridge 'src/Hvtk.Sidecar.Host/Hvtk.Sidecar.Host.csproj'
