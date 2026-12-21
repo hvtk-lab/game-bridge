@@ -191,6 +191,7 @@ internal sealed class WorldInterop
                 if (HeroInterop.IsNativePlayerSpouse(npcId) || HeroInterop.IsNativePlayerLover(npcId))
                 {
                     log?.Invoke($"Blocked SWORN_SIBLING for {npcId}: native player spouse or lover.");
+                    bonds.ClearSworn(Player!.Native, npc, log);
                     return true;
                 }
                 var player = Player!.Native;
@@ -198,7 +199,17 @@ internal sealed class WorldInterop
                     () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log),
                     () => player.State()?.CBNFNNLDMML?.ContainsKey(npcId) == true &&
                         npc.State().CBNFNNLDMML?.ContainsKey(playerId) == true,
-                    () => bonds.Apply(player, npc, normalized, log) && bonds.NormalizeSworn(player, npc, log));
+                    () =>
+                    {
+                        if (!bonds.Apply(player, npc, normalized, log) ||
+                            !bonds.NormalizeSworn(player, npc, log))
+                            return false;
+                        // The Brother category marks the player's sworn
+                        // circle; NPC-to-NPC bonds must not set it (the
+                        // native panel then lists the partner twice).
+                        BondInterop.SetBrotherCategory(npc);
+                        return true;
+                    });
             }
             return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log);
         }
@@ -210,12 +221,19 @@ internal sealed class WorldInterop
         var second = FindHero(secondId);
         if (first?.State() == null || second?.State() == null)
             return false;
-        if (normalized == HeroRelationType.SWORN_SIBLING && bonds.AreSpouses(first, second))
+        if (normalized == HeroRelationType.SWORN_SIBLING &&
+            (bonds.AreSpouses(first, second) || bonds.AreLovers(first, second)))
         {
-            log?.Invoke($"Blocked SWORN_SIBLING for {firstId}<->{secondId}: native spouses.");
+            log?.Invoke($"Blocked SWORN_SIBLING for {firstId}<->{secondId}: native spouses or lovers.");
+            bonds.ClearSworn(first, second, log);
             return true;
         }
-        if (!bonds.Apply(first, second, normalized, log))
+        var applied = bonds.Apply(first, second, normalized, log);
+        if (applied && normalized == HeroRelationType.SWORN_SIBLING)
+            applied = bonds.NormalizeSworn(first, second, log, promoteLevel: false);
+        if (applied && normalized is HeroRelationType.SPOUSE or HeroRelationType.LOVER)
+            bonds.ClearSworn(first, second, log);
+        if (!applied)
             throw new InvalidOperationException($"Persistent {normalized} bindings could not be verified.");
         return true;
     }

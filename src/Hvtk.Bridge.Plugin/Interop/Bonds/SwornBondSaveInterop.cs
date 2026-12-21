@@ -69,9 +69,68 @@ internal static class SwornBondSaveInterop
     public static void FinishLoad(bool success)
     {
         if (success)
+        {
             loadSucceeded = true;
+            SweepStaleBonds();
+        }
         else
             Reset();
+    }
+
+    // Load-time auto-correction for stale saves, no command round-trip:
+    // (a) sworn entries beside a spouse/lover bond are removed (priority
+    // Spouse > Lover > Sworn, including native-invite-created pairs that
+    // were never tracked); (b) level entries on NPC<->NPC sworn pairs are
+    // removed (they render as a duplicate Best Friend row; native sworn
+    // pairs carry none). Runs once per successful load, idempotent.
+    private static void SweepStaleBonds()
+    {
+        var clearedSworn = 0;
+        var clearedLevels = 0;
+        var cleared = new List<string>();
+        try
+        {
+            // World roster, not the menu roster: EJOKPGMDLAF is still null
+            // at load time (UI not built yet), DBFAOPOHEEP is ready.
+            var ids = WorldInterop.RosterIds();
+            if (ids.Count == 0)
+            {
+                log?.LogInfo("Sworn bond sweep: world roster empty, skipped.");
+                return;
+            }
+            var playerId = WorldInterop.Player?.Id;
+            foreach (var heroId in ids)
+            {
+                var state = WorldInterop.FindHero(heroId)?.State();
+                var sworn = state?.CBNFNNLDMML;
+                if (sworn == null || sworn.Count == 0)
+                    continue;
+                var staleSworn = new List<string>();
+                var staleLevels = new List<string>();
+                var st = state!;
+                foreach (var bond in sworn)
+                {
+                    var otherId = bond.Key;
+                    // Independent checks: a stale pair can carry both a
+                    // spouse-conflicting sworn entry and a duplicate-causing
+                    // level entry; clear each on its own merits.
+                    if (st.MMLDBKMOPMP?.ContainsKey(otherId) == true)
+                        staleSworn.Add(otherId);
+                    if (playerId != null && heroId != playerId && otherId != playerId &&
+                        st.CDGIJNJECOF?.ContainsKey(otherId) == true)
+                        staleLevels.Add(otherId);
+                }
+                foreach (var otherId in staleSworn)
+                    try { sworn.Remove(otherId); clearedSworn++; cleared.Add($"{heroId}->{otherId}:sworn"); } catch (Exception) { }
+                foreach (var otherId in staleLevels)
+                    try { st.CDGIJNJECOF?.Remove(otherId); clearedLevels++; cleared.Add($"{heroId}->{otherId}:level"); } catch (Exception) { }
+            }
+            log?.LogInfo($"Sworn bond sweep: roster={ids.Count}, player={playerId ?? "<none>"}, clearedSworn={clearedSworn}, clearedLevels={clearedLevels}, cleared=[{string.Join(", ", cleared.Take(24))}].");
+        }
+        catch (Exception ex)
+        {
+            log?.LogInfo($"Sworn bond sweep failed: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     public static void RestoreLoadedPairs(HeroRecord player)
@@ -81,6 +140,7 @@ internal static class SwornBondSaveInterop
         records = null;
         loadSucceeded = false;
         var playerId = player.NativeId();
+        SweepStaleBonds();
         if (!saved.TryGetValue(playerId, out var partners) ||
             player.State()?.CBNFNNLDMML is not { } playerBonds)
         {
@@ -152,6 +212,38 @@ internal static class SwornBondSaveInterop
 
     private static string FormatLevel(int? level) => level?.ToString() ?? "<none>";
 
+    // Level promotion is player-path only: a level-5 entry between two NPCs
+    // makes the native panel render the partner a second time (Best Friend
+    // beside Sworn Bond). NPC pairs get any stale entry cleared instead.
+    private static bool InvolvesPlayer(string firstId, string secondId)
+    {
+        var playerId = WorldInterop.Player?.Id;
+        return playerId != null && (firstId == playerId || secondId == playerId);
+    }
+
+    private static void ClearLevel(HeroRecord hero, string otherId)
+    {
+        try { hero.State()?.CDGIJNJECOF?.Remove(otherId); }
+        catch (Exception) { }
+    }
+
+    // Auto-correction for stale saves: native invite events can create a
+    // sworn entry beside an existing spouse/lover bond (the PR #50 hole —
+    // command guards never see native events). Whenever the bridge
+    // observes such a pair at panel-build or lookup time, the stale sworn
+    // entries are cleared without needing a command.
+    private static bool IsSpouseOrLover(HeroRecord first, HeroRecord second) =>
+        first.State()?.MMLDBKMOPMP?.ContainsKey(second.NativeId()) == true ||
+        second.State()?.MMLDBKMOPMP?.ContainsKey(first.NativeId()) == true;
+
+    private static void ClearSwornEntries(HeroRecord first, HeroRecord second)
+    {
+        try { first.State()?.CBNFNNLDMML?.Remove(second.NativeId()); }
+        catch (Exception) { }
+        try { second.State()?.CBNFNNLDMML?.Remove(first.NativeId()); }
+        catch (Exception) { }
+    }
+
     private static string BondValueOf(HeroRecord? hero, string otherId) =>
         hero?.State()?.CBNFNNLDMML?.TryGetValue(otherId, out var value) == true ? value.ToString() : "<none>";
 
@@ -202,9 +294,22 @@ internal static class SwornBondSaveInterop
         var partner = ResolvePartner(__instance, selfId, __0);
         if (partner != null)
         {
+            if (IsSpouseOrLover(__instance, partner))
+            {
+                ClearSwornEntries(__instance, partner);
+                return;
+            }
             NormalizeBond(__instance, partner);
-            PromoteLevel(__instance, __0);
-            PromoteLevel(partner, selfId);
+            if (InvolvesPlayer(selfId, __0))
+            {
+                PromoteLevel(__instance, __0);
+                PromoteLevel(partner, selfId);
+            }
+            else
+            {
+                ClearLevel(__instance, __0);
+                ClearLevel(partner, selfId);
+            }
         }
         var favor = 0;
         try { favor = __instance.Favor(__0); } catch (Exception) { }
@@ -239,9 +344,24 @@ internal static class SwornBondSaveInterop
             var candidate = menuRoster != null && menuRoster.TryGetValue(other, out var found) ? found : null;
             if (candidate != null)
             {
-                NormalizeBond(hero, candidate);
-                PromoteLevel(hero, other);
-                PromoteLevel(candidate, heroId);
+                if (IsSpouseOrLover(hero, candidate))
+                {
+                    ClearSwornEntries(hero, candidate);
+                }
+                else
+                {
+                    NormalizeBond(hero, candidate);
+                    if (InvolvesPlayer(heroId, other))
+                    {
+                        PromoteLevel(hero, other);
+                        PromoteLevel(candidate, heroId);
+                    }
+                    else
+                    {
+                        ClearLevel(hero, other);
+                        ClearLevel(candidate, heroId);
+                    }
+                }
             }
             var relations = UI_HeroInfoUI.m_listRelationHero;
             var labels = UI_HeroInfoUI.m_listRelationHeroStr;

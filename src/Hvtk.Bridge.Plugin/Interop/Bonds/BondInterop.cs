@@ -613,7 +613,7 @@ internal sealed class BondInterop
         }
     }
 
-    public bool NormalizeSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
+    public bool NormalizeSworn(HeroRecord first, HeroRecord second, Action<string>? log = null, bool promoteLevel = true)
     {
         var firstBonds = first.State()?.CBNFNNLDMML;
         var secondBonds = second.State()?.CBNFNNLDMML;
@@ -625,18 +625,74 @@ internal sealed class BondInterop
             return false;
         }
 
-        var bonded = Math.Max(firstValue, secondValue);
+        // The player path keeps the high ceremony value (800 on the
+        // known-good player pair). The NPC path keeps the value Apply
+        // wrote: native NPC sworn pairs carry 100 and render once in the
+        // connections panel, while 800 makes the panel add a best-friend
+        // entry beside the sworn one when it recomputes on navigation.
+        var bonded = promoteLevel
+            ? Math.Max(800, Math.Max(firstValue, secondValue))
+            : Math.Max(firstValue, secondValue);
         firstBonds[second.NativeId()] = bonded;
         secondBonds[first.NativeId()] = bonded;
-        PromoteLevel(first, second.NativeId());
-        PromoteLevel(second, first.NativeId());
-        SetBrotherCategory(first);
-        SetBrotherCategory(second);
+        // The connections panel resolves each hero's relation sections
+        // through per-kind tier tables (ILJFHKOMGJA scores / BGJEFHOKDCC
+        // definition indexes into the BFJLNLIMPPN tier registry).
+        // Native sworn pairs sit in tier 6 (score >= 8000) in slot 1;
+        // without the stamp a bridge-created pair stays in tier 5 there
+        // and the panel lists the partner again under the tier-5 label.
+        try
+        {
+            SetSwornTier(first);
+            SetSwornTier(second);
+        }
+        catch
+        {
+            // Diagnostic-grade best effort: the bond dicts above are the
+            // authoritative write; tier tables only affect panel labels.
+        }
+        // Promotion is player-path only: creating a level-5 entry for an
+        // NPC pair makes the native connections panel list the partner a
+        // second time as Best Friend (native metadata sworn pairs carry
+        // no level entry and render once).
+        if (promoteLevel)
+        {
+            PromoteLevel(first, second.NativeId());
+            PromoteLevel(second, first.NativeId());
+        }
         log?.Invoke($"BondInterop.NormalizeSworn {first.NativeId()}<->{second.NativeId()}: " +
             $"bond {firstValue}/{secondValue}->{bonded}/{bonded}, " +
-            $"level {LevelOf(first, second.NativeId())}/{LevelOf(second, first.NativeId())}.");
+            $"level {LevelOf(first, second.NativeId())}/{LevelOf(second, first.NativeId())}, " +
+            $"favor {first.Favor(second.NativeId())}/{second.Favor(first.NativeId())}.");
         SwornBondSaveInterop.TrackPair(first.NativeId(), second.NativeId());
         return true;
+    }
+
+    // Priority Spouse > Lover > Sworn: a stale sworn entry must not survive
+    // a spouse/lover bond between the same pair (the panel then lists the
+    // partner twice, once per bond). Removal is best-effort per direction.
+    public void ClearSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
+    {
+        var removed = false;
+        try { removed |= first.State()?.CBNFNNLDMML?.Remove(second.NativeId()) == true; }
+        catch (Exception) { }
+        try { removed |= second.State()?.CBNFNNLDMML?.Remove(first.NativeId()) == true; }
+        catch (Exception) { }
+        if (removed)
+            log?.Invoke($"BondInterop.ClearSworn {first.NativeId()}<->{second.NativeId()}: removed stale sworn entries.");
+    }
+
+    private static void SetSwornTier(HeroRecord hero)
+    {
+        var state = hero.State();
+        if (state == null)
+            return;
+        var definitions = state.BGJEFHOKDCC;
+        if (definitions != null && definitions.Length > 1)
+            definitions[1] = 6;
+        var scores = state.ILJFHKOMGJA;
+        if (scores != null && scores.Length > 1 && scores[1] < 8000)
+            scores[1] = 8000;
     }
 
     private static int? LevelOf(HeroRecord hero, string otherId) =>
@@ -675,6 +731,10 @@ internal sealed class BondInterop
     public bool AreSpouses(HeroRecord first, HeroRecord second) =>
         Read(first, null).GetValueOrDefault(second.NativeId()) == HeroRelationType.SPOUSE ||
         Read(second, null).GetValueOrDefault(first.NativeId()) == HeroRelationType.SPOUSE;
+
+    public bool AreLovers(HeroRecord first, HeroRecord second) =>
+        Read(first, null).GetValueOrDefault(second.NativeId()) == HeroRelationType.LOVER ||
+        Read(second, null).GetValueOrDefault(first.NativeId()) == HeroRelationType.LOVER;
 
     private static void AddState(NativeList list, string id)
     {
