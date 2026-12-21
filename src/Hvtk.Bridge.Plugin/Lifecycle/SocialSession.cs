@@ -44,9 +44,12 @@ public sealed class SocialSession
     public PromptPlayerChoice? PendingChoice() => world.PendingCommands().OfType<PromptPlayerChoice>()
         .FirstOrDefault(prompt => prompt.Choices.Count > 0);
 
+    public bool HasPendingChoice(string commandId) =>
+        active && world.PendingCommands().OfType<PromptPlayerChoice>()
+            .Any(command => command.CommandId == commandId);
+
     public bool SubmitChoice(PromptPlayerChoice prompt, int index) =>
-        CanPresent && index >= 0 && index < prompt.Choices.Count &&
-        world.PendingCommands().OfType<PromptPlayerChoice>().Any(command => command.CommandId == prompt.CommandId) &&
+        index >= 0 && index < prompt.Choices.Count && HasPendingChoice(prompt.CommandId) &&
         WorldInterop.Date() is { } date && world.Enqueue(new PlayerDecision(prompt.CommandId, index, date));
 
     public static string Render(LocalizedText text) => NotificationRenderer.Render(text);

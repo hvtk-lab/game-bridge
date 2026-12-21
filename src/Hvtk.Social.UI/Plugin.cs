@@ -30,6 +30,7 @@ public sealed class Plugin : BasePlugin
     private SocialSession? session;
     private SocialWindow? window;
     private object? popup;
+    private string? popupCommandId;
     private object? managerWindow;
     private long nextPromptCheck;
     private string? lastError;
@@ -103,8 +104,11 @@ public sealed class Plugin : BasePlugin
 
             if (window?.Update() == false)
                 window = null;
+            if (popupCommandId is { } commandId && !active.HasPendingChoice(commandId))
+                ClosePopup();
+
             var now = Environment.TickCount64;
-            if (now >= nextPromptCheck && ChoiceWindow.Current == null)
+            if (now >= nextPromptCheck && popupCommandId == null && ChoiceWindow.Current == null)
             {
                 nextPromptCheck = now + 100;
                 if (active.PendingChoice() is { } choice)
@@ -140,13 +144,25 @@ public sealed class Plugin : BasePlugin
         ResolveLanguage();
         string? FindName(string id) => active.Roster.FirstOrDefault(entry => entry.Hero.HeroId == id).Hero?.Name;
         popup = ChoiceWindow.Open(language.RenderPrompt(choice.Title, FindName), language.RenderPrompt(choice.Description, FindName), choice.Choices.Count);
+        popupCommandId = choice.CommandId;
+        Log.LogInfo($"Opened social choice {choice.CommandId} ({choice.Title.TemplateKey}).");
         for (var i = 0; i < choice.Choices.Count; i++)
         {
             var index = i;
             ChoiceWindow.AddButton(popup, language.RenderPrompt(choice.Choices[i], FindName), i, () =>
             {
+                if (popupCommandId != choice.CommandId)
+                    return;
+
                 if (active.SubmitChoice(choice, index))
+                {
+                    Log.LogInfo($"Queued social choice {choice.CommandId} ({choice.Title.TemplateKey}), option {index}.");
                     ClosePopup();
+                }
+                else
+                {
+                    Log.LogWarning($"Could not queue social choice {choice.CommandId} ({choice.Title.TemplateKey}), option {index}.");
+                }
             });
         }
     }
@@ -182,9 +198,10 @@ public sealed class Plugin : BasePlugin
 
     private void ClosePopup()
     {
-        if (popup != null && ChoiceWindow.Current == popup)
+        if (popup != null && (ChoiceWindow.Current is not { } current || current == popup))
             ChoiceWindow.Close(popup);
         popup = null;
+        popupCommandId = null;
     }
 
     private bool ModifierHeld() => socialConfig.Modifier.Value switch

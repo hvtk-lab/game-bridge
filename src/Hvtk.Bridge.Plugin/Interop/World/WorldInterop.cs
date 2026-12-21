@@ -216,6 +216,17 @@ internal sealed class WorldInterop
                         return true;
                     });
             }
+            if (normalized is HeroRelationType.LOVER or HeroRelationType.SPOUSE)
+            {
+                var playerHero = Player!.Native;
+                return PlayerRomanceBondInterop.Apply(commandId, npcId, normalized, npcHasSpouse,
+                    Date()?.GameDay ?? -1,
+                    () => normalized == HeroRelationType.SPOUSE
+                        ? bonds.AreSpouses(playerHero, npc) || HeroInterop.IsNativePlayerSpouse(npcId)
+                        : bonds.AreLovers(playerHero, npc) || bonds.AreSpouses(playerHero, npc) ||
+                            HeroInterop.IsNativePlayerLover(npcId) || HeroInterop.IsNativePlayerSpouse(npcId),
+                    log);
+            }
             return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log);
         }
 
@@ -243,7 +254,11 @@ internal sealed class WorldInterop
         return true;
     }
 
-    public static void ResetPendingBonds() => PlayerSwornBondInterop.Reset();
+    public static void ResetPendingBonds()
+    {
+        PlayerSwornBondInterop.Reset();
+        PlayerRomanceBondInterop.Reset();
+    }
 
     public static void ShowToast(string message) =>
         JGPEBEJLCDM.JHHJANLFFIO(message, 4.5f, false, false, false);

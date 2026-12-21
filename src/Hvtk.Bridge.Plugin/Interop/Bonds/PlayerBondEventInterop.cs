@@ -19,6 +19,7 @@ internal static class PlayerBondEventInterop
     // Vanilla GlobalUpdateCtrl.Update only checks the running flag + event queue before dispatching.
     public static bool CanTrigger() =>
         WorldInterop.CanShowSocialUi()
+        && !NoUIConversationCtrl.m_isOpen
         && !VanillaEventRunning
         && VanillaEventQueueCount == 0;
 
@@ -38,6 +39,16 @@ internal static class PlayerBondEventInterop
         Action<string>? log = null)
     {
         var eventIds = PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse);
+        return EnqueueEvents(npcId, relationType, npcHasSpouse, eventIds, log);
+    }
+
+    private static bool EnqueueEvents(
+        string npcId,
+        HeroRelationType relationType,
+        bool npcHasSpouse,
+        IReadOnlyList<string> eventIds,
+        Action<string>? log)
+    {
         if (eventIds.Count == 0)
             return true;
 

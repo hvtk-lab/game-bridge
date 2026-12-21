@@ -48,6 +48,7 @@ internal static class GameVersionInterop
         if (IsSupported())
         {
             PlayerSwornBondInterop.Install(harmony, log);
+            PlayerRomanceHooks.Install(harmony, log);
             SwornBondSaveInterop.Install(harmony, log);
         }
 
@@ -87,6 +88,7 @@ internal static class GameVersionInterop
         loaded = null;
         report = null;
         PlayerSwornBondInterop.Reset();
+        PlayerRomanceBondInterop.Reset();
         SwornBondSaveInterop.Reset();
         LastHookHealth = HookHealthSummary.Empty;
         harmony.UnpatchSelf();

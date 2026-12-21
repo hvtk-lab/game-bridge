@@ -37,7 +37,33 @@ public sealed class PlayerBondEventCatalogTests
     {
         Assert.Equal(new[] { "1888805", "1897805", "1901005" },
             PlayerBondEventCatalog.SelectEventIds(HeroRelationType.SPOUSE, npcHasSpouse: false));
+    }
 
+    [Fact]
+    public void RomanceMissionsMatchVanillaWeddingMissions()
+    {
+        Assert.Equal("1000105", PlayerBondEventCatalog.WeddingPrepMissionId);
+        Assert.Equal("1000405", PlayerBondEventCatalog.WeddingHoldMissionId);
+        Assert.Equal("10147705", PlayerBondEventCatalog.WeddingConversationId);
+        Assert.Equal(new[] { "1000105", "1000405" }, PlayerBondEventCatalog.RomanceMissionIds);
+    }
+
+    [Theory]
+    [InlineData(HeroRelationType.SWORN_SIBLING, "Brother")]
+    [InlineData(HeroRelationType.SWORN_BOND, "Brother")]
+    [InlineData(HeroRelationType.SPOUSE, "Couple")]
+    [InlineData(HeroRelationType.LOVER, "Lover")]
+    public void StageNameForMilestoneRelations(HeroRelationType relationType, string stage)
+    {
+        Assert.Equal(stage, PlayerBondEventCatalog.StageNameFor(relationType));
+    }
+
+    [Theory]
+    [InlineData(HeroRelationType.STRANGER)]
+    [InlineData(HeroRelationType.FRIEND)]
+    public void StageNameForNonMilestoneRelationsIsNull(HeroRelationType relationType)
+    {
+        Assert.Null(PlayerBondEventCatalog.StageNameFor(relationType));
     }
 
     [Theory]
