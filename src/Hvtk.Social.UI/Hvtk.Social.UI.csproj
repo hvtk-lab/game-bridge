@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>10</LangVersion>
+    <GameRoot Condition="'$(GameRoot)' == ''">$(HVTK_GAME_ROOT)</GameRoot>
+    <VersionPrefix Condition="'$(VersionPrefix)' == ''">1.3.0</VersionPrefix>
+  </PropertyGroup>
+  <Target Name="GenerateBridgeVersion" BeforeTargets="CoreCompile">
+    <WriteLinesToFile File="$(IntermediateOutputPath)BridgeBuild.g.cs"
+                      Lines='namespace Hvtk.Social.UI { internal static class BridgeBuild { internal const string Version = "$(VersionPrefix)"%3B } }'
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)BridgeBuild.g.cs" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="Locales/*.json" />
+    <ProjectReference Include="../Hvtk.Bridge.Plugin/Hvtk.Bridge.Plugin.csproj" />
+    <ProjectReference Include="../Hvtk.Sidecar.Host/Hvtk.Sidecar.Host.csproj" />
+    <Reference Include="$(GameRoot)/BepInEx/core/BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/core/BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/core/0Harmony.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/core/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="$(GameRoot)/BepInEx/interop/UnityEngine.UIModule.dll" Private="false" />
+  </ItemGroup>
+</Project>

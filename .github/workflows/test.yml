@@ -1,0 +1,38 @@
+name: Bridge contract tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  attestations: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require plugin version bump for shipped changes
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        # Compare against main (the release baseline), not the PR base
+        # branch: stacked PRs inherit the base PR's version bump.
+        run: ./release/Check-VersionBump.ps1 -BaseRef "origin/main"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Download and verify Contract fixtures and Server ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./release/Get-WorkshopInputs.ps1 -Destination "$env:RUNNER_TEMP/inputs"
+      - name: Test Bridge against published fixtures
+        shell: pwsh
+        run: |
+          $verified = ./release/Expand-WorkshopInputs.ps1 -InputDirectory "$env:RUNNER_TEMP/inputs"
+          dotnet test tests/Hvtk.Bridge.Tests "-p:ContractFixtures=$($verified.Fixtures)"

@@ -1,0 +1,26 @@
+using System.Text.Json;
+
+namespace Hvtk.Bridge.Wire;
+
+public abstract record ServerCommand(string CommandId);
+public sealed record AdjustRelationMetrics : ServerCommand
+{
+    public AdjustRelationMetrics(string commandId, HeroPair pair, RelationMetrics? delta = null) : base(commandId)
+    {
+        Pair = pair;
+        Delta = delta ?? new RelationMetrics();
+    }
+
+    public HeroPair Pair { get; init; }
+    public RelationMetrics Delta { get; init; }
+}
+public sealed record SetRelation(string CommandId, HeroPair Pair, HeroRelationType RelationType) : ServerCommand(CommandId);
+public sealed record ShowNotification(
+    string CommandId, LocalizedText Title, LocalizedText Message, NotificationImportance Importance = NotificationImportance.DEFAULT,
+    string? SubjectHeroId = null) : ServerCommand(CommandId);
+public sealed record PromptPlayerChoice(
+    string CommandId, LocalizedText Title, LocalizedText Description, IReadOnlyList<LocalizedText> Choices) : ServerCommand(CommandId);
+public sealed record UnknownCommand(string CommandId, string Type, JsonElement Payload) : ServerCommand(CommandId);
+public sealed record CommandBatch(string CampaignKey, IReadOnlyList<ServerCommand> Commands, int SchemaVersion = 1);
+public sealed record CommandAck(
+    string CampaignKey, IReadOnlyList<string> CommandIds, long? SessionEpoch = null, int? AppliedGameDay = null, int SchemaVersion = 1);
