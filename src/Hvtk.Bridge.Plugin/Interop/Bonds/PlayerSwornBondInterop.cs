@@ -1,15 +1,17 @@
 using BepInEx.Logging;
 using HarmonyLib;
 using NativeHeroIds = Il2CppSystem.Collections.Generic.List<string>;
+using Hvtk.Bridge.Game.Interop.World;
+
+using GameEventDispatcher = PHGCCAEHCHB;
+using NativeGameEvent = KGBFGEDMIEI;
+using GameEventKind = ICOAFCDEMMP;
+using HeroRecord = COAEICEFHJA;
 
 namespace Hvtk.Bridge.Game.Interop.Bonds;
 
 internal static class PlayerSwornBondInterop
 {
-    private const string CeremonyEvent = "1915805";
-    private const string CeremonyMission = "1000705";
-    private const string CeremonyConversation = "10149405";
-
     private sealed class Ceremony
     {
         public Ceremony(string commandId, string npcId)
@@ -34,8 +36,8 @@ internal static class PlayerSwornBondInterop
         log = logger;
         try
         {
-            Patch(typeof(PHGCCAEHCHB), nameof(PHGCCAEHCHB.GINGEDNDBLF),
-                new[] { typeof(KGBFGEDMIEI) }, nameof(Dispatching), prefix: true);
+            Patch(typeof(GameEventDispatcher), nameof(GameEventDispatcher.GINGEDNDBLF),
+                new[] { typeof(NativeGameEvent) }, nameof(Dispatching), prefix: true);
             Patch(typeof(GPMDEKDINCE), nameof(GPMDEKDINCE.LCBAGHMAJOM),
                 new[] { typeof(GPMDEKDINCE), typeof(bool) }, nameof(BindParticipant), prefix: true);
             Patch(typeof(ConversationCtrl), nameof(ConversationCtrl.PKPDJBHGFGM),
@@ -91,17 +93,17 @@ internal static class PlayerSwornBondInterop
 
     public static void Reset() => pending = null;
 
-    private static void Dispatching(KGBFGEDMIEI __0)
+    private static void Dispatching(NativeGameEvent __0)
     {
-        if (pending is { } ceremony && __0.GNBJMIDPNMF == CeremonyEvent &&
-            __0.HEAHBKAPAJH == ICOAFCDEMMP.Mission && __0.AJHILBJPAIA == CeremonyMission)
+        if (pending is { } ceremony && __0.GNBJMIDPNMF == PlayerBondEventCatalog.SwornCeremonyEventId &&
+            __0.HEAHBKAPAJH == GameEventKind.Mission && __0.AJHILBJPAIA == PlayerBondEventCatalog.SwornCeremonyMissionId)
             ceremony.Dispatched = true;
     }
 
     private static void BindParticipant(GPMDEKDINCE __0)
     {
         if (pending is not { Dispatched: true } ceremony ||
-            __0.LOCMDHBKDNG != ICOAFCDEMMP.Mission || __0.AJHILBJPAIA != CeremonyMission)
+            __0.LOCMDHBKDNG != GameEventKind.Mission || __0.AJHILBJPAIA != PlayerBondEventCatalog.SwornCeremonyMissionId)
             return;
 
         var ids = __0.DLMCNMFMEKC;
@@ -119,14 +121,14 @@ internal static class PlayerSwornBondInterop
         log?.LogInfo($"Sworn ceremony bound participant 0 to {ceremony.NpcId}.");
     }
 
-    private static void Resolved(ConversationCtrl __instance, COAEICEFHJA? __result)
+    private static void Resolved(ConversationCtrl __instance, HeroRecord? __result)
     {
         if (pending is not { Dispatched: true } ceremony ||
-            __instance.m_conversationID != CeremonyConversation ||
+            __instance.m_conversationID != PlayerBondEventCatalog.SwornCeremonyConversationId ||
             __instance.JPCDDKBJJPB is not { NNGAAODNMHN: 3, JNBPJIFKOCO: 0 })
             return;
 
-        var actual = __result?.GNBJMIDPNMF;
+        var actual = __result?.NativeId();
         if (actual == null)
             return;
         if (actual != ceremony.NpcId)

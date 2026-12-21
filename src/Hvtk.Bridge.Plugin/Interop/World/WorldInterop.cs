@@ -2,6 +2,10 @@ using Hvtk.Bridge.Wire;
 using Hvtk.Bridge.Game.Interop.Bonds;
 using Hvtk.Bridge.Game.Interop.Runtime;
 
+using HeroRecord = COAEICEFHJA;
+using NativeWorldState = FDJBDOAONLG;
+using GameDataTables = OOAOLFDEOIM;
+
 namespace Hvtk.Bridge.Game.Interop.World;
 
 internal sealed class WorldInterop
@@ -17,14 +21,14 @@ internal sealed class WorldInterop
         Heroes = new HeroInterop(metadata, bonds);
     }
 
-    public static PlayerHandle? Player => FDJBDOAONLG.MLPIBOOODNN is { } hero ? new PlayerHandle(hero) : null;
-    public static bool HasRoster => OOAOLFDEOIM.DBFAOPOHEEP != null;
+    public static PlayerHandle? Player => NativeWorldState.MLPIBOOODNN is { } hero ? new PlayerHandle(hero) : null;
+    public static bool HasRoster => GameDataTables.DBFAOPOHEEP != null;
 
     public static GameDate? Date()
     {
-        var year = FDJBDOAONLG.BPKIPEOHPLF();
-        var month = FDJBDOAONLG.JMBMOLPLHEE();
-        var day = FDJBDOAONLG.HEFHGCJOGCE();
+        var year = NativeWorldState.BPKIPEOHPLF();
+        var month = NativeWorldState.JMBMOLPLHEE();
+        var day = NativeWorldState.HEFHGCJOGCE();
         return year > 0 && month is >= 1 and <= 12 && day is >= 1 and <= 31 ? new GameDate(year, month, day) : null;
     }
 
@@ -52,15 +56,15 @@ internal sealed class WorldInterop
         return new CampaignRef(id, scenario, Heroes.Name(player.Native), birthYear.Value, EmptyAsNull(branch));
     }
 
-    private static string? ScenarioId() => EmptyAsNull(FDJBDOAONLG.MAFILNACDDD?.ICNMNMIAOIJ?.GNBJMIDPNMF);
+    private static string? ScenarioId() => EmptyAsNull(NativeWorldState.MAFILNACDDD?.ICNMNMIAOIJ?.GNBJMIDPNMF);
 
-    public static COAEICEFHJA? FindHero(string id) =>
-        OOAOLFDEOIM.DBFAOPOHEEP is { } heroes && heroes.TryGetValue(id, out var hero) ? hero : null;
+    public static HeroRecord? FindHero(string id) =>
+        GameDataTables.DBFAOPOHEEP is { } heroes && heroes.TryGetValue(id, out var hero) ? hero : null;
 
     public static List<string> RosterIds()
     {
         var ids = new List<string>();
-        if (OOAOLFDEOIM.DBFAOPOHEEP is not { } heroes)
+        if (GameDataTables.DBFAOPOHEEP is not { } heroes)
             return ids;
         foreach (var entry in heroes)
             if (!string.IsNullOrWhiteSpace(entry.Key))
@@ -148,7 +152,7 @@ internal sealed class WorldInterop
     }
 
     public static bool CanShowSocialUi() =>
-        FDJBDOAONLG.MLPIBOOODNN != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
+        NativeWorldState.MLPIBOOODNN != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
 
     private static string? EmptyAsNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -158,7 +162,7 @@ internal sealed class WorldInterop
     public static bool ApplyMetrics(string partner, string player, RelationMetrics delta)
     {
         var npc = FindHero(partner);
-        if (npc?.AMPFPDCFKML == null)
+        if (npc?.State() == null)
             return false;
         HeroInterop.Apply(npc, player, delta);
         return true;
@@ -179,7 +183,7 @@ internal sealed class WorldInterop
         {
             var npcId = string.Equals(firstId, playerId, StringComparison.Ordinal) ? secondId : firstId;
             var npc = FindHero(npcId);
-            if (npc?.AMPFPDCFKML == null)
+            if (npc?.State() == null)
                 return false;
             var npcHasSpouse = bonds.HasAnySpouse(npc);
             if (normalized == HeroRelationType.SWORN_SIBLING)
@@ -192,8 +196,8 @@ internal sealed class WorldInterop
                 var player = Player!.Native;
                 return PlayerSwornBondInterop.Apply(commandId, npcId,
                     () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log),
-                    () => player.AMPFPDCFKML?.CBNFNNLDMML?.ContainsKey(npcId) == true &&
-                        npc.AMPFPDCFKML.CBNFNNLDMML?.ContainsKey(playerId) == true,
+                    () => player.State()?.CBNFNNLDMML?.ContainsKey(npcId) == true &&
+                        npc.State().CBNFNNLDMML?.ContainsKey(playerId) == true,
                     () => bonds.Apply(player, npc, normalized, log) && bonds.NormalizeSworn(player, npc, log));
             }
             return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log);
@@ -204,7 +208,7 @@ internal sealed class WorldInterop
 
         var first = FindHero(firstId);
         var second = FindHero(secondId);
-        if (first?.AMPFPDCFKML == null || second?.AMPFPDCFKML == null)
+        if (first?.State() == null || second?.State() == null)
             return false;
         if (normalized == HeroRelationType.SWORN_SIBLING && bonds.AreSpouses(first, second))
         {

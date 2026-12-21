@@ -4,6 +4,10 @@ namespace Hvtk.Bridge.Game.Interop.Bonds;
 
 public static class PlayerBondEventCatalog
 {
+    public const string SwornCeremonyEventId = "1915805";
+    public const string SwornCeremonyMissionId = "1000705";
+    public const string SwornCeremonyConversationId = "10149405";
+
     public static readonly IReadOnlyList<string> SwornEventIds = new[]
     {
         "1612805", "1916305", "1920205",
