@@ -203,7 +203,7 @@ internal sealed class WorldInterop
             return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log);
         }
 
-        if (normalized is not (HeroRelationType.SWORN_SIBLING or HeroRelationType.SPOUSE))
+        if (normalized is not (HeroRelationType.SWORN_SIBLING or HeroRelationType.SPOUSE or HeroRelationType.LOVER))
             return true;
 
         var first = FindHero(firstId);
