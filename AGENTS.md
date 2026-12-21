@@ -13,6 +13,7 @@
 - **`Hvtk.Social.UI`** is the single `[BepInPlugin]` entry-point (so TKManager F10 displays one version) and bootstraps **`Hvtk.Sidecar.Host`** and **`Hvtk.Bridge.Plugin`** (`Social.UI` talks to Bridge only through `SocialSession` / `Plugin.ActiveSocialSession`, with zero `Assembly-CSharp.dll` dependency).
 - **Thin Bridge Boundary**: keep `game-bridge` limited to IL2CPP interop, sidecar supervision, async HTTP transport, and thin UI/locale rendering of `hero-ai-contract` DTOs. Put all new domain rules, scoring, filtering, ranking, and view-model aggregation in `hero-ai-server`, and wire shapes/shared vocabulary in `hero-ai-contract`.
 - Keep BepInEx plugin GUIDs, wire JSON (`fixtures/v1`), and Steam Workshop packaging free of test/Roslyn assemblies; all boundaries are enforced by Roslyn + `.csproj` XML tests in `tests/Hvtk.Bridge.Tests/Architecture/`.
+- **Plugin version bumps ride release-pin changes only**: a PR that touches `release/inputs.json` (server/contract pins) must bump `VersionPrefix` in `src/Hvtk.Social.UI/Hvtk.Social.UI.csproj` in the same PR (patch for pin updates, minor when the stacked bridge changes are substantial). Changes under `src/**` alone do not bump: `release/Build-Workshop.ps1` overrides the version from the Workshop tag at publish time and Cecil-verifies the attribute, so the tag must be ≥ the in-repo default. CI enforces the pin-gated bump via `release/Check-VersionBump.ps1` (Bridge contract tests workflow); never leave the default at `0.0.0`.
 
 ## 3. Build & Verification Commands
 ```powershell
