@@ -668,6 +668,20 @@ internal sealed class BondInterop
         return true;
     }
 
+    // Priority Spouse > Lover > Sworn: a stale sworn entry must not survive
+    // a spouse/lover bond between the same pair (the panel then lists the
+    // partner twice, once per bond). Removal is best-effort per direction.
+    public void ClearSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
+    {
+        var removed = false;
+        try { removed |= first.State()?.CBNFNNLDMML?.Remove(second.NativeId()) == true; }
+        catch (Exception) { }
+        try { removed |= second.State()?.CBNFNNLDMML?.Remove(first.NativeId()) == true; }
+        catch (Exception) { }
+        if (removed)
+            log?.Invoke($"BondInterop.ClearSworn {first.NativeId()}<->{second.NativeId()}: removed stale sworn entries.");
+    }
+
     private static void SetSwornTier(HeroRecord hero)
     {
         var state = hero.State();
@@ -718,6 +732,9 @@ internal sealed class BondInterop
         Read(first, null).GetValueOrDefault(second.NativeId()) == HeroRelationType.SPOUSE ||
         Read(second, null).GetValueOrDefault(first.NativeId()) == HeroRelationType.SPOUSE;
 
+    public bool AreLovers(HeroRecord first, HeroRecord second) =>
+        Read(first, null).GetValueOrDefault(second.NativeId()) == HeroRelationType.LOVER ||
+        Read(second, null).GetValueOrDefault(first.NativeId()) == HeroRelationType.LOVER;
 
     private static void AddState(NativeList list, string id)
     {
