@@ -188,6 +188,11 @@ internal sealed class WorldInterop
             var npcHasSpouse = bonds.HasAnySpouse(npc);
             if (normalized == HeroRelationType.SWORN_SIBLING)
             {
+                if (HeroInterop.IsNativePlayerSpouse(npcId) || HeroInterop.IsNativePlayerLover(npcId))
+                {
+                    log?.Invoke($"Blocked SWORN_SIBLING for {npcId}: native player spouse or lover.");
+                    return true;
+                }
                 var player = Player!.Native;
                 return PlayerSwornBondInterop.Apply(commandId, npcId,
                     () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log),
@@ -205,6 +210,11 @@ internal sealed class WorldInterop
         var second = FindHero(secondId);
         if (first?.State() == null || second?.State() == null)
             return false;
+        if (normalized == HeroRelationType.SWORN_SIBLING && bonds.AreSpouses(first, second))
+        {
+            log?.Invoke($"Blocked SWORN_SIBLING for {firstId}<->{secondId}: native spouses.");
+            return true;
+        }
         if (!bonds.Apply(first, second, normalized, log))
             throw new InvalidOperationException($"Persistent {normalized} bindings could not be verified.");
         return true;
