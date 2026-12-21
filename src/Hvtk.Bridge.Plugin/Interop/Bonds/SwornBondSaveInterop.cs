@@ -152,6 +152,21 @@ internal static class SwornBondSaveInterop
 
     private static string FormatLevel(int? level) => level?.ToString() ?? "<none>";
 
+    // Level promotion is player-path only: a level-5 entry between two NPCs
+    // makes the native panel render the partner a second time (Best Friend
+    // beside Sworn Bond). NPC pairs get any stale entry cleared instead.
+    private static bool InvolvesPlayer(string firstId, string secondId)
+    {
+        var playerId = WorldInterop.Player?.Id;
+        return playerId != null && (firstId == playerId || secondId == playerId);
+    }
+
+    private static void ClearLevel(HeroRecord hero, string otherId)
+    {
+        try { hero.State()?.CDGIJNJECOF?.Remove(otherId); }
+        catch (Exception) { }
+    }
+
     private static string BondValueOf(HeroRecord? hero, string otherId) =>
         hero?.State()?.CBNFNNLDMML?.TryGetValue(otherId, out var value) == true ? value.ToString() : "<none>";
 
@@ -203,8 +218,16 @@ internal static class SwornBondSaveInterop
         if (partner != null)
         {
             NormalizeBond(__instance, partner);
-            PromoteLevel(__instance, __0);
-            PromoteLevel(partner, selfId);
+            if (InvolvesPlayer(selfId, __0))
+            {
+                PromoteLevel(__instance, __0);
+                PromoteLevel(partner, selfId);
+            }
+            else
+            {
+                ClearLevel(__instance, __0);
+                ClearLevel(partner, selfId);
+            }
         }
         var favor = 0;
         try { favor = __instance.Favor(__0); } catch (Exception) { }
@@ -240,8 +263,16 @@ internal static class SwornBondSaveInterop
             if (candidate != null)
             {
                 NormalizeBond(hero, candidate);
-                PromoteLevel(hero, other);
-                PromoteLevel(candidate, heroId);
+                if (InvolvesPlayer(heroId, other))
+                {
+                    PromoteLevel(hero, other);
+                    PromoteLevel(candidate, heroId);
+                }
+                else
+                {
+                    ClearLevel(hero, other);
+                    ClearLevel(candidate, heroId);
+                }
             }
             var relations = UI_HeroInfoUI.m_listRelationHero;
             var labels = UI_HeroInfoUI.m_listRelationHeroStr;
