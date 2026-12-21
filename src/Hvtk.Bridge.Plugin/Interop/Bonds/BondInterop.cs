@@ -707,14 +707,16 @@ internal sealed class BondInterop
             levels[otherId] = 5;
     }
 
-    internal static void SetBrotherCategory(HeroRecord hero)
+    internal static void SetBrotherCategory(HeroRecord hero) => SetStageCategory(hero, "Brother");
+
+    internal static void SetStageCategory(HeroRecord hero, string stageName)
     {
         if (hero.NativeId() == WorldInterop.Player?.Id)
             return;
         var property = typeof(HeroRecord).GetProperty("EIFHBOLCBLH");
         if (property == null)
             return;
-        try { property.SetValue(hero, Enum.Parse(property.PropertyType, "Brother")); }
+        try { property.SetValue(hero, Enum.Parse(property.PropertyType, stageName)); }
         catch (Exception) { }
     }
 
