@@ -3,8 +3,8 @@ using Hvtk.Bridge.Game.Interop.Bonds;
 using Hvtk.Bridge.Game.Interop.Runtime;
 
 using HeroRecord = COAEICEFHJA;
-using NativeWorldState = FDJBDOAONLG;
-using GameDataTables = OOAOLFDEOIM;
+using NativeLanguage = JGGHOCOHFOI;
+using static Hvtk.Bridge.Game.Interop.World.NativeWorldBindings;
 
 namespace Hvtk.Bridge.Game.Interop.World;
 
@@ -21,14 +21,14 @@ internal sealed class WorldInterop
         Heroes = new HeroInterop(metadata, bonds);
     }
 
-    public static PlayerHandle? Player => NativeWorldState.MLPIBOOODNN is { } hero ? new PlayerHandle(hero) : null;
-    public static bool HasRoster => GameDataTables.DBFAOPOHEEP != null;
+    public static PlayerHandle? Player => PlayerHero is { } hero ? new PlayerHandle(hero) : null;
+    public static bool HasRoster => HeroRoster != null;
 
     public static GameDate? Date()
     {
-        var year = NativeWorldState.BPKIPEOHPLF();
-        var month = NativeWorldState.JMBMOLPLHEE();
-        var day = NativeWorldState.HEFHGCJOGCE();
+        var year = Year();
+        var month = Month();
+        var day = Day();
         return year > 0 && month is >= 1 and <= 12 && day is >= 1 and <= 31 ? new GameDate(year, month, day) : null;
     }
 
@@ -56,20 +56,20 @@ internal sealed class WorldInterop
         return new CampaignRef(id, scenario, Heroes.Name(player.Native), birthYear.Value, EmptyAsNull(branch));
     }
 
-    private static string? ScenarioId() => EmptyAsNull(NativeWorldState.MAFILNACDDD?.ICNMNMIAOIJ?.GNBJMIDPNMF);
+    private static string? ScenarioId() => EmptyAsNull(ScenarioKey);
 
     public static HeroRecord? FindHero(string id) =>
-        GameDataTables.DBFAOPOHEEP is { } heroes && heroes.TryGetValue(id, out var hero) ? hero : null;
+        HeroRoster is { } heroes && heroes.TryGetValue(id, out var hero) ? hero : null;
 
     public static string? FindCityName(string id) =>
-        AKPDLMELHJO.GLCKKGJNMFO is { } cities && cities.TryGetValue(id, out var city)
-            ? EmptyAsNull(city?.JMJGHPPALCM(false))
+        Cities is { } cities && cities.TryGetValue(id, out var city)
+            ? EmptyAsNull(city?.CityName())
             : null;
 
     public static List<string> RosterIds()
     {
         var ids = new List<string>();
-        if (GameDataTables.DBFAOPOHEEP is not { } heroes)
+        if (HeroRoster is not { } heroes)
             return ids;
         foreach (var entry in heroes)
             if (!string.IsNullOrWhiteSpace(entry.Key))
@@ -123,8 +123,7 @@ internal sealed class WorldInterop
         {
             canShowSocialUi = CanShowSocialUi();
             language = CurrentLanguage;
-            toastBindingReady = typeof(JGPEBEJLCDM).GetMethods()
-                .Any(m => m.Name == nameof(JGPEBEJLCDM.JHHJANLFFIO));
+            toastBindingReady = HasToastMethod();
         }
         catch (Exception ex)
         {
@@ -157,12 +156,12 @@ internal sealed class WorldInterop
     }
 
     public static bool CanShowSocialUi() =>
-        NativeWorldState.MLPIBOOODNN != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
+        PlayerHero != null && !ConversationCtrl.IsOpened() && !De_Controller.m_isInDebate && Wa_Controller.m_warInfo == null;
 
     private static string? EmptyAsNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     public static RelationMetrics? ReadMetrics(string heroId, string playerId) =>
-        FindHero(heroId) is { AMPFPDCFKML: not null } hero ? HeroInterop.Read(hero, playerId) : null;
+        FindHero(heroId) is { } hero && hero.State() is not null ? HeroInterop.Read(hero, playerId) : null;
 
     public static bool ApplyMetrics(string partner, string player, RelationMetrics delta)
     {
@@ -202,8 +201,8 @@ internal sealed class WorldInterop
                 var player = Player!.Native;
                 return PlayerSwornBondInterop.Apply(commandId, npcId,
                     () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log),
-                    () => player.State()?.CBNFNNLDMML?.ContainsKey(npcId) == true &&
-                        npc.State().CBNFNNLDMML?.ContainsKey(playerId) == true,
+                    () => player.State()?.SwornBonds()?.ContainsKey(npcId) == true &&
+                        npc.State().SwornBonds()?.ContainsKey(playerId) == true,
                     () =>
                     {
                         if (!bonds.Apply(player, npc, normalized, log) ||
@@ -261,15 +260,15 @@ internal sealed class WorldInterop
     }
 
     public static void ShowToast(string message) =>
-        JGPEBEJLCDM.JHHJANLFFIO(message, 4.5f, false, false, false);
+        NativeWorldBindings.ShowToast(message);
 
     // UI_SettingUI.DropdownLanguageChange writes the selected native enum here.
-    public static string CurrentLanguage => KOGPOGOOCEH.PEKODDNGKOH switch
+    public static string CurrentLanguage => Language switch
     {
-        JGGHOCOHFOI.Chinese => "zh-Hans",
-        JGGHOCOHFOI.ChineseTc => "zh-Hant",
-        JGGHOCOHFOI.Japanese => "ja",
-        JGGHOCOHFOI.Korean => "ko",
+        NativeLanguage.Chinese => "zh-Hans",
+        NativeLanguage.ChineseTc => "zh-Hant",
+        NativeLanguage.Japanese => "ja",
+        NativeLanguage.Korean => "ko",
         _ => "en",
     };
 }

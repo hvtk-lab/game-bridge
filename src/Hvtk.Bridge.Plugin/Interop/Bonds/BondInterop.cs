@@ -1,6 +1,6 @@
 using Hvtk.Bridge.Wire;
 using System.Reflection;
-using BondEntry = BLMMJJOKCIG;
+using static Hvtk.Bridge.Game.Interop.Bonds.NativeBondEntryBindings;
 using NativeList = Il2CppSystem.Collections.Generic.List<string>;
 using NativeDict = Il2CppSystem.Collections.Generic.Dictionary<string, int>;
 using NativeBondList = Il2CppSystem.Collections.Generic.List<BLMMJJOKCIG>;
@@ -217,7 +217,7 @@ internal sealed class BondInterop
             {
                 if (partnerId == id)
                     continue;
-                if (hero.KKOJJNOMPCC(partnerId) < 0 || hero.KADGIEPFBMH(partnerId))
+                if (hero.SpousePosition(partnerId) < 0 || hero.IsHostileTo(partnerId))
                 {
                     if (seen.Add((id, partnerId)))
                         samples.Add((hero, partnerId, 1));
@@ -305,7 +305,7 @@ internal sealed class BondInterop
                 samples.Add(sample);
             }
             if (!string.IsNullOrWhiteSpace(heroId) &&
-                WorldInterop.FindHero(sample.Partner) is { AMPFPDCFKML: not null } partnerHero &&
+                WorldInterop.FindHero(sample.Partner) is { } partnerHero && partnerHero.State() is not null &&
                 IsBrothership(partnerHero, heroId) &&
                 seen.Add((sample.Partner, heroId)))
             {
@@ -336,7 +336,7 @@ internal sealed class BondInterop
                 if (seen.Add((id, partnerId)))
                     samples.Add((hero, partnerId));
                 if (samples.Count < MaxSamples &&
-                    WorldInterop.FindHero(partnerId) is { AMPFPDCFKML: not null } partnerHero &&
+                    WorldInterop.FindHero(partnerId) is { } partnerHero && partnerHero.State() is not null &&
                     IsBrothership(partnerHero, id) &&
                     seen.Add((partnerId, id)))
                 {
@@ -380,7 +380,7 @@ internal sealed class BondInterop
             if (seen.Add((player.Id, id)))
                 samples.Add((player.Native, id));
             if (samples.Count < SpouseMaxSamples &&
-                WorldInterop.FindHero(id) is { AMPFPDCFKML: not null } spouseHero &&
+                WorldInterop.FindHero(id) is { } spouseHero && spouseHero.State() is not null &&
                 seen.Add((id, player.Id)))
             {
                 samples.Add((spouseHero, player.Id));
@@ -423,8 +423,8 @@ internal sealed class BondInterop
                 list == null || list.Count == 0)
                 continue;
             for (var j = 0; j < list.Count; j++)
-                if (!string.IsNullOrWhiteSpace(list[j]?.GNBJMIDPNMF))
-                    partners.Add(list[j].GNBJMIDPNMF);
+                if (!string.IsNullOrWhiteSpace(list[j]?.PartnerId()))
+                    partners.Add(list[j].PartnerId());
         }
         return partners;
     }
@@ -480,8 +480,8 @@ internal sealed class BondInterop
             }
             if (binding?.Hero?.GetValue(hero) is NativeBondList entries)
                 for (var i = 0; i < entries.Count; i++)
-                    if (!string.IsNullOrWhiteSpace(entries[i]?.GNBJMIDPNMF))
-                        relations[entries[i].GNBJMIDPNMF] = type;
+                    if (!string.IsNullOrWhiteSpace(entries[i]?.PartnerId()))
+                        relations[entries[i].PartnerId()] = type;
         }
 
         // Native derivation: dictionary entry alone reads as Lover, the
@@ -507,8 +507,8 @@ internal sealed class BondInterop
             }
             if (spouses.Hero?.GetValue(hero) is NativeBondList entries)
                 for (var i = 0; i < entries.Count; i++)
-                    if (!string.IsNullOrWhiteSpace(entries[i]?.GNBJMIDPNMF))
-                        relations[entries[i].GNBJMIDPNMF] = HeroRelationType.SPOUSE;
+                    if (!string.IsNullOrWhiteSpace(entries[i]?.PartnerId()))
+                        relations[entries[i].PartnerId()] = HeroRelationType.SPOUSE;
         }
 
         HashSet<string>? StateIds(PropertyInfo? property)
@@ -615,8 +615,8 @@ internal sealed class BondInterop
 
     public bool NormalizeSworn(HeroRecord first, HeroRecord second, Action<string>? log = null, bool promoteLevel = true)
     {
-        var firstBonds = first.State()?.CBNFNNLDMML;
-        var secondBonds = second.State()?.CBNFNNLDMML;
+        var firstBonds = first.State()?.SwornBonds();
+        var secondBonds = second.State()?.SwornBonds();
         if (firstBonds == null || secondBonds == null ||
             !firstBonds.TryGetValue(second.NativeId(), out var firstValue) ||
             !secondBonds.TryGetValue(first.NativeId(), out var secondValue))
@@ -674,9 +674,9 @@ internal sealed class BondInterop
     public void ClearSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
     {
         var removed = false;
-        try { removed |= first.State()?.CBNFNNLDMML?.Remove(second.NativeId()) == true; }
+        try { removed |= first.State()?.SwornBonds()?.Remove(second.NativeId()) == true; }
         catch (Exception) { }
-        try { removed |= second.State()?.CBNFNNLDMML?.Remove(first.NativeId()) == true; }
+        try { removed |= second.State()?.SwornBonds()?.Remove(first.NativeId()) == true; }
         catch (Exception) { }
         if (removed)
             log?.Invoke($"BondInterop.ClearSworn {first.NativeId()}<->{second.NativeId()}: removed stale sworn entries.");
@@ -687,20 +687,20 @@ internal sealed class BondInterop
         var state = hero.State();
         if (state == null)
             return;
-        var definitions = state.BGJEFHOKDCC;
+        var definitions = state.RelationTierDefinitions();
         if (definitions != null && definitions.Length > 1)
             definitions[1] = 6;
-        var scores = state.ILJFHKOMGJA;
+        var scores = state.RelationTierScores();
         if (scores != null && scores.Length > 1 && scores[1] < 8000)
             scores[1] = 8000;
     }
 
     private static int? LevelOf(HeroRecord hero, string otherId) =>
-        hero.State()?.CDGIJNJECOF?.TryGetValue(otherId, out var level) == true ? level : null;
+        hero.State()?.RelationLevels()?.TryGetValue(otherId, out var level) == true ? level : null;
 
     private static void PromoteLevel(HeroRecord hero, string otherId)
     {
-        var levels = hero.State()?.CDGIJNJECOF;
+        var levels = hero.State()?.RelationLevels();
         if (levels == null)
             return;
         if (!levels.TryGetValue(otherId, out var level) || level < 5)
@@ -713,7 +713,7 @@ internal sealed class BondInterop
     {
         if (hero.NativeId() == WorldInterop.Player?.Id)
             return;
-        var property = typeof(HeroRecord).GetProperty("EIFHBOLCBLH");
+        var property = NativeHeroBindings.RelationStageProperty();
         if (property == null)
             return;
         try { property.SetValue(hero, Enum.Parse(property.PropertyType, stageName)); }
@@ -753,13 +753,13 @@ internal sealed class BondInterop
     private static void AddHero(NativeBondList? list, string id)
     {
         if (list != null && !Contains(list, id))
-            list.Add(new BondEntry { GNBJMIDPNMF = id, CCEPLGKOGKF = 1000 });
+            list.Add(CreateBondEntry(id, 1000));
     }
 
     private static bool Contains(NativeBondList list, string id)
     {
         for (var i = 0; i < list.Count; i++)
-            if (list[i]?.GNBJMIDPNMF == id)
+            if (list[i]?.PartnerId() == id)
                 return true;
         return false;
     }

@@ -10,14 +10,14 @@ internal sealed class BattleInterop
     public BattleInterop(NativeBattle battle) => this.battle = battle;
 
     public IntPtr Pointer => battle.Pointer;
-    public int SideCount => Math.Max(battle.CAEGJINKHHG?.Length ?? 0, battle.OPOIPLDFIGC?.Length ?? 0);
-    public string? CityId => battle.OMPCBHNDCGN?.GNBJMIDPNMF;
-    public string CityName => battle.OMPCBHNDCGN?.JMJGHPPALCM(false) ?? "Battlefield";
+    public int SideCount => Math.Max(battle.DeployedTeams()?.Length ?? 0, battle.DirectRosters()?.Length ?? 0);
+    public string? CityId => battle.City()?.CityId();
+    public string CityName => battle.City()?.CityName() ?? "Battlefield";
 
     public IEnumerable<(int Side, HashSet<string> Ids)> Participants()
     {
-        var deployedTeams = battle.CAEGJINKHHG;
-        var directRosters = battle.OPOIPLDFIGC;
+        var deployedTeams = battle.DeployedTeams();
+        var directRosters = battle.DirectRosters();
         var sideCount = SideCount;
         for (var side = 0; side < sideCount; side++)
         {
