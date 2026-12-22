@@ -10,13 +10,36 @@ public sealed class WorldSession
     private readonly HashSet<string> submittedChoices = new();
     private readonly HashSet<string> unavailable = new();
     private IReadOnlyList<ServerCommand> polledCommands = Array.Empty<ServerCommand>();
+    private SessionSyncRequest syncRequest;
 
     internal WorldSession(SessionSyncRequest request)
     {
-        SyncRequest = request;
+        syncRequest = request;
     }
 
-    internal SessionSyncRequest SyncRequest { get; set; }
+    internal SessionSyncRequest SyncRequest
+    {
+        get { lock (gate) return syncRequest; }
+    }
+
+    public void ObserveDate(GameDate date)
+    {
+        lock (gate)
+            AdvanceDate(date);
+    }
+
+    internal void SetEpoch(long epoch)
+    {
+        lock (gate)
+            syncRequest = syncRequest with { SessionEpoch = epoch };
+    }
+
+    private void AdvanceDate(GameDate date)
+    {
+        if (date.GameDay > syncRequest.CurrentDate.GameDay)
+            syncRequest = syncRequest with { CurrentDate = date };
+    }
+
     internal CancellationTokenSource Ended { get; } = new();
     internal string? CampaignKey { get; set; }
     internal long Sequence { get; set; } = 1;
@@ -42,6 +65,8 @@ public sealed class WorldSession
                 outbox.RemoveAt(oldestSnapshot);
             }
             outbox.Add(item);
+            if (item is DayTick tick)
+                AdvanceDate(tick.Date);
             return true;
         }
     }
