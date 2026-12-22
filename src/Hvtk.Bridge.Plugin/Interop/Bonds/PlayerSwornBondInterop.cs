@@ -1,12 +1,12 @@
 using BepInEx.Logging;
 using HarmonyLib;
-using NativeHeroIds = Il2CppSystem.Collections.Generic.List<string>;
 using Hvtk.Bridge.Game.Interop.World;
 
-using GameEventDispatcher = PHGCCAEHCHB;
+using NativeConversation = GPMDEKDINCE;
 using NativeGameEvent = KGBFGEDMIEI;
 using GameEventKind = ICOAFCDEMMP;
 using HeroRecord = COAEICEFHJA;
+using NativeParticipants = Il2CppSystem.Collections.Generic.List<string>;
 
 namespace Hvtk.Bridge.Game.Interop.Bonds;
 
@@ -36,26 +36,16 @@ internal static class PlayerSwornBondInterop
         log = logger;
         try
         {
-            Patch(typeof(GameEventDispatcher), nameof(GameEventDispatcher.GINGEDNDBLF),
-                new[] { typeof(NativeGameEvent) }, nameof(Dispatching), prefix: true);
-            Patch(typeof(GPMDEKDINCE), nameof(GPMDEKDINCE.LCBAGHMAJOM),
-                new[] { typeof(GPMDEKDINCE), typeof(bool) }, nameof(BindParticipant), prefix: true);
-            Patch(typeof(ConversationCtrl), nameof(ConversationCtrl.PKPDJBHGFGM),
-                new[] { typeof(bool) }, nameof(Resolved));
+            var callbacks = typeof(PlayerSwornBondInterop);
+            NativeConversationBindings.DispatchSwornEvent.Patch(harmony, callbacks, prefix: nameof(Dispatching));
+            NativeConversationBindings.ResolveConversationParticipants.Patch(harmony, callbacks, prefix: nameof(BindParticipant));
+            NativeConversationBindings.ResolveConversationSpeaker.Patch(harmony, callbacks, postfix: nameof(Resolved));
             hooksReady = true;
             logger.LogInfo("Player sworn bond ceremony hooks installed.");
         }
         catch (Exception ex)
         {
             logger.LogWarning($"Player sworn bond ceremony hooks unavailable: {ex.Message}");
-        }
-
-        void Patch(Type type, string method, Type[] arguments, string callback, bool prefix = false)
-        {
-            var original = AccessTools.Method(type, method, arguments)
-                ?? throw new MissingMethodException(type.Name, method);
-            var hook = new HarmonyMethod(typeof(PlayerSwornBondInterop), callback);
-            harmony.Patch(original, prefix: prefix ? hook : null, postfix: prefix ? null : hook);
         }
     }
 
@@ -95,29 +85,29 @@ internal static class PlayerSwornBondInterop
 
     private static void Dispatching(NativeGameEvent __0)
     {
-        if (pending is { } ceremony && __0.GNBJMIDPNMF == PlayerBondEventCatalog.SwornCeremonyEventId &&
-            __0.HEAHBKAPAJH == GameEventKind.Mission && __0.AJHILBJPAIA == PlayerBondEventCatalog.SwornCeremonyMissionId)
+        if (pending is { } ceremony && __0.EventId() == PlayerBondEventCatalog.SwornCeremonyEventId &&
+            __0.SourceKind() == GameEventKind.Mission && __0.SourceId() == PlayerBondEventCatalog.SwornCeremonyMissionId)
             ceremony.Dispatched = true;
     }
 
-    private static void BindParticipant(GPMDEKDINCE __0)
+    private static void BindParticipant(NativeConversation __0)
     {
         if (pending is not { Dispatched: true } ceremony ||
-            __0.LOCMDHBKDNG != GameEventKind.Mission || __0.AJHILBJPAIA != PlayerBondEventCatalog.SwornCeremonyMissionId)
+            __0.SourceKind() != GameEventKind.Mission || __0.SourceId() != PlayerBondEventCatalog.SwornCeremonyMissionId)
             return;
 
-        var ids = __0.DLMCNMFMEKC;
+        var ids = __0.Participants();
         if (ids != null && ids.Count > 0 && ids[0] == ceremony.NpcId)
             return;
 
         // The ceremony resolves npcID=3, speakerIndex=0 from this list before using mission fallback.
         // Assign a conversation-local list so a shared mission participant list is never edited.
-        var participants = new NativeHeroIds();
+        var participants = new NativeParticipants();
         participants.Add(ceremony.NpcId);
         if (ids != null)
             for (var index = 1; index < ids.Count; index++)
                 participants.Add(ids[index]);
-        __0.DLMCNMFMEKC = participants;
+        __0.SetParticipants(participants);
         log?.LogInfo($"Sworn ceremony bound participant 0 to {ceremony.NpcId}.");
     }
 
@@ -125,7 +115,7 @@ internal static class PlayerSwornBondInterop
     {
         if (pending is not { Dispatched: true } ceremony ||
             __instance.m_conversationID != PlayerBondEventCatalog.SwornCeremonyConversationId ||
-            __instance.JPCDDKBJJPB is not { NNGAAODNMHN: 3, JNBPJIFKOCO: 0 })
+            __instance.CurrentLine() is not { } line || line.SpeakerRole() != 3 || line.SpeakerIndex() != 0)
             return;
 
         var actual = __result?.NativeId();

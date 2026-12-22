@@ -1,12 +1,10 @@
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
-using UnityEngine.EventSystems;
 using Hvtk.Bridge.Game.Interop.Bonds;
 using Hvtk.Bridge.Game.Interop.Runtime;
 
 using NativeBattle = BKEDHFGELMK;
-using SaveLoadController = PFGMMOAKHML;
 
 namespace Hvtk.Bridge.Game.Interop.World;
 
@@ -29,26 +27,25 @@ internal static class GameVersionInterop
     public static void Install(Harmony harmony, ManualLogSource log, Action onFrame,
         Action<bool> onLoaded, Action<BattleInterop?, int> onBattle)
     {
-        Type[] battleArguments = { typeof(NativeBattle), typeof(int) };
         frame = onFrame;
         loaded = onLoaded;
         report = onBattle;
         var missing = new List<string>();
-        var frameReady = Patch(typeof(EventSystem), "Update", Type.EmptyTypes, nameof(FramePostfix));
+        var frameReady = Patch(NativeVersionHookBindings.FrameUpdate, nameof(FramePostfix));
         var battleHooks = 0;
-        if (Patch(typeof(Wa_Controller), nameof(Wa_Controller.EndWar), new[] { typeof(int) }, nameof(EndWarPrefix), prefix: true))
+        if (Patch(NativeVersionHookBindings.EndWar, nameof(EndWarPrefix), prefix: true))
             battleHooks++;
-        if (Patch(typeof(Wa_BattleFieldCtrl), nameof(Wa_BattleFieldCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix)))
+        if (Patch(NativeVersionHookBindings.BattleFieldEnd, nameof(BattleEndPostfix)))
             battleHooks++;
-        if (Patch(typeof(Wa_BattleFieldRoundCtrl), nameof(Wa_BattleFieldRoundCtrl.SetEndWarInfo), battleArguments, nameof(BattleEndPostfix)))
+        if (Patch(NativeVersionHookBindings.BattleFieldRoundEnd, nameof(BattleEndPostfix)))
             battleHooks++;
-        if (Patch(typeof(NativeBattle), nameof(NativeBattle.OGKPFMILMOF), new[] { typeof(int), typeof(bool) }, nameof(MapBattleEndPrefix), prefix: true))
+        if (Patch(NativeVersionHookBindings.MapBattleEnd, nameof(MapBattleEndPrefix), prefix: true))
             battleHooks++;
-        var loadReady = Patch(typeof(SaveLoadController), nameof(SaveLoadController.EEHOLPAEBDE), new[] { typeof(int) }, nameof(LoadPostfix));
+        var loadReady = Patch(NativeSaveBindings.LoadSlot, nameof(LoadPostfix));
         if (IsSupported())
         {
             PlayerSwornBondInterop.Install(harmony, log);
-            PlayerRomanceHooks.Install(harmony, log);
+            PlayerRomanceBondInterop.Install(harmony, log);
             SwornBondSaveInterop.Install(harmony, log);
         }
 
@@ -65,19 +62,19 @@ internal static class GameVersionInterop
         else
             log.LogWarning($"Social Bridge startup interop degraded: {LastHookHealth.FormatStartupSummary()}");
 
-        bool Patch(Type type, string method, Type[] args, string hook, bool prefix = false)
+        bool Patch(NativeMethodBinding target, string hook, bool prefix = false)
         {
-            var original = AccessTools.Method(type, method, args);
+            var original = target.Resolve();
             if (original == null)
             {
-                missing.Add($"{type.Name}.{method}");
-                log.LogWarning($"Social Bridge hook unavailable: {type.Name}.{method}");
+                missing.Add($"{target.DeclaringType.Name}.{target.MethodName}");
+                log.LogWarning($"Social Bridge hook unavailable: {target.DeclaringType.Name}.{target.MethodName}");
                 return false;
             }
             var callback = new HarmonyMethod(typeof(GameVersionInterop), hook);
             harmony.Patch(original, prefix: prefix ? callback : null, postfix: prefix ? null : callback);
             if (hook is nameof(FramePostfix) or nameof(LoadPostfix))
-                log.LogInfo($"Social Bridge hook installed: {type.Name}.{method}");
+                log.LogInfo($"Social Bridge hook installed: {target.DeclaringType.Name}.{target.MethodName}");
             return true;
         }
     }

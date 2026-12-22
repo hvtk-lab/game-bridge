@@ -1,11 +1,9 @@
 using BepInEx.Logging;
 using HarmonyLib;
-using System.Reflection;
 using Hvtk.Bridge.Game.Interop.World;
 
 using HeroRecord = COAEICEFHJA;
 using NativeRelationKind = NOEGKGAGHIA;
-using SaveLoadController = PFGMMOAKHML;
 
 namespace Hvtk.Bridge.Game.Interop.Bonds;
 
@@ -23,20 +21,18 @@ internal static class SwornBondSaveInterop
         log = logger;
         try
         {
-            var read = AccessTools.Method(typeof(HeroRecord), nameof(HeroRecord.DEACJDKOLPL),
-                new[] { typeof(Il2CppSystem.IO.BinaryReader), typeof(int) });
-            var load = AccessTools.Method(typeof(SaveLoadController), nameof(SaveLoadController.EEHOLPAEBDE), new[] { typeof(int) });
+            var read = NativeSaveBindings.ReadHero.Resolve();
+            var load = NativeSaveBindings.LoadSlot.Resolve();
             if (read == null || load == null)
                 throw new MissingMethodException("Native save readers for sworn bonds");
 
             harmony.Patch(read, postfix: new HarmonyMethod(typeof(SwornBondSaveInterop), nameof(HeroRead)));
             harmony.Patch(load, prefix: new HarmonyMethod(typeof(SwornBondSaveInterop), nameof(BeginLoad)));
 
-            var relations = AccessTools.Method(typeof(UI_HeroInfoUI), nameof(UI_HeroInfoUI.BBHFPHBFBMO), Type.EmptyTypes);
+            var relations = NativeSaveBindings.BuildHeroRelations.Resolve();
             if (relations != null)
                 harmony.Patch(relations, postfix: new HarmonyMethod(typeof(SwornBondSaveInterop), nameof(RelationsBuilt)));
-            var lookup = AccessTools.Method(typeof(HeroRecord), nameof(HeroRecord.AEGOGDEFHJD),
-                new[] { typeof(string), typeof(int).MakeByRefType() });
+            var lookup = NativeSaveBindings.LookUpHeroRelation.Resolve();
             if (lookup != null)
                 harmony.Patch(lookup, postfix: new HarmonyMethod(typeof(SwornBondSaveInterop), nameof(RelationLookup)));
             logger.LogInfo("Sworn bond save reader and reload verification installed.");
@@ -58,7 +54,7 @@ internal static class SwornBondSaveInterop
     {
         var heroId = __instance.NativeId();
         if (records == null || loadSucceeded || string.IsNullOrEmpty(heroId) ||
-            __instance.State()?.CBNFNNLDMML is not { Count: > 0 } bonds)
+            __instance.State()?.SwornBonds() is not { Count: > 0 } bonds)
             return;
         var entries = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var entry in bonds)
@@ -102,7 +98,7 @@ internal static class SwornBondSaveInterop
             foreach (var heroId in ids)
             {
                 var state = WorldInterop.FindHero(heroId)?.State();
-                var sworn = state?.CBNFNNLDMML;
+                var sworn = state?.SwornBonds();
                 if (sworn == null || sworn.Count == 0)
                     continue;
                 var staleSworn = new List<string>();
@@ -114,16 +110,16 @@ internal static class SwornBondSaveInterop
                     // Independent checks: a stale pair can carry both a
                     // spouse-conflicting sworn entry and a duplicate-causing
                     // level entry; clear each on its own merits.
-                    if (st.MMLDBKMOPMP?.ContainsKey(otherId) == true)
+                    if (st.SpouseBonds()?.ContainsKey(otherId) == true)
                         staleSworn.Add(otherId);
                     if (playerId != null && heroId != playerId && otherId != playerId &&
-                        st.CDGIJNJECOF?.ContainsKey(otherId) == true)
+                        st.RelationLevels()?.ContainsKey(otherId) == true)
                         staleLevels.Add(otherId);
                 }
                 foreach (var otherId in staleSworn)
                     try { sworn.Remove(otherId); clearedSworn++; cleared.Add($"{heroId}->{otherId}:sworn"); } catch (Exception) { }
                 foreach (var otherId in staleLevels)
-                    try { st.CDGIJNJECOF?.Remove(otherId); clearedLevels++; cleared.Add($"{heroId}->{otherId}:level"); } catch (Exception) { }
+                    try { st.RelationLevels()?.Remove(otherId); clearedLevels++; cleared.Add($"{heroId}->{otherId}:level"); } catch (Exception) { }
             }
             log?.LogInfo($"Sworn bond sweep: roster={ids.Count}, player={playerId ?? "<none>"}, clearedSworn={clearedSworn}, clearedLevels={clearedLevels}, cleared=[{string.Join(", ", cleared.Take(24))}].");
         }
@@ -142,20 +138,21 @@ internal static class SwornBondSaveInterop
         var playerId = player.NativeId();
         SweepStaleBonds();
         if (!saved.TryGetValue(playerId, out var partners) ||
-            player.State()?.CBNFNNLDMML is not { } playerBonds)
+            player.State()?.SwornBonds() is not { } playerBonds)
         {
             log?.LogInfo($"Sworn bond reload {playerId}: deserialized records={saved.Count}, player entries={partners?.Count ?? 0}.");
             return;
         }
 
-        var rosterPlayerBonds = WorldInterop.FindHero(playerId)?.State()?.CBNFNNLDMML;
+        var rosterPlayerBonds = WorldInterop.FindHero(playerId)?.State()?.SwornBonds();
         foreach (var (partnerId, playerValue) in partners)
         {
             if (!saved.TryGetValue(partnerId, out var reverse) || !reverse.TryGetValue(playerId, out var partnerValue) ||
-                WorldInterop.FindHero(partnerId) is not { AMPFPDCFKML.CBNFNNLDMML: { } } partner)
+                WorldInterop.FindHero(partnerId) is not { } partner ||
+                partner.State()?.SwornBonds() is null)
                 continue;
 
-            var partnerBonds = partner.State().CBNFNNLDMML;
+            var partnerBonds = partner.State().SwornBonds();
             var playerHadBond = playerBonds.ContainsKey(partnerId);
             var partnerHadBond = partnerBonds.ContainsKey(playerId);
             if (!playerHadBond)
@@ -172,7 +169,7 @@ internal static class SwornBondSaveInterop
 
             var playerLevelBefore = LevelOf(player, partnerId);
             var partnerLevelBefore = LevelOf(partner, playerId);
-            var menuRoster = UI_HeroInfoUI.EJOKPGMDLAF;
+            var menuRoster = NativeWorldBindings.MenuRoster;
             var menuPlayer = menuRoster != null && menuRoster.TryGetValue(playerId, out var foundPlayer) ? foundPlayer : null;
             var menuPartner = menuRoster != null && menuRoster.TryGetValue(partnerId, out var foundPartner) ? foundPartner : null;
             var menuPlayerLevelBefore = menuPlayer != null ? LevelOf(menuPlayer, partnerId) : null;
@@ -199,11 +196,11 @@ internal static class SwornBondSaveInterop
     }
 
     private static int? LevelOf(HeroRecord hero, string otherId) =>
-        hero.State()?.CDGIJNJECOF?.TryGetValue(otherId, out var level) == true ? level : null;
+        hero.State()?.RelationLevels()?.TryGetValue(otherId, out var level) == true ? level : null;
 
     private static void PromoteLevel(HeroRecord hero, string otherId)
     {
-        var levels = hero.State()?.CDGIJNJECOF;
+        var levels = hero.State()?.RelationLevels();
         if (levels == null)
             return;
         if (!levels.TryGetValue(otherId, out var level) || level < 5)
@@ -223,7 +220,7 @@ internal static class SwornBondSaveInterop
 
     private static void ClearLevel(HeroRecord hero, string otherId)
     {
-        try { hero.State()?.CDGIJNJECOF?.Remove(otherId); }
+        try { hero.State()?.RelationLevels()?.Remove(otherId); }
         catch (Exception) { }
     }
 
@@ -233,24 +230,24 @@ internal static class SwornBondSaveInterop
     // observes such a pair at panel-build or lookup time, the stale sworn
     // entries are cleared without needing a command.
     private static bool IsSpouseOrLover(HeroRecord first, HeroRecord second) =>
-        first.State()?.MMLDBKMOPMP?.ContainsKey(second.NativeId()) == true ||
-        second.State()?.MMLDBKMOPMP?.ContainsKey(first.NativeId()) == true;
+        first.State()?.SpouseBonds()?.ContainsKey(second.NativeId()) == true ||
+        second.State()?.SpouseBonds()?.ContainsKey(first.NativeId()) == true;
 
     private static void ClearSwornEntries(HeroRecord first, HeroRecord second)
     {
-        try { first.State()?.CBNFNNLDMML?.Remove(second.NativeId()); }
+        try { first.State()?.SwornBonds()?.Remove(second.NativeId()); }
         catch (Exception) { }
-        try { second.State()?.CBNFNNLDMML?.Remove(first.NativeId()); }
+        try { second.State()?.SwornBonds()?.Remove(first.NativeId()); }
         catch (Exception) { }
     }
 
     private static string BondValueOf(HeroRecord? hero, string otherId) =>
-        hero?.State()?.CBNFNNLDMML?.TryGetValue(otherId, out var value) == true ? value.ToString() : "<none>";
+        hero?.State()?.SwornBonds()?.TryGetValue(otherId, out var value) == true ? value.ToString() : "<none>";
 
     private static void NormalizeBond(HeroRecord first, HeroRecord second)
     {
-        var firstBonds = first.State()?.CBNFNNLDMML;
-        var secondBonds = second.State()?.CBNFNNLDMML;
+        var firstBonds = first.State()?.SwornBonds();
+        var secondBonds = second.State()?.SwornBonds();
         if (firstBonds == null || secondBonds == null ||
             !firstBonds.TryGetValue(second.NativeId(), out var firstValue) ||
             !secondBonds.TryGetValue(first.NativeId(), out var secondValue))
@@ -278,7 +275,7 @@ internal static class SwornBondSaveInterop
 
     private static HeroRecord? ResolvePartner(HeroRecord instance, string selfId, string otherId)
     {
-        var menuRoster = UI_HeroInfoUI.EJOKPGMDLAF;
+        var menuRoster = NativeWorldBindings.MenuRoster;
         if (menuRoster != null &&
             menuRoster.TryGetValue(selfId, out var selfMenu) && ReferenceEquals(selfMenu, instance) &&
             menuRoster.TryGetValue(otherId, out var partnerMenu))
@@ -313,7 +310,7 @@ internal static class SwornBondSaveInterop
         }
         var favor = 0;
         try { favor = __instance.Favor(__0); } catch (Exception) { }
-        var dictValue = __instance.State()?.CBNFNNLDMML?.TryGetValue(__0, out var v) == true ? v : -1;
+        var dictValue = __instance.State()?.SwornBonds()?.TryGetValue(__0, out var v) == true ? v : -1;
         var caller = "";
         try
         {
@@ -340,7 +337,7 @@ internal static class SwornBondSaveInterop
             if (heroId != pair.PlayerId && heroId != pair.PartnerId)
                 continue;
             var other = heroId == pair.PlayerId ? pair.PartnerId : pair.PlayerId;
-            var menuRoster = UI_HeroInfoUI.EJOKPGMDLAF;
+            var menuRoster = NativeWorldBindings.MenuRoster;
             var candidate = menuRoster != null && menuRoster.TryGetValue(other, out var found) ? found : null;
             if (candidate != null)
             {
@@ -368,14 +365,14 @@ internal static class SwornBondSaveInterop
             var displayCount = relations?.Count ?? 0;
             var shown = new List<string>();
             for (var index = 0; index < displayCount; index++)
-                if (relations![index]?.GNBJMIDPNMF == other)
+                if (relations![index]?.NativeId() == other)
                     shown.Add(labels != null && index < labels.Count ? labels[index] : "<unlabeled>");
             var candidateScore = 0;
             var candidateLookup = candidate?.RelationKind(heroId, ref candidateScore);
             log?.LogInfo($"Sworn bond native profile {heroId}->{other}: " +
-                $"key={hero.State()?.CBNFNNLDMML?.ContainsKey(other) == true}, " +
-                $"target status={candidate?.State()?.PAEABACMIMN.ToString() ?? "<missing>"}, " +
-                $"candidateKey={candidate?.State()?.CBNFNNLDMML?.ContainsKey(heroId) == true}, " +
+                $"key={hero.State()?.SwornBonds()?.ContainsKey(other) == true}, " +
+                $"target status={candidate?.State()?.StatusName() ?? "<missing>"}, " +
+                $"candidateKey={candidate?.State()?.SwornBonds()?.ContainsKey(heroId) == true}, " +
                 $"candidateLookup={candidateLookup?.ToString() ?? "<missing>"}/{candidateScore}, " +
                 $"sameInstance={ReferenceEquals(hero, candidate)}, relation rows=[{string.Join(", ", shown)}], " +
                 $"menuBond={BondValueOf(hero, other)}/{BondValueOf(candidate, heroId)}, " +

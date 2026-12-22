@@ -21,7 +21,7 @@ internal sealed class HeroInterop
     }
 
     public static string? Faction(HeroRecord hero) =>
-        EmptyAsNull(hero.State()?.FCCCAEMCIEL) ?? EmptyAsNull(hero.GPNPGELJFAB) ?? EmptyAsNull(hero.BBNKDAGGIIO);
+        EmptyAsNull(hero.State()?.StateFactionId()) ?? EmptyAsNull(hero.PrimaryFactionId()) ?? EmptyAsNull(hero.SecondaryFactionId());
 
     public static bool IsInPlayerCircle(HeroSnapshot hero, string? playerFaction) =>
         (playerFaction != null && hero.FactionId == playerFaction) ||
@@ -31,12 +31,12 @@ internal sealed class HeroInterop
         Condition(hero.HeroId, "4/家将/3/0/0/") || Condition(hero.HeroId, "4/配偶之外的亲属/3/0/0/");
 
     public string Name(HeroRecord hero) =>
-        EmptyAsNull(hero.JMJGHPPALCM(false, false)) ??
+        EmptyAsNull(hero.DisplayName(false, false)) ??
         EmptyAsNull(metadata.Heroes.GetValueOrDefault(hero.NativeId())?.Name) ?? hero.NativeId();
 
     public static bool Eligible(HeroRecord? hero) =>
-        hero?.State()?.PAEABACMIMN == DODGGDOMKIB.Show &&
-        hero.DEDODPGACMI is HeroKind.Adviser or HeroKind.General or HeroKind.Commander
+        hero?.State()?.IsShown() == true &&
+        hero.Kind() is HeroKind.Adviser or HeroKind.General or HeroKind.Commander
             or HeroKind.NewHero or HeroKind.RandomHero or HeroKind.Han;
 
     public HeroSnapshot? Snapshot(string id, string playerId)
@@ -57,18 +57,18 @@ internal sealed class HeroInterop
                 playerRelation = HeroRelationType.SWORN_BOND;
             else if (IsNativePlayerLover(id))
                 playerRelation = HeroRelationType.LOVER;
-            else if (playerRelation == HeroRelationType.STRANGER && hero.KADGIEPFBMH(playerId))
+            else if (playerRelation == HeroRelationType.STRANGER && hero.IsHostileTo(playerId))
                 playerRelation = HeroRelationType.HOSTILE;
             if (playerRelation != HeroRelationType.STRANGER)
                 relations[playerId] = playerRelation;
         }
 
-        var city = EmptyAsNull(hero.HJPIPJEAJIM()) ?? EmptyAsNull(hero.State()?.KMDAECMHDBM);
+        var city = EmptyAsNull(hero.CurrentCityId()) ?? EmptyAsNull(hero.State()?.StateCityId());
         var traits = new List<string>();
-        if (hero.AKIHAODPMLE is { } nativeTraits)
+        if (hero.Traits() is { } nativeTraits)
             for (var i = 0; i < nativeTraits.Count; i++)
                 if (nativeTraits[i] is { } trait)
-                    traits.Add(trait.DEDODPGACMI.ToString());
+                    traits.Add(trait.TraitKindName());
         var birth = BirthYear(hero);
         return new HeroSnapshot
         {
@@ -80,11 +80,11 @@ internal sealed class HeroInterop
             NativePlayerMetrics = id == playerId ? new RelationMetrics() : Read(hero, playerId),
             PlayerRelation = playerRelation,
             Gender = baseline?.Gender ?? (Condition(id, "3/NPC性别/=/女/3/0/0/") ? HeroGender.FEMALE : HeroGender.UNKNOWN),
-            Age = birth.HasValue ? Math.Max(0, hero.OEGMGBBFGDB(false)) : null,
+            Age = birth.HasValue ? Math.Max(0, hero.Age(false)) : null,
             Traits = traits,
-            Stats = baseline?.Stats ?? new HeroStats(Leadership: Math.Max(0, hero.OELHLPGOJDB())),
-            IsCivil = hero.DEDODPGACMI == HeroKind.Adviser || baseline?.IsCivil == true,
-            Merit = Math.Max(0, hero.BEJNOOICAJO(false)),
+            Stats = baseline?.Stats ?? new HeroStats(Leadership: Math.Max(0, hero.Leadership())),
+            IsCivil = hero.Kind() == HeroKind.Adviser || baseline?.IsCivil == true,
+            Merit = Math.Max(0, hero.Merit(false)),
             NativeRelations = relations,
             HistoricalAffinity = baseline?.HistoricalAffinity ?? new Dictionary<string, int>(),
         };
@@ -110,35 +110,35 @@ internal sealed class HeroInterop
 
     internal int? BirthYear(HeroRecord hero)
     {
-        if (hero.OEPFNMMMPOI > 0)
-            return hero.OEPFNMMMPOI;
+        if (hero.BirthYear() > 0)
+            return hero.BirthYear();
         if (metadata.Heroes.TryGetValue(hero.NativeId(), out var baseline) && baseline.BirthYear > 0)
             return baseline.BirthYear;
         return null;
     }
 
     private static bool Condition(string id, string expression) =>
-        CNEEFPNMABM.AEALBPBCFNL(expression, GameEventKind.Other, id, "");
+        NativeWorldBindings.CheckCondition(expression, GameEventKind.Other, id, "");
 
     private static string? EmptyAsNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     // These fields and mutators back the installed build's four player relation counters.
     public static RelationMetrics Read(HeroRecord npc, string playerId) =>
-        new(npc.Favor(playerId), npc.CKPOBNJJCOL, npc.FFNKNEOPCEI, npc.LEGJPLMMDKJ);
+        new(npc.Favor(playerId), npc.Respect(), npc.Gratitude(), npc.Approval());
 
     public static void Apply(HeroRecord npc, string playerId, RelationMetrics delta)
     {
         var originalFavor = npc.Favor(playerId);
         if (delta.Respect != 0)
-            npc.DMKBMLDFPNF(delta.Respect, false);
+            npc.AddRespect(delta.Respect);
         if (delta.Gratitude != 0)
-            npc.DIDALFKPLKP(delta.Gratitude, false);
+            npc.AddGratitude(delta.Gratitude);
         if (delta.Approval != 0)
-            npc.BNFCIGPNOKO(delta.Approval, false);
+            npc.AddApproval(delta.Approval);
 
         var residualFavor = delta.Favor - (npc.Favor(playerId) - originalFavor);
         if (residualFavor != 0)
-            npc.NNFFLLGBNGB(0f, residualFavor, false);
+            npc.AddFavor(residualFavor);
     }
 }
 

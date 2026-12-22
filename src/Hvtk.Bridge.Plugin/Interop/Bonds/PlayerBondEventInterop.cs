@@ -1,20 +1,13 @@
 using Hvtk.Bridge.Wire;
 using Hvtk.Bridge.Game.Interop.World;
 
-using GameEventDispatcher = PHGCCAEHCHB;
+using static Hvtk.Bridge.Game.Interop.Bonds.NativeBondEventBindings;
 using NativeGameEvent = KGBFGEDMIEI;
-using GameEventKind = ICOAFCDEMMP;
-using GameDataTables = OOAOLFDEOIM;
 
 namespace Hvtk.Bridge.Game.Interop.Bonds;
 
 internal static class PlayerBondEventInterop
 {
-    // Readable aliases for obfuscated game statics (verified via ilspycmd on interop Assembly-CSharp).
-    private static WorldSceneCtrl? WorldMapScene => JCCFMNEPIHL.OPNGLDBBCHO;
-    private static bool VanillaEventRunning => GameEventDispatcher.AABCMOBBGAL;
-    private static int VanillaEventQueueCount => GameEventDispatcher.EDAMAMOHNIH?.Count ?? 0;
-
     // WorldSceneCtrl is assigned in Awake and never cleared (Cpp2IL), so it must not gate triggering.
     // Vanilla GlobalUpdateCtrl.Update only checks the running flag + event queue before dispatching.
     public static bool CanTrigger() =>
@@ -59,7 +52,7 @@ internal static class PlayerBondEventInterop
             return false;
         }
 
-        var table = GameDataTables.MKFFCDOAEEK;
+        var table = EventTable;
         if (table == null)
         {
             log?.Invoke($"PlayerBondEventInterop.TryTrigger({npcId}, {relationType}) deferred: event table unavailable.");
@@ -74,15 +67,9 @@ internal static class PlayerBondEventInterop
             events.Add(ev);
         }
 
-        GameEventDispatcher.EDAMAMOHNIH ??= new Il2CppSystem.Collections.Generic.Queue<NativeGameEvent>();
-        GameEventDispatcher.DLINFOHJKMH = npcId;
+        PrepareVanillaQueue(npcId);
         foreach (var ev in events)
-        {
-            ev.HEAHBKAPAJH = GameEventKind.Other;
-            ev.AJHILBJPAIA = npcId;
-            ev.LHKOCBLEJHK = false;
-            GameEventDispatcher.EDAMAMOHNIH.Enqueue(ev);
-        }
+            ev.EnqueueVanillaEvent(npcId);
 
         log?.Invoke(
             $"PlayerBondEventInterop: triggered {relationType} for {npcId} " +
