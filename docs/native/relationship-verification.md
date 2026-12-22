@@ -3,15 +3,15 @@
 Runtime verification protocol for native bond/relation display bugs.
 Consolidated from the untracked `native-social-worksheet.md` and
 `native-social-research.md` investigation notes; findings and traced
-storage live in `hero-ai-contract/docs/research/native-social/`. This file
+storage live in [native social research](https://github.com/hvtk-lab/hero-ai-contract/blob/main/docs/research/native-social/README.md). This file
 is the operational half: how to prove a fix in game, near the code that
-mutates native state (`Interop/Bonds/`).
+mutates native state ([binding map](binding-map.md)).
 
 ## Guardrail rule (worksheet-first)
 
 > Before any code edit or install/test cycle aimed at a native bond/relation
 > display bug, fill the worksheet below for a native-recognized control pair
-> **and** the mod pair, both directions separately. If a storage row is `?`,
+> **and** the mod pair, both directions separately. If storage needed to test the hypothesis is `?`,
 > the next action is dump/decompile — never a mutation guess (Brother stage,
 > favor raise, level entry, bonded value). One hypothesis per install cycle,
 > named in advance with the dump that would falsify it.
@@ -19,7 +19,7 @@ mutates native state (`Interop/Bonds/`).
 ## Worksheet template
 
 Record A → B and B → A separately. `?` means not yet measured — that is a
-finding, not a gap to guess over.
+finding. Mark unrelated fields N/A and explain why.
 
 | Observation | Native control pair | Mod-applied pair | Reading |
 |---|---|---|---|
@@ -27,13 +27,13 @@ finding, not a gap to guess over.
 | Sworn dict value | ? | ? | Value is not assumed to be the cause |
 | Spouse/lover dict | ? | ? | Conflict involvement |
 | Spouse list | ? | ? | Conflict involvement |
-| Level dict entry (presence + value) | ? | ? | Native sworn pairs carry none |
+| Level dict entry (presence + value) | ? | ? | Native NPC sworn controls had no level entry |
 | Relation-entry list | ? | ? | |
 | Tier definition index (`BGJEFHOKDCC` slot 1) | ? | ? | Panel section grouping |
 | Tier score (`ILJFHKOMGJA` slot 1) | ? | ? | Correlates with definition |
 | Profile → Connections rows | ? | ? | One row per bond expected |
 | Officer List → Relations rows | ? | ? | Second UI; often still `?` |
-| Relation to player changed? | ? | ? | Singleton-leak check |
+| Unintended changes to player relations? | ? | ? | Singleton-leak check |
 
 Reference fill (2026-12-21 duplicate bug): native trio Liu Bei ↔ Guan Yu ↔
 Zhang Fei vs mod pair Zhou Yu ↔ Cao Zhen. Both had the sworn dict present
@@ -42,10 +42,12 @@ postfix. See the contract research doc for the full verdict.
 
 ## Procedure
 
-1. Pick a native-recognized control pair (UI-confirmed in the scenario under
-   test, both non-player; e.g. Liu Bei – Quan Vũ – Trương Phi trio members,
-   or Tôn Sách – Chu Du) and a close-but-not-sworn control pair (not
-   blood-related, not spouses).
+1. Match the control to the participant roles and bond under test.
+   For NPC pairs, keep the player outside the pair. For player bonds,
+   use the same player and a native partner of the expected type.
+   Confirm the positive control in the UI. For sworn bonds, compare
+   with close friends who are unrelated and unmarried. For romance,
+   compare a lover with a spouse and check spouse-list membership.
 2. Snapshot the mod pair before/after the command: game build, save, game
    date, player ID, A/B IDs, command ID. Per direction record presence and
    value, resolver overload, arguments and result. Mark unread data `?`.
@@ -77,11 +79,9 @@ T7  Load an earlier (pre-change) save again
 At T7, check both game and server: no future bond, memory or command may
 be re-applied into the restored timeline.
 
-Status for the 2026-12-21 sworn-duplicate fix: T2 passes (8 consecutive
-single-row profile builds, `menuLevel=<none>/<none>` in the
-`Sworn bond native profile` log line from `RelationsBuilt`); T3 observed
-passively; T4–T7 still open for the tier stamp. Do not mark a milestone
-passed without the log/observation for that milestone.
+Record evidence for each milestone in the issue or research notes. Leave
+unobserved milestones open. See the [sworn bond investigation](https://github.com/hvtk-lab/hero-ai-contract/blob/main/docs/research/native-social/sworn-brotherhood.md)
+for an example.
 
 ## Symptom triage (hypotheses to falsify, not conclusions)
 
@@ -101,13 +101,13 @@ passed without the log/observation for that milestone.
 ## Completion checklist
 
 - [ ] Control pair native-recognized; both directions and both UIs checked.
-- [ ] Player and unrelated relations unchanged; no false blood relation.
+- [ ] Only intended player and pair changes observed; no false blood relation.
 - [ ] Absent vs explicit zero kept separate; no invented reverse entry.
 - [ ] Bond survives day tick, monthly processing, save/reload (T3–T6).
 - [ ] Loading a pre-change save carries no future bond/memory (T7).
 - [ ] Retrying the same command creates no duplicate bond/journal entry.
-- [ ] Success/journal only on native confirmation (still open: the bridge
-      ACKs its own write; no NPC ↔ NPC row appears in the server snapshot).
+- [ ] Success/journal only on native confirmation. Check the follow-up snapshot
+      independently of the command ACK.
 - [ ] Stale snapshot cannot overwrite a valid result or reactivate a
       completed command.
 
