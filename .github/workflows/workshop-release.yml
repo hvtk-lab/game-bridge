@@ -106,5 +106,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Workshop provenance verification failed.' }
           ./release/Test-Workshop.ps1 -Package $zip -SourceRef $env:GITHUB_REF -SourceCommit $env:GITHUB_SHA -SmokeTest
           $prerelease = if ($env:GITHUB_REF_NAME.Contains('-')) { 'true' } else { 'false' }
-          gh release create $env:GITHUB_REF_NAME $zip --repo $env:GITHUB_REPOSITORY --verify-tag --draft --generate-notes --prerelease=$prerelease
+          $releaseTitle = $env:GITHUB_REF_NAME.Substring(1)
+          gh release create $env:GITHUB_REF_NAME $zip --repo $env:GITHUB_REPOSITORY --title $releaseTitle --verify-tag --draft --generate-notes --prerelease=$prerelease
           if ($LASTEXITCODE -ne 0) { throw 'Could not stage the verified ZIP as a draft release.' }
