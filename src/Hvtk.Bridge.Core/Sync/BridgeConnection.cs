@@ -138,10 +138,15 @@ public sealed class BridgeConnection : IDisposable
                     await Task.Delay(250, ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-                catch (BridgeHttpFailure failure) when (failure.Code == "stale_session" && session.CampaignKey == null
-                    && failure.CurrentEpoch.HasValue)
+                catch (BridgeHttpFailure failure) when (failure.Code == "stale_session")
                 {
-                    session.SyncRequest = session.SyncRequest with { SessionEpoch = NextEpoch(failure.CurrentEpoch.Value) };
+                    SetState(BridgeConnectionState.Unavailable);
+                    session.ResetConnection();
+                    session.SetEpoch(NextEpoch(failure.CurrentEpoch ?? 0));
+                    if (lastError != failure.Message)
+                        log("Social sidecar session epoch renewed after a stale session.");
+                    lastError = failure.Message;
+                    backoff = 250;
                 }
                 catch (BridgeHttpFailure failure) when (failure.Code is "unsupported_protocol" or "incompatible_server")
                 {
@@ -149,15 +154,14 @@ public sealed class BridgeConnection : IDisposable
                     if (lastError != failure.Message)
                         log($"Social sidecar incompatible: {failure.Message}");
                     lastError = failure.Message;
-                    try { await Task.Delay(backoff, ct).ConfigureAwait(false); }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+                    await DelayBackoff(backoff, ct).ConfigureAwait(false);
                     backoff = Math.Min(10_000, backoff * 2);
                 }
                 catch (BridgeHttpFailure failure) when (failure.Code == "session_required" || failure.Status == HttpStatusCode.NotFound)
                 {
                     SetState(BridgeConnectionState.Unavailable);
                     session.ResetConnection();
-                    await Task.Delay(backoff, lifetime).ConfigureAwait(false);
+                    await DelayBackoff(backoff, ct).ConfigureAwait(false);
                     backoff = Math.Min(10_000, backoff * 2);
                 }
                 catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or BridgeHttpFailure)
@@ -166,8 +170,7 @@ public sealed class BridgeConnection : IDisposable
                     if (lastError != ex.Message)
                         log($"Social sidecar unavailable: {ex.Message}");
                     lastError = ex.Message;
-                    try { await Task.Delay(backoff, ct).ConfigureAwait(false); }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+                    await DelayBackoff(backoff, ct).ConfigureAwait(false);
                     backoff = Math.Min(10_000, backoff * 2);
                 }
             }
@@ -179,9 +182,14 @@ public sealed class BridgeConnection : IDisposable
         }
     }
 
+    private static async Task DelayBackoff(int milliseconds, CancellationToken ct)
+    {
+        try { await Task.Delay(milliseconds, ct).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+
     private async Task Pump(WorldSession session, CancellationToken ct)
     {
-        var epoch = session.SyncRequest.SessionEpoch!.Value;
         if (session.CampaignKey == null || State != BridgeConnectionState.Connected)
         {
             appliedSettings = null;
@@ -199,9 +207,11 @@ public sealed class BridgeConnection : IDisposable
             }
         }
 
+        var syncRequest = session.SyncRequest;
+        var epoch = syncRequest.SessionEpoch!.Value;
         if (session.CampaignKey is not { } key)
         {
-            var response = await http.Sync(session.SyncRequest, ct).ConfigureAwait(false);
+            var response = await http.Sync(syncRequest, ct).ConfigureAwait(false);
             if (response.SessionEpoch != epoch || string.IsNullOrWhiteSpace(response.CampaignKey))
                 throw new JsonException("The server does not support Social Engine session retries.");
             key = session.CampaignKey = response.CampaignKey;

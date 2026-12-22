@@ -139,6 +139,7 @@ internal sealed class WorldLifecycleCoordinator
             if (observedDate != date)
                 battles.Prune(date);
             observedDate = date;
+            session!.ObserveDate(date);
             CollectSnapshot(date, player);
             if (WorldInterop.CanShowSocialUi())
                 CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
