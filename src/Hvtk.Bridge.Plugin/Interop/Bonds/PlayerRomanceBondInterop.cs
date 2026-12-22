@@ -1,6 +1,8 @@
 using BepInEx.Logging;
 using HarmonyLib;
 using Hvtk.Bridge.Wire;
+using Hvtk.Bridge.Game.Interop.World;
+using HeroRecord = COAEICEFHJA;
 using NativeConversation = GPMDEKDINCE;
 using NativeEventAction = OBFFLBPEDED;
 using static Hvtk.Bridge.Game.Interop.Bonds.NativeBondEventBindings;
@@ -40,6 +42,7 @@ internal static class PlayerRomanceBondInterop
             NativeConversationBindings.DispatchInteractionEvent.Patch(harmony, callbacks, prefix: nameof(Dispatching));
             NativeConversationBindings.WriteInteractionRelation.Patch(harmony, callbacks, prefix: nameof(WritingRelation));
             NativeConversationBindings.ResolveConversationParticipants.Patch(harmony, callbacks, postfix: nameof(ResolvedParticipants));
+            NativeConversationBindings.ResolveConversationSpeaker.Patch(harmony, callbacks, postfix: nameof(ResolveOpeningReply));
             hooksReady = true;
         }
         catch (Exception ex)
@@ -155,6 +158,15 @@ internal static class PlayerRomanceBondInterop
         if (active?.Relation == HeroRelationType.SPOUSE &&
             __0?.ConversationId() == PlayerBondEventCatalog.WeddingConversationId)
             __result = BindWeddingParticipant(__0, __result);
+    }
+
+    private static void ResolveOpeningReply(ConversationCtrl __instance, bool __0, ref HeroRecord? __result)
+    {
+        // Only the opening reply uses the interaction partner in the wedding script.
+        if (!__0 && pending is { Relation: HeroRelationType.SPOUSE, WeddingDispatched: true } ceremony &&
+            __instance.m_conversationID == PlayerBondEventCatalog.WeddingConversationId &&
+            __instance.CurrentLine() is { } line && line.SpeakerRole() == 1 && line.SpeakerIndex() == 0)
+            __result = WorldInterop.FindHero(ceremony.NpcId) ?? __result;
     }
 
     private static bool IsTracked(NativeGameEvent? evt) =>

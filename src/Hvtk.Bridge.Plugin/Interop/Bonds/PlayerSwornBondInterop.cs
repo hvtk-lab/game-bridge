@@ -111,11 +111,22 @@ internal static class PlayerSwornBondInterop
         log?.LogInfo($"Sworn ceremony bound participant 0 to {ceremony.NpcId}.");
     }
 
-    private static void Resolved(ConversationCtrl __instance, HeroRecord? __result)
+    private static void Resolved(ConversationCtrl __instance, bool __0, ref HeroRecord? __result)
     {
         if (pending is not { Dispatched: true } ceremony ||
             __instance.m_conversationID != PlayerBondEventCatalog.SwornCeremonyConversationId ||
-            __instance.CurrentLine() is not { } line || line.SpeakerRole() != 3 || line.SpeakerIndex() != 0)
+            __instance.CurrentLine() is not { } line || line.SpeakerIndex() != 0)
+            return;
+
+        var role = line.SpeakerRole();
+        // The opening reply uses the interaction partner. The later vows use participant slot 0.
+        if (!__0 && role == 1)
+        {
+            __result = WorldInterop.FindHero(ceremony.NpcId) ?? __result;
+            return;
+        }
+
+        if (role != 3)
             return;
 
         var actual = __result?.NativeId();
