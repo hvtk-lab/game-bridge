@@ -64,6 +64,8 @@ internal sealed class HeroInterop
         }
 
         var city = EmptyAsNull(hero.CurrentCityId()) ?? EmptyAsNull(hero.State()?.StateCityId());
+        var playerMetrics = id == playerId ? new RelationMetrics() : Read(hero, playerId);
+        var nativeSocial = bonds.CaptureSocial(hero, baseline, playerId, playerRelation, playerMetrics);
         var traits = new List<string>();
         if (hero.Traits() is { } nativeTraits)
             for (var i = 0; i < nativeTraits.Count; i++)
@@ -77,7 +79,7 @@ internal sealed class HeroInterop
             FactionId = Faction(hero),
             CityId = city,
             ProvinceId = city == null ? null : metadata.Provinces.GetValueOrDefault(city),
-            NativePlayerMetrics = id == playerId ? new RelationMetrics() : Read(hero, playerId),
+            NativePlayerMetrics = playerMetrics,
             PlayerRelation = playerRelation,
             Gender = baseline?.Gender ?? (Condition(id, "3/NPC性别/=/女/3/0/0/") ? HeroGender.FEMALE : HeroGender.UNKNOWN),
             Age = birth.HasValue ? Math.Max(0, hero.Age(false)) : null,
@@ -87,7 +89,44 @@ internal sealed class HeroInterop
             Merit = Math.Max(0, hero.Merit(false)),
             NativeRelations = relations,
             HistoricalAffinity = baseline?.HistoricalAffinity ?? new Dictionary<string, int>(),
+            NativeSocial = nativeSocial,
         };
+    }
+
+    /// <summary>
+    /// Display names for partners referenced by the captured heroes but not
+    /// part of the captured roster (directory outside the roster). Roster
+    /// names win on the server; entries that cannot be named are omitted.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? ReferencedNames(IReadOnlyList<HeroSnapshot> heroes)
+    {
+        var roster = heroes.Select(hero => hero.HeroId).ToHashSet(StringComparer.Ordinal);
+        var referenced = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var hero in heroes)
+        {
+            foreach (var partner in hero.NativeRelations.Keys)
+                referenced.Add(partner);
+            if (hero.NativeSocial is { } social)
+            {
+                if (social.OutgoingLevels != null)
+                    referenced.UnionWith(social.OutgoingLevels.Keys);
+                if (social.SpecialRelations != null)
+                    referenced.UnionWith(social.SpecialRelations.Keys);
+            }
+        }
+
+        Dictionary<string, string>? names = null;
+        foreach (var id in referenced)
+        {
+            if (roster.Contains(id) || string.IsNullOrWhiteSpace(id))
+                continue;
+            var name = WorldInterop.FindHero(id) is { } referencedHero
+                ? Name(referencedHero)
+                : EmptyAsNull(metadata.Heroes.GetValueOrDefault(id)?.Name);
+            if (!string.IsNullOrWhiteSpace(name))
+                (names ??= new Dictionary<string, string>(StringComparer.Ordinal))[id] = name;
+        }
+        return names;
     }
 
     internal static bool IsNativePlayerSpouse(string id) =>

@@ -24,4 +24,6 @@ public sealed record HeroSnapshot
     public IReadOnlyDictionary<string, HeroRelationType> NativeRelations { get; init; } = new Dictionary<string, HeroRelationType>();
     public IReadOnlyDictionary<string, int> HistoricalAffinity { get; init; } = new Dictionary<string, int>();
     public bool IsPlayerCrush { get; init; }
+    /// <summary>Directional native observations for this hero; null when no source could be read.</summary>
+    public NativeSocialSnapshot? NativeSocial { get; init; }
 }

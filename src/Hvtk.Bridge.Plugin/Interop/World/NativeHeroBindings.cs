@@ -46,9 +46,25 @@ internal static class NativeHeroBindings
 
     public static PropertyInfo? RelationStageProperty() => typeof(HeroRecord).GetProperty("EIFHBOLCBLH");
 
+    // Player-pair reads used by the Officer List / hero panel: the no-arg
+    // overload resolves the displayed level toward the player, and the
+    // string overload returns the total score toward that hero. Both are
+    // hypotheses from the surveyed build's call sites; verify against the
+    // live worksheet before trusting them on a new build.
+    public static int PlayerRelationLevel(this HeroRecord hero) => hero.DDJGFAPIKFN();
+    public static int TotalScore(this HeroRecord hero, string otherId) => hero.KKOJJNOMPCC(otherId);
+
+    public static int RelationStageCode(this HeroRecord hero)
+    {
+        var property = RelationStageProperty();
+        var value = property?.GetValue(hero) ?? throw new InvalidOperationException("Relation stage unavailable.");
+        return Convert.ToInt32(value);
+    }
+
     public static Il2CppSystem.Collections.Generic.Dictionary<string, int> SwornBonds(this BondState state) => state.CBNFNNLDMML;
     public static Il2CppSystem.Collections.Generic.Dictionary<string, int> SpouseBonds(this BondState state) => state.MMLDBKMOPMP;
     public static Il2CppSystem.Collections.Generic.Dictionary<string, int> RelationLevels(this BondState state) => state.CDGIJNJECOF;
+    public static Il2CppSystem.Collections.Generic.List<string> SpouseList(this BondState state) => state.DNHEHPOACFA;
     public static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int> RelationTierDefinitions(this BondState state) =>
         state.BGJEFHOKDCC;
     public static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int> RelationTierScores(this BondState state) =>
