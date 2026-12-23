@@ -1,11 +1,10 @@
 # Native Relationship Verification
 
 Runtime verification protocol for native bond/relation display bugs.
-Consolidated from the untracked `native-social-worksheet.md` and
-`native-social-research.md` investigation notes; findings and traced
-storage live in [native social research](https://github.com/hvtk-lab/hero-ai-contract/blob/main/docs/research/native-social/README.md). This file
-is the operational half: how to prove a fix in game, near the code that
-mutates native state ([binding map](binding-map.md)).
+Use the [binding map](binding-map.md) for code locations and the
+[native social findings](https://github.com/hvtk-lab/hero-ai-contract/blob/main/docs/research/native-social/README.md)
+for cross-repo semantics. Compare the [sworn panel](investigations/sworn-bond-duplicates.md)
+and [ceremony targets](investigations/romance-target-resolution.md) for examples.
 
 ## Guardrail rule (worksheet-first)
 
@@ -79,9 +78,9 @@ T7  Load an earlier (pre-change) save again
 At T7, check both game and server: no future bond, memory or command may
 be re-applied into the restored timeline.
 
-Record evidence for each milestone in the issue or research notes. Leave
-unobserved milestones open. See the [sworn bond investigation](https://github.com/hvtk-lab/hero-ai-contract/blob/main/docs/research/native-social/sworn-brotherhood.md)
-for an example.
+Track progress and missing checks in the issue or PR. A reusable investigation
+records the tested build, scenario, control, reproduction steps, observations,
+fix reference and limits of that run. Mark unobserved milestones explicitly.
 
 ## Symptom triage (hypotheses to falsify, not conclusions)
 

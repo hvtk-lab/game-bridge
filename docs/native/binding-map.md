@@ -61,6 +61,12 @@ postfixes; see [relationship verification](relationship-verification.md).
 | [NativeBondEventBindings.cs](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/NativeBondEventBindings.cs) | `NativeGameData = OOAOLFDEOIM`, `NativeOption = BGDONOEJHKH`, `NativeWorldScene = JCCFMNEPIHL` | Dispatcher queues/flags (`EDAMAMOHNIH`, `DLINFOHJKMH`, `AABCMOBBGAL`, `OGIOBCKDKHO`), event/option tables (`MKFFCDOAEEK`, `IFGKANPKFAN`), option fields `FIBHPKALEOA`/`DLMCNMFMEKC` |
 | [PlayerSwornBondInterop.cs](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/PlayerSwornBondInterop.cs), [PlayerRomanceBondInterop.cs](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/PlayerRomanceBondInterop.cs), [PlayerBondEventCatalog.cs](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/PlayerBondEventCatalog.cs) | (bridge-side catalog) | Ceremony event/mission/conversation IDs and participant binding/verification around the native dispatchers above |
 
+## Investigation records
+
+- [Surveyed native layout and stage codes](investigations/native-layout.md)
+- [Duplicate sworn rows after panel navigation](investigations/sworn-bond-duplicates.md)
+- [Confession and marriage target resolution](investigations/romance-target-resolution.md)
+
 ## Updating this map on a new game build
 
 1. Re-dump/decompile and diff the alias files above first; most symbol
