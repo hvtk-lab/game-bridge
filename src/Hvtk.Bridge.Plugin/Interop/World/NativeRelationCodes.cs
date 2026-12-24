@@ -7,7 +7,7 @@ namespace Hvtk.Bridge.Game.Interop.World;
 /// vocabulary. This is the only place numeric native codes are interpreted;
 /// Core/Wire stays build-independent. Raw codes from the surveyed build
 /// (Unity 2021.3.43f1c1, metadata v31): stage enum codes 0–17 and
-/// directional level codes −3…5. Unmapped values are preserved as unknown
+/// directional level codes −6…5. Unmapped values are preserved as unknown
 /// codes, never clamped. Re-verify on every new game build; see
 /// docs/native/binding-map.md.
 /// </summary>
@@ -35,11 +35,14 @@ internal static class NativeRelationCodes
         RelationStage.SAME_BLOOD_BEST,       // 17
     };
 
-    /// <summary>Directional level dictionary codes run from -3 (antagonistic) to 5 (bonded).</summary>
+    /// <summary>Map observed levels independently of the relationship stage.</summary>
     public static bool TryMapLevel(int code, out RelationLevel level)
     {
         var mapped = code switch
         {
+            -6 => RelationLevel.BLOOD_FEUD,
+            -5 => RelationLevel.MORTAL_ENEMIES,
+            -4 => RelationLevel.BITTER_ENEMIES,
             -3 => RelationLevel.ANTAGONISTIC,
             -2 => RelationLevel.GRUDGE,
             -1 => RelationLevel.AT_ODDS,

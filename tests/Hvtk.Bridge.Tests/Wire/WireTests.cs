@@ -339,6 +339,9 @@ public sealed class WireTests
     }
 
     [Theory]
+    [InlineData(-6, RelationLevel.BLOOD_FEUD)]
+    [InlineData(-5, RelationLevel.MORTAL_ENEMIES)]
+    [InlineData(-4, RelationLevel.BITTER_ENEMIES)]
     [InlineData(-3, RelationLevel.ANTAGONISTIC)]
     [InlineData(-2, RelationLevel.GRUDGE)]
     [InlineData(-1, RelationLevel.AT_ODDS)]
@@ -355,10 +358,12 @@ public sealed class WireTests
         var wrapper = NativeRelationCodes.MapLevel(code);
         Assert.Equal(expected, wrapper.Level);
         Assert.Null(wrapper.UnknownCode);
+        var json = JsonSerializer.Serialize(wrapper, WireJson.Options);
+        Assert.Equal($"{{\"level\":\"{expected}\"}}", json);
     }
 
     [Theory]
-    [InlineData(-4)]
+    [InlineData(-7)]
     [InlineData(6)]
     [InlineData(99)]
     public void PreservesUnmappedLevelCodes(int code)

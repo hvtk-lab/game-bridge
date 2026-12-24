@@ -3,7 +3,8 @@ namespace Hvtk.Bridge.Wire;
 /// <summary>Directional native relationship level (contract <c>RelationLevel</c>).</summary>
 public enum RelationLevel
 {
-    ANTAGONISTIC, GRUDGE, AT_ODDS, UNACQUAINTED, ACQUAINTED, FRIEND, GOOD_FRIEND, BEST_FRIEND, BONDED
+    ANTAGONISTIC, GRUDGE, AT_ODDS, UNACQUAINTED, ACQUAINTED, FRIEND, GOOD_FRIEND, BEST_FRIEND, BONDED,
+    BITTER_ENEMIES, MORTAL_ENEMIES, BLOOD_FEUD
 }
 
 /// <summary>

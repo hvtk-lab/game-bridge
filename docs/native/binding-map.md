@@ -64,7 +64,7 @@ the three contract fields, each read completely or omitted (null on the
 wire) without suppressing the others:
 
 - `outgoingLevels` from the `CDGIJNJECOF` dictionary — one
-  `NativeRelationLevel` wrapper per partner (level −3…5 mapped in
+  `NativeRelationLevel` wrapper per partner (level −6…5 mapped in
   `NativeRelationCodes`, unmapped codes preserved as `unknownCode`).
   Native numeric mapping lives in Interop
   ([NativeRelationCodes.cs](../../src/Hvtk.Bridge.Plugin/Interop/World/NativeRelationCodes.cs));
