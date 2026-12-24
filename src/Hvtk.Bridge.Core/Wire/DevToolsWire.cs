@@ -15,11 +15,26 @@ public sealed record DevToolsRoster(string PlayerId, IReadOnlyList<DevToolsHeroR
 
 public sealed record MetricAdjustRequest(string HeroId, RelationMetrics Delta, bool Adjust = false);
 
+public sealed record DevToolsProfileLimits(
+    int RespectCap,
+    int GratitudeCap,
+    int ApprovalCap,
+    int SocialEffectsPercent);
+
+public sealed record MetricProbeSnapshot(
+    RelationMetrics Metrics,
+    int? StageCode = null,
+    int? PlayerLevel = null,
+    string? DisplayedRelationType = null);
+
 public sealed record MetricAdjustResult(
     string HeroId,
     bool Adjust,
     RelationMetrics RequestedDelta,
     RelationMetrics Before,
-    RelationMetrics After);
+    RelationMetrics After,
+    MetricProbeSnapshot? BeforeState = null,
+    MetricProbeSnapshot? AfterState = null,
+    DevToolsProfileLimits? ProfileLimits = null);
 
 public sealed record DevToolsError(string Error);

@@ -67,8 +67,15 @@ public sealed class DevToolsQueueTests
         Assert.Contains("\"adjust\":true", json);
         Assert.Equal(request, JsonSerializer.Deserialize<MetricAdjustRequest>(json, WireJson.Options));
 
-        var result = new MetricAdjustResult("npc", true, request.Delta,
-            new RelationMetrics(Favor: 40), new RelationMetrics(Favor: 35));
+        var result = new MetricAdjustResult(
+            "npc",
+            true,
+            request.Delta,
+            new RelationMetrics(Favor: 40),
+            new RelationMetrics(Favor: 35),
+            new MetricProbeSnapshot(new RelationMetrics(Favor: 40), StageCode: 1, PlayerLevel: 1, DisplayedRelationType: "Acquainted"),
+            new MetricProbeSnapshot(new RelationMetrics(Favor: 35), StageCode: 1, PlayerLevel: 1, DisplayedRelationType: "Acquainted"),
+            new DevToolsProfileLimits(RespectCap: 300, GratitudeCap: 200, ApprovalCap: 100, SocialEffectsPercent: 118));
         var resultJson = JsonSerializer.Serialize(result, WireJson.Options);
         Assert.Equal(result, JsonSerializer.Deserialize<MetricAdjustResult>(resultJson, WireJson.Options));
 
@@ -78,5 +85,17 @@ public sealed class DevToolsQueueTests
         Assert.True(health.BridgeOnline);
         Assert.False(health.WorldReady);
         Assert.Null(health.PlayerId);
+    }
+
+    [Fact]
+    public async Task CancelledPendingItemIsMarkedCancelledAndCompletesAsCanceled()
+    {
+        var queue = new DevToolsQueue();
+        var pending = queue.Enqueue(Request(adjust: true));
+
+        pending.Cancel();
+
+        Assert.True(pending.IsCancelled);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.Completion.Task);
     }
 }

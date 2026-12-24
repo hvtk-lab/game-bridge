@@ -19,6 +19,8 @@ namespace Hvtk.Bridge.Game.DevTools;
 internal sealed class DevToolsServer : IDisposable
 {
     private static readonly TimeSpan ExecutionTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
+    private const int MaxContentLength = 65536;
 
     private readonly TcpListener listener;
     private readonly DevToolsQueue queue;
@@ -76,7 +78,9 @@ internal sealed class DevToolsServer : IDisposable
             try
             {
                 await using var stream = client.GetStream();
-                var request = await ReadRequestAsync(stream, shutdown.Token).ConfigureAwait(false);
+                using var readCts = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
+                readCts.CancelAfter(ReadTimeout);
+                var request = await ReadRequestAsync(stream, readCts.Token).ConfigureAwait(false);
                 if (request == null)
                     return;
                 var (status, payload) = await RouteAsync(request).ConfigureAwait(false);
@@ -145,6 +149,7 @@ internal sealed class DevToolsServer : IDisposable
         }
         catch (OperationCanceledException)
         {
+            pending.Cancel();
             return (504, new DevToolsError("execution-timeout"));
         }
         catch (InvalidOperationException ex) when (ex.Message == "hero-not-found")
@@ -193,6 +198,9 @@ internal sealed class DevToolsServer : IDisposable
             if (separator > 0 && line[..separator].Trim().Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
                 int.TryParse(line[(separator + 1)..].Trim(), out contentLength);
         }
+
+        if (contentLength < 0 || contentLength > MaxContentLength)
+            return null;
 
         var bodyBytes = headerBytes.Skip(headerEnd + 4).Take(contentLength).ToList();
         while (bodyBytes.Count < contentLength)

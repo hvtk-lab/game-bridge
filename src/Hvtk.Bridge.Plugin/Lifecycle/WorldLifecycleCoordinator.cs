@@ -42,23 +42,32 @@ internal sealed class WorldLifecycleCoordinator
     /// <summary>Hand-off queue drained on the game thread in Frame; fed by the devtools HTTP listener.</summary>
     public DevToolsQueue DevToolsQueue { get; } = new();
 
-    public DevToolsHealth DevToolsHealth() =>
-        new(BridgeOnline: true, WorldReady: session != null && playerId != null, PlayerId: playerId);
+    public DevToolsHealth DevToolsHealth()
+    {
+        var currentSession = session;
+        var currentPlayerId = playerId;
+        return new(BridgeOnline: true, WorldReady: currentSession != null && currentPlayerId != null, PlayerId: currentPlayerId);
+    }
 
     public DevToolsRoster? DevToolsRoster()
     {
-        if (session == null || playerId == null || socialSession == null)
+        var currentSession = session;
+        var currentPlayerId = playerId;
+        var currentSocial = socialSession;
+        if (currentSession == null || currentPlayerId == null || currentSocial == null)
             return null;
-        var heroes = socialSession.Roster
+        var heroes = currentSocial.Roster
             .Select(entry => new DevToolsHeroRef(entry.Hero.HeroId, entry.Hero.Name))
             .ToList();
-        return new DevToolsRoster(playerId, heroes);
+        return new DevToolsRoster(currentPlayerId, heroes);
     }
 
     private void DrainDevToolsQueue()
     {
         while (DevToolsQueue.TryDequeue(out var pending))
         {
+            if (pending.IsCancelled)
+                continue;
             try
             {
                 if (pending.Request.HeroId == playerId)

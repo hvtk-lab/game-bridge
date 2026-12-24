@@ -13,6 +13,8 @@ public sealed class DevToolsQueue
 {
     public sealed class Pending
     {
+        private int cancelled;
+
         internal Pending(MetricAdjustRequest request)
         {
             Request = request;
@@ -21,6 +23,14 @@ public sealed class DevToolsQueue
 
         public MetricAdjustRequest Request { get; }
         public TaskCompletionSource<MetricAdjustResult> Completion { get; }
+        public bool IsCancelled => Volatile.Read(ref cancelled) != 0;
+
+        /// <summary>Marks a timed-out request so the game thread skips it instead of mutating late.</summary>
+        public void Cancel()
+        {
+            Interlocked.Exchange(ref cancelled, 1);
+            Completion.TrySetCanceled();
+        }
     }
 
     private readonly object gate = new();

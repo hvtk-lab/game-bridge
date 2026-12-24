@@ -17,8 +17,12 @@ effects from gameplay events.
   `DevToolsQueue` (Core, pure C#) and the world lifecycle coordinator applies
   them inside its game-frame hook, reading counters before and after.
 - Production metric commands are untouched: they keep passing `adjust=false`
-  to the native setters. Only a playground probe may pass `adjust=true` to
-  observe what the flag changes (adjustment and stage checks).
+  to the native setters with production Favor compensation. Devtools probes
+  call only the requested non-zero native setters directly (no Favor
+  compensation) so cross-metric side effects of Respect/Gratitude/Approval
+  and `adjust=true` can be measured cleanly.
+- Timed-out probes (`504`) mark their queued request cancelled so the game
+  thread skips it instead of applying a late mutation on a later frame.
 - The wire shapes live in `Hvtk.Bridge.Core/Wire/DevToolsWire.cs`, outside the
   gameplay contract (`hero-ai-contract`) on purpose: this is tooling
   protocol, not gameplay protocol.
@@ -29,7 +33,7 @@ effects from gameplay events.
 |---|---|
 | `GET /api/devtools/health` | `{ bridgeOnline, worldReady, playerId }` |
 | `GET /api/devtools/heroes` | Roster snapshot from the social session (`409` until a world is loaded) |
-| `POST /api/devtools/metrics` | `{ heroId, delta, adjust }` → before/after counters (`400` zero delta or player target, `404` unknown hero, `409` world not ready) |
+| `POST /api/devtools/metrics` | `{ heroId, delta, adjust }` → before/after counters, stage, displayed level/type, and profile limits (`400` zero delta or player target, `404` unknown hero, `409` world not ready, `504` timeout) |
 
 ## Try it
 
