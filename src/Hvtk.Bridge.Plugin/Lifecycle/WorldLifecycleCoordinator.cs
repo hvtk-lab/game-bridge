@@ -38,6 +38,48 @@ internal sealed class WorldLifecycleCoordinator
 
     public SocialSession? ActiveSocialSession => socialSession;
 
+#if HVTK_DEVTOOLS
+    /// <summary>Hand-off queue drained on the game thread in Frame; fed by the devtools HTTP listener.</summary>
+    public DevToolsQueue DevToolsQueue { get; } = new();
+
+    public DevToolsHealth DevToolsHealth() =>
+        new(BridgeOnline: true, WorldReady: session != null && playerId != null, PlayerId: playerId);
+
+    public DevToolsRoster? DevToolsRoster()
+    {
+        if (session == null || playerId == null || socialSession == null)
+            return null;
+        var heroes = socialSession.Roster
+            .Select(entry => new DevToolsHeroRef(entry.Hero.HeroId, entry.Hero.Name))
+            .ToList();
+        return new DevToolsRoster(playerId, heroes);
+    }
+
+    private void DrainDevToolsQueue()
+    {
+        while (DevToolsQueue.TryDequeue(out var pending))
+        {
+            try
+            {
+                if (pending.Request.HeroId == playerId)
+                {
+                    pending.Completion.TrySetException(new InvalidOperationException("invalid-target"));
+                    continue;
+                }
+                var result = game!.ApplyDevToolsMetrics(pending.Request.HeroId, playerId!, pending.Request);
+                if (result == null)
+                    pending.Completion.TrySetException(new InvalidOperationException("hero-not-found"));
+                else
+                    pending.Completion.TrySetResult(result);
+            }
+            catch (Exception ex)
+            {
+                pending.Completion.TrySetException(ex);
+            }
+        }
+    }
+#endif
+
     public void SaveLoaded(bool success)
     {
         if (!success)
@@ -144,6 +186,9 @@ internal sealed class WorldLifecycleCoordinator
             if (WorldInterop.CanShowSocialUi())
                 CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
                     session.AppliedCommand, session.UnavailableCommand, log.LogWarning);
+#if HVTK_DEVTOOLS
+            DrainDevToolsQueue();
+#endif
             previousFrameError = null;
         }
         catch (Exception ex)
@@ -199,6 +244,9 @@ internal sealed class WorldLifecycleCoordinator
 
     public void LeaveWorld()
     {
+#if HVTK_DEVTOOLS
+        DevToolsQueue.FailAll("world-not-ready");
+#endif
         WorldInterop.ResetPendingBonds();
         CommandExecutor.Reset();
         socialSession?.Invalidate();

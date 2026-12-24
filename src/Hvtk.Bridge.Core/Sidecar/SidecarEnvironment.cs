@@ -8,18 +8,22 @@ namespace Hvtk.Bridge.Sidecar;
 public sealed class SidecarEnvironment
 {
     public const string PortVariable = "HVTK_PORT";
+    public const string DevToolsPortVariable = "HVTK_DEVTOOLS_PORT";
     public const string LauncherPathVariable = "HVTK_LAUNCHER_PATH";
     public const string DatabasePathVariable = "HVTK_DB_PATH";
     public const int DefaultPort = 18420;
+    public const int DefaultDevToolsPort = 18421;
 
-    private SidecarEnvironment(int port, string? launcherPath, string? databasePath)
+    private SidecarEnvironment(int port, int devToolsPort, string? launcherPath, string? databasePath)
     {
         Port = port;
+        DevToolsPort = devToolsPort;
         LauncherPath = launcherPath;
         DatabasePath = databasePath;
     }
 
     public int Port { get; }
+    public int DevToolsPort { get; }
     public string? LauncherPath { get; }
     public string? DatabasePath { get; }
 
@@ -37,7 +41,8 @@ public sealed class SidecarEnvironment
             : null;
 
         var port = int.TryParse(Resolve(PortVariable), out var parsed) && parsed is > 0 and <= 65535 ? parsed : DefaultPort;
-        return new SidecarEnvironment(port, Resolve(LauncherPathVariable), Resolve(DatabasePathVariable));
+        var devToolsPort = int.TryParse(Resolve(DevToolsPortVariable), out var parsedDevTools) && parsedDevTools is > 0 and <= 65535 ? parsedDevTools : DefaultDevToolsPort;
+        return new SidecarEnvironment(port, devToolsPort, Resolve(LauncherPathVariable), Resolve(DatabasePathVariable));
     }
 
     public static IReadOnlyDictionary<string, string> Parse(string text)

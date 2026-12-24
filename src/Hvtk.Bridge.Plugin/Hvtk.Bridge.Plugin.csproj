@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>10</LangVersion>
     <DefineConstants Condition="'$(RosterTrace)' == 'true'">$(DefineConstants);HVTK_ROSTER_TRACE</DefineConstants>
+    <DefineConstants Condition="'$(DevTools)' == 'true'">$(DefineConstants);HVTK_DEVTOOLS</DefineConstants>
     <GameRoot Condition="'$(GameRoot)' == ''">$(HVTK_GAME_ROOT)</GameRoot>
   </PropertyGroup>
   <Target Name="CheckGameReferences" BeforeTargets="ResolveAssemblyReferences">

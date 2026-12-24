@@ -174,19 +174,26 @@ internal sealed class HeroInterop
     public static RelationMetrics Read(HeroRecord npc, string playerId) =>
         new(npc.Favor(playerId), npc.Respect(), npc.Gratitude(), npc.Approval());
 
-    public static void Apply(HeroRecord npc, string playerId, RelationMetrics delta)
+    public static void Apply(HeroRecord npc, string playerId, RelationMetrics delta) =>
+        Apply(npc, playerId, delta, adjust: false);
+
+    // The native setters take an adjust flag the game itself passes both
+    // ways depending on the call site; it affects adjustment and the
+    // stage check. Production commands keep the historical false.
+    // Only devtools probes pass true explicitly to observe the difference.
+    public static void Apply(HeroRecord npc, string playerId, RelationMetrics delta, bool adjust)
     {
         var originalFavor = npc.Favor(playerId);
         if (delta.Respect != 0)
-            npc.AddRespect(delta.Respect);
+            npc.AddRespect(delta.Respect, adjust);
         if (delta.Gratitude != 0)
-            npc.AddGratitude(delta.Gratitude);
+            npc.AddGratitude(delta.Gratitude, adjust);
         if (delta.Approval != 0)
-            npc.AddApproval(delta.Approval);
+            npc.AddApproval(delta.Approval, adjust);
 
         var residualFavor = delta.Favor - (npc.Favor(playerId) - originalFavor);
         if (residualFavor != 0)
-            npc.AddFavor(residualFavor);
+            npc.AddFavor(residualFavor, adjust);
     }
 }
 
