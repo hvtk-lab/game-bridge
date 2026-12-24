@@ -33,11 +33,39 @@ finding. Mark unrelated fields N/A and explain why.
 | Profile → Connections rows | ? | ? | One row per bond expected |
 | Officer List → Relations rows | ? | ? | Second UI; often still `?` |
 | Unintended changes to player relations? | ? | ? | Singleton-leak check |
+| Player-pair displayed type text | ? | ? | Raw string before mapping; unrecognized text must omit, never guess |
+| Player-pair stage code | ? | ? | Codes 0–17; unknown codes preserved |
+| Player-pair displayed level | ? | ? | Parenthesized number next to the type text in the Officer List |
+| Player-pair four counters | ? | ? | Favor/Respect/Gratitude/Approval as read together |
+| Player-pair representative score | ? | ? | Displayed row value; not assumed to be the counter sum |
+| Special role per direction | ? | ? | One role per partner; spouse in both romance sources counts once |
 
 Reference fill (2026-12-21 duplicate bug): native trio Liu Bei ↔ Guan Yu ↔
 Zhang Fei vs mod pair Zhou Yu ↔ Cao Zhen. Both had the sworn dict present
 both directions; only the mod pair had a level entry (5) written by a panel
 postfix. See the contract research doc for the full verdict.
+
+## Player-pair capture checks
+
+For PR #69 capture, record against the game UI (Officer List row text and
+the bridge log of the same tick):
+
+- Guo Tu → Zhang He level `-3` with the reverse direction absent.
+- A Stranger row can legitimately show stage `NONE`, level `ANTAGONISTIC`
+  (-3) and a negative representative score together; type text must map
+  strictly — log the raw text when it does not.
+- Zhang He → Zhang Xiong reports `CHILD` even outside the roster, with
+  the display name resolved through `referencedHeroNames`.
+- Native spouse (both romance sources) appears once as `SPOUSE`; a lover
+  absent from the spouse list appears as `LOVER`; stale sworn beside
+  either resolves to the romantic role in capture while native storage
+  stays untouched by capture.
+- Player row carries no `playerRelationship`; NPC rows are atomic.
+- Research hypothesis only: the game guide suggests a clan's standing
+  with the player may affect relations with its retainers by quarter.
+  Compare the same pair across a quarter boundary, both directions,
+  before/after tick and reload. Do not generalize to NPC↔NPC and do not
+  implement any adjustment from this alone.
 
 ## Procedure
 
