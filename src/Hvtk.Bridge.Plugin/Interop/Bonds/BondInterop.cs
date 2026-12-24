@@ -23,7 +23,8 @@ internal sealed class BondInterop
     private static readonly Type[] StatePropertyTypes = { typeof(NativeList), typeof(NativeDict) };
 
     private readonly GameMetadata metadata;
-    private Action<string>? diagnosticLog;
+    private readonly SocialDiagnostics diagnostics = new();
+
     private Binding? sworn;
     private Binding? spouses;
     private PropertyInfo? relationLevels;
@@ -36,9 +37,16 @@ internal sealed class BondInterop
 
     public BondInterop(GameMetadata metadata) => this.metadata = metadata;
 
+    public void BeginCapture(int gameDay) => diagnostics.Begin(gameDay);
+    public void EndCapture() => diagnostics.End();
+
+    [System.Diagnostics.Conditional("HVTK_ROSTER_TRACE")]
+    public void TraceMetrics(HeroRecord npc, string player, AdjustRelationMetrics command, string phase) =>
+        diagnostics.ObserveMetrics(npc, player, command, phase);
+
     public void Discover(IReadOnlyList<string> heroIds, Action<string>? log = null)
     {
-        diagnosticLog = log;
+        diagnostics.Reset(log);
         sworn = Find(HeroRelationType.SWORN_BOND, heroIds, null, log, out var swornHealth);
         SwornHealth = swornHealth;
         spouses = Find(HeroRelationType.SPOUSE, heroIds, sworn, log, out var spouseHealth);
@@ -571,12 +579,16 @@ internal sealed class BondInterop
     public NativeSocialSnapshot? CaptureSocial(
         HeroRecord hero,
         HeroMetadata? baseline,
-        string playerId)
+        string playerId,
+        HeroRelationType legacyType,
+        IReadOnlyList<string>? traits)
     {
         var ownerId = hero.NativeId();
-        var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId);
         var outgoingLevels = CaptureOutgoingLevels(hero, ownerId);
         var specialRelations = CaptureSpecialRelations(hero, baseline, ownerId);
+        diagnostics.ObserveStorage(hero, ownerId, specialRelations);
+        diagnostics.ObserveProfile(hero, ownerId, playerId, traits);
+        var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId, legacyType, specialRelations);
 
         if (playerRelationship == null && outgoingLevels == null && specialRelations == null)
             return null;
@@ -603,10 +615,10 @@ internal sealed class BondInterop
             CaptureDictIds(() => hero.State()?.SwornBonds()),
             CaptureDictIds(() => hero.State()?.SpouseBonds()),
             CaptureSpouseIds(hero));
-        if (SpecialRelationsNormalizer.TryNormalize(inputs, out var resolved, out var diagnostics))
+        if (SpecialRelationsNormalizer.TryNormalize(inputs, out var resolved, out var issues))
             return resolved;
-        foreach (var diagnostic in diagnostics)
-            diagnosticLog?.Invoke(
+        foreach (var diagnostic in issues)
+            diagnostics.Warn(
                 "BondInterop.CaptureSocial specialRelations omitted: " + diagnostic + ".");
         return null;
     }
@@ -622,20 +634,20 @@ internal sealed class BondInterop
     private NativePlayerRelationship? CapturePlayerRelationship(
         HeroRecord hero,
         string ownerId,
-        string playerId)
+        string playerId,
+        HeroRelationType legacyType,
+        IReadOnlyDictionary<string, SpecialRelationType>? specialRelations)
     {
         if (ownerId == playerId)
             return null;
         try
         {
             var displayedType = hero.DisplayedRelationType();
-            if (!NativeRelationCodes.TryMapDisplayedType(displayedType, out var type))
-            {
-                diagnosticLog?.Invoke(
-                    $"BondInterop.CaptureSocial playerRelationship omitted for {ownerId}: " +
-                    $"unmapped displayed type '{displayedType}'.");
+            var mapped = NativeRelationCodes.TryMapDisplayedType(displayedType, out var type);
+            diagnostics.ObservePlayer(hero, ownerId, playerId, displayedType, mapped ? type : null,
+                legacyType, specialRelations);
+            if (!mapped)
                 return null;
-            }
             var read = HeroInterop.Read(hero, playerId);
             var metrics = new NativePlayerMetrics(read.Favor, read.Respect, read.Gratitude, read.Approval);
             return new NativePlayerRelationship(
@@ -647,7 +659,8 @@ internal sealed class BondInterop
         }
         catch (Exception ex)
         {
-            diagnosticLog?.Invoke(
+            diagnostics.PlayerReadFailed(ownerId, playerId, ex);
+            diagnostics.Warn(
                 $"BondInterop.CaptureSocial playerRelationship unavailable for {ownerId}: " +
                 $"{ex.GetType().Name}: {ex.Message}");
             return null;

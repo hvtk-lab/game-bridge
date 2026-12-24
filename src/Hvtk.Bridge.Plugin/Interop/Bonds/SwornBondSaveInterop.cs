@@ -60,6 +60,9 @@ internal static class SwornBondSaveInterop
         foreach (var entry in bonds)
             entries[entry.Key] = entry.Value;
         records[heroId] = entries;
+#if HVTK_ROSTER_TRACE
+        log?.LogInfo($"Sworn bond deserialized {heroId}: stage={StageOf(__instance)}, entries={entries.Count}.");
+#endif
     }
 
     public static void FinishLoad(bool success)

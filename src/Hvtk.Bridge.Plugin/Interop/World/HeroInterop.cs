@@ -39,6 +39,9 @@ internal sealed class HeroInterop
         hero.Kind() is HeroKind.Adviser or HeroKind.General or HeroKind.Commander
             or HeroKind.NewHero or HeroKind.RandomHero or HeroKind.Han;
 
+    public void BeginSocialCapture(int gameDay) => bonds.BeginCapture(gameDay);
+    public void EndSocialCapture() => bonds.EndCapture();
+
     public HeroSnapshot? Snapshot(string id, string playerId)
     {
         var hero = WorldInterop.FindHero(id);
@@ -64,13 +67,15 @@ internal sealed class HeroInterop
         }
 
         var city = EmptyAsNull(hero.CurrentCityId()) ?? EmptyAsNull(hero.State()?.StateCityId());
-        var nativeSocial = bonds.CaptureSocial(hero, baseline, playerId);
-        var playerMetrics = LegacyPlayerMetrics.Resolve(id, playerId, nativeSocial, hero, Read);
         var traits = new List<string>();
-        if (hero.Traits() is { } nativeTraits)
+        var nativeTraits = hero.Traits();
+        if (nativeTraits != null)
             for (var i = 0; i < nativeTraits.Count; i++)
                 if (nativeTraits[i] is { } trait)
                     traits.Add(trait.TraitKindName());
+        var nativeSocial = bonds.CaptureSocial(hero, baseline, playerId, playerRelation,
+            nativeTraits == null ? null : traits);
+        var playerMetrics = LegacyPlayerMetrics.Resolve(id, playerId, nativeSocial, hero, Read);
         var birth = BirthYear(hero);
         return new HeroSnapshot
         {

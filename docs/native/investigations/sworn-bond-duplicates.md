@@ -1,5 +1,29 @@
 # Duplicate NPC sworn rows after panel navigation
 
+## Existing NPC controls on build 27142855
+
+Replaying six roster traces from December 25 yielded 22 recorded snapshots
+across reloads and alternate runs. These are repeated observations of the
+same campaign, not independent samples. Each pair below had both sworn keys
+with value 100 in each direction. Neither direction had a level entry, a
+romantic dictionary entry or a spouse list entry. Both normalized roles
+were SWORN_BOND.
+
+| A | B |
+|---|---|
+| Liu Bei | Guan Yu |
+| Liu Bei | Zhang Fei |
+| Guan Yu | Zhang Fei |
+| Ma Teng | Han Sui |
+| Li Yan | Tong Yuan |
+| Jiang Yun | Zheng Qi |
+
+These controls establish stored state only. The trace does not identify
+the original writer or verify a fixed NPC score. Tier arrays, skill grants,
+Officer List and fresh NPC settlement still require separate evidence.
+
+## Prior panel investigation
+
 [Bridge #55](https://github.com/hvtk-lab/game-bridge/pull/55) · 2026-12-21 ·
 [surveyed build](native-layout.md). The check covered Profile → Connections.
 Follow the [verification protocol](../relationship-verification.md) for a new run.
@@ -37,8 +61,22 @@ and four stale levels in a manufactured save. A second sweep cleared zero.
 ## Limits
 
 The passing run included `SetSwornTier`. Its necessity and the native writer
-for slot 1 were not isolated. The ceremony path `OBMHKEHJGCK` is a hypothesis.
+for slot 1 were not isolated.
 The run established panel behavior after navigation, with no clean pre-command
 baseline or controlled day tick, monthly, reload, rewind or Officer List result
 for the tier change. Inspect all writers, including UI postfixes, when comparing
 the state immediately after apply with the next panel build.
+
+## Ceremony investigation
+
+The December 25 static review ruled out the earlier candidate
+`JGPEBEJLCDM.OBMHKEHJGCK(int, bool)` on this build. It formats numbers as
+text and returns a string. It does not identify a pair or write a bond.
+
+The player mission 1000705 lists event 1915805 in its finish events.
+That event selects conversation 10149405. Its lines reference 35 distinct
+events, including type 200 with options 44 through 49 and 106. These are
+references across branches, not a list to replay. The data does not
+identify which handler settles a bond between two NPCs. Trace the writer
+and both participant IDs before invoking any settlement outside the player
+ceremony. Do not replay rewards to repair a stored pair.

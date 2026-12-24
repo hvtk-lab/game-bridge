@@ -45,7 +45,7 @@ internal static class CommandExecutor
                 }
                 var applied = command switch
                 {
-                    AdjustRelationMetrics adjust => ApplyMetrics(adjust, player.Id),
+                    AdjustRelationMetrics adjust => ApplyMetrics(game, adjust, player.Id),
                     SetRelation relation => ApplyRelation(game, relation, warn),
                     ShowNotification notice => NotificationRenderer.Notify(notice),
                     _ => false,
@@ -103,12 +103,12 @@ internal static class CommandExecutor
         }
     }
 
-    private static bool ApplyMetrics(AdjustRelationMetrics command, string player)
+    private static bool ApplyMetrics(WorldInterop game, AdjustRelationMetrics command, string player)
     {
         var partner = command.Pair.HeroA == player ? command.Pair.HeroB : command.Pair.HeroA;
         if (command.Pair.HeroA != player && command.Pair.HeroB != player)
             throw new InvalidOperationException("Native metric commands require a player–NPC pair.");
-        return WorldInterop.ApplyMetrics(partner, player, command.Delta);
+        return game.ApplyMetrics(partner, player, command);
     }
 
     private static bool ApplyRelation(WorldInterop game, SetRelation command, Action<string> warn)

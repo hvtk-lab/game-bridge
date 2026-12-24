@@ -141,3 +141,69 @@ fix reference and limits of that run. Mark unobserved milestones explicitly.
 When reporting a fix, state: game build, pair used, resolver condition,
 actual storage written, write path(s) changed, and T0–T7 evidence. If only
 simulation was verified, say plainly that the native side is unconfirmed.
+
+## Read-only probes
+
+For a local full-roster build, pass `-p:RosterTrace=true` to `dotnet build`.
+The default build leaves file tracing off. With tracing enabled, world entry
+logs `social_roster_trace path=...` and the first completed capture writes
+a baseline under `%LOCALAPPDATA%\HVTKLab\diagnostics\social-*.jsonl`.
+No watchlist is required. Keep a copy of the save for controlled tests.
+
+With tracing enabled, an existing `adjust_relation_metrics` command also
+emits `social_metric_command` lines to the bridge log. Match the command ID
+and owner across `before` and `after`. The requested values are deltas and
+the actual values are absolute counters. Compare the difference to the
+next snapshot. A missing after-line leaves the result unverified. The probe
+does not generate commands or replay a failed write.
+
+Each subsequent line contains only changed source values and removed keys.
+Apply `changes` as replacements and remove keys listed in `removed`. A key
+leaving the observation set does not prove the game deleted a relationship.
+Identical captures produce no new lines. Each owner has raw state collections,
+hero bond lists and normalized special roles. NPCs also have a player row,
+including unmapped labels, or an error entry if the read failed. The probe
+enumerates stored entries without synthesizing partner pairs. Use the
+optional watchlist for computed pair scores or explicit absence checks.
+
+The [profile worksheet](investigations/player-profile.md) distinguishes
+native reads under `owner/profile/player` from predictions under
+`owner/profile/player/derived`. The local trace includes active traits
+even when the UI conceals them. Keep these files private. The field
+`legacyBridgeType` (previously `legacy`) comes from the bridge fallback
+path. A difference from the localized label is not a failed native read.
+
+On world entry the bridge reads `HVTK_SOCIAL_WATCH` from the game process
+environment. Set it before starting the game. An empty value disables pair
+storage probes. Use at most eight comma-separated hero IDs. Include both
+endpoints for each NPC pair. A single NPC ID tracks its player observation.
+Remove the variable and restart after verification.
+
+- `social_display` counts mapped and omitted labels across a complete roster.
+  It reports changes, with at most 32 distinct labels plus overflow.
+- `social_player` samples the first two owners per label and all watched
+  NPCs. Compare the raw UI label, native kind and score, stage, level,
+  representative score, metrics, legacy type and normalized special role.
+  Unknown labels still omit the atomic player observation on the wire.
+- `social_storage` records each watched direction on first read and change.
+  The state and hero fractions count non-null collections read over matching
+  properties discovered. A zero score is distinct from `absent`,
+  `unavailable` and `failed(...)`. Property names are build-specific.
+
+For the observation beta, repeat the probe with
+`HVTK_SOCIAL_WATCH=WJ10291,WJ10066,WJ10062` on the original save.
+The first run yielded these control readings. Its sentinel could mean a
+missing key, missing map or failed read. No mod write was verified.
+
+| Owner → partner | Representative score | Level |
+|---|---:|---:|
+| WJ10291 → WJ10066 | 600 | 3 |
+| WJ10066 → WJ10291 | 600 | 3 |
+| WJ10291 → WJ10062 | -300 | -3 |
+| WJ10062 → WJ10291 | 0 | ? |
+| WJ10062 → WJ10066 | 0 | ? |
+| WJ10066 → WJ10062 | 0 | ? |
+
+Compare both directions on the same game day before inferring that a
+missing level is intentional. The server histograms count only transmitted
+observations. Use bridge samples to investigate omitted player rows.
