@@ -43,8 +43,8 @@ public sealed record NativeRelationLevel
         UnknownCode = unknownCode;
     }
 
-    public RelationLevel? Level { get; init; }
-    public int? UnknownCode { get; init; }
+    public RelationLevel? Level { get; }
+    public int? UnknownCode { get; }
 
     public static NativeRelationLevel Known(RelationLevel level) => new(level: level);
     public static NativeRelationLevel Unknown(int unknownCode) => new(unknownCode: unknownCode);
@@ -64,8 +64,8 @@ public sealed record NativeRelationStage
         UnknownCode = unknownCode;
     }
 
-    public RelationStage? Stage { get; init; }
-    public int? UnknownCode { get; init; }
+    public RelationStage? Stage { get; }
+    public int? UnknownCode { get; }
 
     public static NativeRelationStage Known(RelationStage stage) => new(stage: stage);
     public static NativeRelationStage Unknown(int unknownCode) => new(unknownCode: unknownCode);
@@ -99,64 +99,3 @@ public sealed record NativeSocialSnapshot(
     NativePlayerRelationship? PlayerRelationship = null,
     IReadOnlyDictionary<string, NativeRelationLevel>? OutgoingLevels = null,
     IReadOnlyDictionary<string, SpecialRelationType>? SpecialRelations = null);
-
-/// <summary>
-/// Maps raw native codes from the surveyed build (Unity 2021.3.43f1c1,
-/// metadata v31) onto contract vocabulary. Unmapped codes are preserved as
-/// unknown codes inside the wrappers, never clamped or reinterpreted.
-/// Re-verify on every new game build; see docs/native/binding-map.md.
-/// </summary>
-public static class NativeRelationCodes
-{
-    private static readonly RelationStage[] StagesByCode =
-    {
-        RelationStage.NONE,                  // 0
-        RelationStage.FRIEND,                // 1
-        RelationStage.OPPOSITE_SEX_FRIEND,   // 2
-        RelationStage.GOOD_FRIEND,           // 3
-        RelationStage.OPPOSITE_SEX_GOOD_FRIEND, // 4
-        RelationStage.BEST_FRIEND,           // 5
-        RelationStage.OPPOSITE_SEX_BEST_FRIEND, // 6
-        RelationStage.BROTHER,               // 7
-        RelationStage.GOOD_BROTHER,          // 8
-        RelationStage.BEST_BROTHER,          // 9
-        RelationStage.GIRLFRIEND,            // 10
-        RelationStage.COUPLE,                // 11
-        RelationStage.SOULMATE,              // 12
-        RelationStage.LOVE_UNTIL_DEATH,      // 13
-        RelationStage.LOVER,                 // 14
-        RelationStage.SAME_BLOOD,            // 15
-        RelationStage.SAME_BLOOD_BETTER,     // 16
-        RelationStage.SAME_BLOOD_BEST,       // 17
-    };
-
-    /// <summary>Directional level dictionary codes run from -3 (antagonistic) to 5 (bonded).</summary>
-    public static bool TryMapLevel(int code, out RelationLevel level)
-    {
-        var mapped = code switch
-        {
-            -3 => RelationLevel.ANTAGONISTIC,
-            -2 => RelationLevel.GRUDGE,
-            -1 => RelationLevel.AT_ODDS,
-            0 => RelationLevel.UNACQUAINTED,
-            1 => RelationLevel.ACQUAINTED,
-            2 => RelationLevel.FRIEND,
-            3 => RelationLevel.GOOD_FRIEND,
-            4 => RelationLevel.BEST_FRIEND,
-            5 => RelationLevel.BONDED,
-            _ => (RelationLevel?)null,
-        };
-        level = mapped ?? default;
-        return mapped != null;
-    }
-
-    /// <summary>Wraps a raw level code as a known level or a preserved unknown code.</summary>
-    public static NativeRelationLevel MapLevel(int code) =>
-        TryMapLevel(code, out var level) ? NativeRelationLevel.Known(level) : NativeRelationLevel.Unknown(code);
-
-    /// <summary>Wraps a raw stage code as a known stage or a preserved unknown code.</summary>
-    public static NativeRelationStage MapStage(int code) =>
-        code >= 0 && code < StagesByCode.Length
-            ? NativeRelationStage.Known(StagesByCode[code])
-            : NativeRelationStage.Unknown(code);
-}

@@ -219,7 +219,7 @@ internal sealed class BondInterop
             {
                 if (partnerId == id)
                     continue;
-                if (hero.SpousePosition(partnerId) < 0 || hero.IsHostileTo(partnerId))
+                if (hero.RepresentativeScore(partnerId) < 0 || hero.IsHostileTo(partnerId))
                 {
                     if (seen.Add((id, partnerId)))
                         samples.Add((hero, partnerId, 1));
@@ -571,12 +571,10 @@ internal sealed class BondInterop
     public NativeSocialSnapshot? CaptureSocial(
         HeroRecord hero,
         HeroMetadata? baseline,
-        string playerId,
-        HeroRelationType playerRelation,
-        RelationMetrics playerMetrics)
+        string playerId)
     {
         var ownerId = hero.NativeId();
-        var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId, playerRelation, playerMetrics);
+        var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId);
         var outgoingLevels = CaptureOutgoingLevels(hero, ownerId);
         var specialRelations = CaptureSpecialRelations(hero, baseline, ownerId);
 
@@ -613,32 +611,45 @@ internal sealed class BondInterop
         return null;
     }
 
-    // The player observation is atomic: type, stage, displayed level, the
-    // four counters and the native total come from one read or not at all.
-    // The type is the snapshot's already-derived player relation; stage,
-    // level and total are the panel's own reads (see NativeHeroBindings).
-    private static NativePlayerRelationship? CapturePlayerRelationship(
+    // The player observation is atomic: displayed type text, stage,
+    // displayed level, the four counters and the representative score are
+    // all read inside this block or the observation is omitted entirely.
+    // The type comes from the native type resolver's display text mapped
+    // strictly in NativeRelationCodes; unrecognized text (for example an
+    // unmapped localization) omits the observation with a diagnostic
+    // carrying the raw text, never a guessed or default type. The legacy
+    // derived player relation is deliberately not reused here.
+    private NativePlayerRelationship? CapturePlayerRelationship(
         HeroRecord hero,
         string ownerId,
-        string playerId,
-        HeroRelationType playerRelation,
-        RelationMetrics playerMetrics)
+        string playerId)
     {
         if (ownerId == playerId)
             return null;
         try
         {
-            var metrics = new NativePlayerMetrics(
-                playerMetrics.Favor, playerMetrics.Respect, playerMetrics.Gratitude, playerMetrics.Approval);
+            var displayedType = hero.DisplayedRelationType();
+            if (!NativeRelationCodes.TryMapDisplayedType(displayedType, out var type))
+            {
+                diagnosticLog?.Invoke(
+                    $"BondInterop.CaptureSocial playerRelationship omitted for {ownerId}: " +
+                    $"unmapped displayed type '{displayedType}'.");
+                return null;
+            }
+            var read = HeroInterop.Read(hero, playerId);
+            var metrics = new NativePlayerMetrics(read.Favor, read.Respect, read.Gratitude, read.Approval);
             return new NativePlayerRelationship(
-                playerRelation,
+                type,
                 NativeRelationCodes.MapStage(hero.RelationStageCode()),
                 NativeRelationCodes.MapLevel(hero.PlayerRelationLevel()),
                 metrics,
-                hero.TotalScore(playerId));
+                hero.RepresentativeScore(playerId));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            diagnosticLog?.Invoke(
+                $"BondInterop.CaptureSocial playerRelationship unavailable for {ownerId}: " +
+                $"{ex.GetType().Name}: {ex.Message}");
             return null;
         }
     }

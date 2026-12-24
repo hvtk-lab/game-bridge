@@ -125,6 +125,25 @@ public sealed class SpecialRelationsNormalizerTests
     }
 
     [Fact]
+    public void NormalizationIsDeterministicRegardlessOfInputOrder()
+    {
+        var first = Inputs(
+            family: Family(("dad", FamilyRole.FATHER), ("sis", FamilyRole.SISTER), ("kid", FamilyRole.CHILD)),
+            sworn: Set("buddy", "wife"),
+            romantic: Set("wife", "lover"),
+            spouses: Set("wife"));
+        var second = Inputs(
+            family: Family(("kid", FamilyRole.CHILD), ("sis", FamilyRole.SISTER), ("dad", FamilyRole.FATHER)),
+            sworn: Set("wife", "buddy"),
+            romantic: Set("lover", "wife"),
+            spouses: Set("wife"));
+        Assert.True(TryNormalize(first, out var a, out _));
+        Assert.True(TryNormalize(second, out var b, out _));
+        Assert.Equal(a, b);
+        Assert.Equal(new[] { "buddy", "dad", "kid", "lover", "sis", "wife" }, a!.Keys);
+    }
+
+    [Fact]
     public void IdenticalFamilyRolesDeduplicate()
     {
         Assert.True(TryNormalize(

@@ -46,6 +46,35 @@ public sealed class GameMetadataReaderTests
     }
 
     [Fact]
+    public void LogsMalformedRelationshipFieldsAndEntries()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var json = root.CreateSubdirectory("ThreeKingdom_Data/StreamingAssets/Json");
+            File.WriteAllText(Path.Combine(json.FullName, "Ci_City.json"), "[]");
+            File.WriteAllText(Path.Combine(json.FullName, "Hero.json"), """
+                [
+                  {"id":"a","family":"/9;ok","father":42,"children":"kid"},
+                  {"id":"ok","gender":0}
+                ]
+                """);
+            var logs = new List<string>();
+            var heroes = GameMetadataReader.Read(root.FullName, logs.Add).Heroes;
+            Assert.Contains(logs, m => m.Contains("Malformed relationship entry") && m.Contains("'a'"));
+            Assert.Contains(logs, m => m.Contains("Malformed relationship field 'father'"));
+            var hero = heroes["a"];
+            Assert.Equal(new[] { FamilyRole.BROTHER }, hero.FamilyRoles["ok"]);
+            Assert.Equal(new[] { FamilyRole.CHILD }, hero.FamilyRoles["kid"]);
+            Assert.DoesNotContain("", hero.FamilyRoles.Keys);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void PreservesMultipleFamilyRolesForOnePartner()
     {
         var root = Directory.CreateTempSubdirectory();

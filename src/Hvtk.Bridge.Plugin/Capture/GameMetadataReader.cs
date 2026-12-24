@@ -15,7 +15,7 @@ internal static class GameMetadataReader
         {
             var id = ReadString(row, "id");
             if (id.Length != 0)
-                metadata.Heroes[id] = ParseHero(row);
+                metadata.Heroes[id] = ParseHero(row, log);
         });
         // Family rows can reference heroes later in the file. Resolve their gender once after loading.
         foreach (var (id, hero) in metadata.Heroes)
@@ -83,8 +83,9 @@ internal static class GameMetadataReader
         }
     }
 
-    private static HeroMetadata ParseHero(JsonElement row)
+    private static HeroMetadata ParseHero(JsonElement row, Action<string> log)
     {
+        var heroId = ReadString(row, "id");
         var relations = new Dictionary<string, HeroRelationType>(StringComparer.Ordinal);
         var familyRoles = new Dictionary<string, List<FamilyRole>>(StringComparer.Ordinal);
         var familySiblingIds = new List<string>();
@@ -123,9 +124,25 @@ internal static class GameMetadataReader
             familyRoles.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<FamilyRole>)pair.Value.ToArray(), StringComparer.Ordinal),
             familySiblingIds);
 
+        // Scenario metadata is not runtime truth: malformed fields and
+        // entries are logged and skipped, never silently read as "no
+        // family". A missing or empty field simply contributes no entries.
+        string ReadRelationshipField(string field)
+        {
+            if (!row.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null)
+                return "";
+            if (value.ValueKind != JsonValueKind.String)
+            {
+                log($"Malformed relationship field '{field}' for hero '{heroId}': " +
+                    $"expected string, found {value.ValueKind}; field ignored.");
+                return "";
+            }
+            return value.GetString() ?? "";
+        }
+
         void AddRelationships(string field, HeroRelationType relation)
         {
-            foreach (var entry in ReadString(row, field).Split(';', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var entry in ReadRelationshipField(field).Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 var id = entry.Split('/', 2)[0].Trim();
                 if (id.Length != 0)
@@ -134,12 +151,14 @@ internal static class GameMetadataReader
                     if (relation == HeroRelationType.SIBLING && !familySiblingIds.Contains(id))
                         familySiblingIds.Add(id);
                 }
+                else
+                    log($"Malformed relationship entry '{entry}' in field '{field}' for hero '{heroId}'; entry ignored.");
             }
         }
 
         void AddFamilyRoles(string field, FamilyRole role)
         {
-            foreach (var entry in ReadString(row, field).Split(';', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var entry in ReadRelationshipField(field).Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 var id = entry.Split('/', 2)[0].Trim();
                 if (id.Length != 0)

@@ -64,8 +64,8 @@ internal sealed class HeroInterop
         }
 
         var city = EmptyAsNull(hero.CurrentCityId()) ?? EmptyAsNull(hero.State()?.StateCityId());
-        var playerMetrics = id == playerId ? new RelationMetrics() : Read(hero, playerId);
-        var nativeSocial = bonds.CaptureSocial(hero, baseline, playerId, playerRelation, playerMetrics);
+        var nativeSocial = bonds.CaptureSocial(hero, baseline, playerId);
+        var playerMetrics = NativePlayerMetricsForLegacy(hero, id, playerId, nativeSocial);
         var traits = new List<string>();
         if (hero.Traits() is { } nativeTraits)
             for (var i = 0; i < nativeTraits.Count; i++)
@@ -127,6 +127,22 @@ internal sealed class HeroInterop
                 (names ??= new Dictionary<string, string>(StringComparer.Ordinal))[id] = name;
         }
         return names;
+    }
+
+    // Legacy fields stay for older consumers only. Prefer the verified
+    // atomic read; the fallback read fills the legacy field alone and its
+    // zeros on failure must never be mistaken for an observation (the
+    // omitted/wire playerRelationship is the failure signal).
+    private static RelationMetrics NativePlayerMetricsForLegacy(
+        HeroRecord hero, string id, string playerId, NativeSocialSnapshot? nativeSocial)
+    {
+        if (id == playerId)
+            return new RelationMetrics();
+        if (nativeSocial?.PlayerRelationship is { } observed)
+            return new RelationMetrics(
+                observed.Metrics.Favor, observed.Metrics.Respect, observed.Metrics.Gratitude, observed.Metrics.Approval);
+        try { return Read(hero, playerId); }
+        catch (Exception) { return new RelationMetrics(); }
     }
 
     internal static bool IsNativePlayerSpouse(string id) =>

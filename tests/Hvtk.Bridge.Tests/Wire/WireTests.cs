@@ -1,3 +1,4 @@
+using Hvtk.Bridge.Game.Interop.World;
 using Hvtk.Bridge.Wire;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -283,6 +284,48 @@ public sealed class WireTests
         Assert.Equal(8, NativeRelationLevel.Unknown(8).UnknownCode);
         Assert.Equal(RelationStage.BROTHER, NativeRelationStage.Known(RelationStage.BROTHER).Stage);
         Assert.Equal(99, NativeRelationStage.Unknown(99).UnknownCode);
+    }
+
+    [Fact]
+    public void WrappersRejectInvalidJsonRepresentations()
+    {
+        Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<NativeRelationLevel>("{}", WireJson.Options));
+        Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<NativeRelationLevel>(
+            """{"level":"FRIEND","unknownCode":8}""", WireJson.Options));
+        Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<NativeRelationStage>("{}", WireJson.Options));
+        Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<NativeRelationStage>(
+            """{"stage":"NONE","unknownCode":99}""", WireJson.Options));
+        // Unknown code zero is a real observation, distinct from missing.
+        var zero = JsonSerializer.Deserialize<NativeRelationLevel>(
+            """{"unknownCode":0}""", WireJson.Options)!;
+        Assert.Null(zero.Level);
+        Assert.Equal(0, zero.UnknownCode);
+        var known = JsonSerializer.Deserialize<NativeRelationStage>(
+            """{"stage":"NONE"}""", WireJson.Options)!;
+        Assert.Equal(RelationStage.NONE, known.Stage);
+        Assert.Null(known.UnknownCode);
+    }
+
+    [Theory]
+    [InlineData("STRANGER", HeroRelationType.STRANGER)]
+    [InlineData("stranger", HeroRelationType.STRANGER)]
+    [InlineData("My Sworn Brother", HeroRelationType.SWORN_BOND)]
+    [InlineData("My Wife", HeroRelationType.SPOUSE)]
+    [InlineData("My friend", HeroRelationType.FRIEND)]
+    public void MapsDisplayedRelationTypes(string displayed, HeroRelationType expected)
+    {
+        Assert.True(NativeRelationCodes.TryMapDisplayedType(displayed, out var type));
+        Assert.Equal(expected, type);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("My good friend")]
+    [InlineData("Some localized label")]
+    public void RejectsUnmappedDisplayedRelationTypes(string displayed)
+    {
+        Assert.False(NativeRelationCodes.TryMapDisplayedType(displayed, out _));
     }
 
     [Theory]
