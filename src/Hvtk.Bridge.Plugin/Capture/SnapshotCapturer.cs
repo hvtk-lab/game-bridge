@@ -26,10 +26,15 @@ internal sealed class SnapshotCapturer
         while (index < end)
         {
             var id = Ids[index++];
-            HeroSnapshot? snapshot;
             try
             {
-                snapshot = heroes.Snapshot(id, playerId);
+                var snapshot = heroes.Snapshot(id, playerId);
+                if (snapshot == null)
+                    continue;
+                Heroes.Add(snapshot);
+                if (id != playerId)
+                    SocialRoster.Add((new HeroRef(id, snapshot.Name, snapshot.FactionId),
+                        HeroInterop.IsInPlayerCircle(snapshot, playerFaction)));
             }
             catch (Exception ex)
             {
@@ -37,14 +42,6 @@ internal sealed class SnapshotCapturer
                 // capture; the index has already advanced past it.
                 log?.Invoke(
                     $"Snapshot capture failed for hero {id}: {ex.GetType().Name}: {ex.Message}");
-                continue;
-            }
-            if (snapshot != null)
-            {
-                Heroes.Add(snapshot);
-                if (id != playerId)
-                    SocialRoster.Add((new HeroRef(id, snapshot.Name, snapshot.FactionId),
-                        HeroInterop.IsInPlayerCircle(snapshot, playerFaction)));
             }
         }
         return index == Ids.Count;

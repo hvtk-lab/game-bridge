@@ -17,7 +17,7 @@ internal sealed record HeroMetadata(
     bool IsCivil,
     IReadOnlyDictionary<string, HeroRelationType> Relations,
     IReadOnlyDictionary<string, int> HistoricalAffinity,
-    IReadOnlyDictionary<string, IReadOnlyList<FamilyRole>> FamilyRoles,
+    IReadOnlyDictionary<string, IReadOnlyList<FamilyRole>>? FamilyRoles,
     IReadOnlyList<string> FamilySiblingIds);
 
 internal sealed class GameMetadata

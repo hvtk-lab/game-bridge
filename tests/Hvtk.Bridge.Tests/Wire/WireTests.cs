@@ -9,6 +9,16 @@ namespace Hvtk.Bridge.Tests;
 public sealed class WireTests
 {
     [Fact]
+    public void FailedLegacyReadCannotReplaceStoredCountersWithZero()
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            LegacyPlayerMetrics.Resolve("npc", "player", null, "npc",
+                (_, _) => throw new InvalidOperationException()));
+        Assert.Equal(new RelationMetrics(), LegacyPlayerMetrics.Resolve("npc", "player", null,
+            "npc", (_, _) => new RelationMetrics()));
+    }
+
+    [Fact]
     public void MatchesAllCanonicalKotlinFixtures()
     {
         // Workshop CI still consumes the pinned v1 fixture bundle.
