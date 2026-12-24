@@ -15,6 +15,32 @@ and [ceremony targets](investigations/romance-target-resolution.md) for examples
 > favor raise, level entry, bonded value). One hypothesis per install cycle,
 > named in advance with the dump that would falsify it.
 
+## Choosing evidence
+
+Start with static data and resolver call sites, then check recorded traces.
+Use a focused in-game run for remaining questions about behavior, side
+effects and persistence. A label mapping backed by a numbered resource,
+the in-game localization key and an observed code can be tested offline.
+Do not infer a transition threshold, modifier or command result from a label.
+
+On build 27142855, match numbered entries in `Language/en.json` to
+`ThreeKingdom_Data/StreamingAssets/Language/English.json` by source key.
+The two English translations sometimes differ. The December 25 roster
+snapshot contained these directed observations among 70 distinct pairs.
+
+| Code | In-game label | Count |
+|---:|---|---:|
+| -1 | At Odds | 17 |
+| -2 | Grudge | 12 |
+| -3 | Antagonistic | 20 |
+| -4 | Bitter Enemies | 17 |
+| -5 | Mortal Enemies | 2 |
+| -6 | Blood Feud | 6 |
+
+Four pairs were negative both ways, four had a positive reverse entry,
+54 had no reverse entry and eight had no captured reverse map. Preserve
+these distinctions. Historical initialization indexes are a separate source.
+
 ## Worksheet template
 
 Record A → B and B → A separately. `?` means not yet measured — that is a
