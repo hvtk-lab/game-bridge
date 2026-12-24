@@ -23,6 +23,7 @@ internal sealed class BondInterop
     private static readonly Type[] StatePropertyTypes = { typeof(NativeList), typeof(NativeDict) };
 
     private readonly GameMetadata metadata;
+    private Action<string>? diagnosticLog;
     private Binding? sworn;
     private Binding? spouses;
     private PropertyInfo? relationLevels;
@@ -37,6 +38,7 @@ internal sealed class BondInterop
 
     public void Discover(IReadOnlyList<string> heroIds, Action<string>? log = null)
     {
+        diagnosticLog = log;
         sworn = Find(HeroRelationType.SWORN_BOND, heroIds, null, log, out var swornHealth);
         SwornHealth = swornHealth;
         spouses = Find(HeroRelationType.SPOUSE, heroIds, sworn, log, out var spouseHealth);
@@ -217,7 +219,7 @@ internal sealed class BondInterop
             {
                 if (partnerId == id)
                     continue;
-                if (hero.SpousePosition(partnerId) < 0 || hero.IsHostileTo(partnerId))
+                if (hero.RepresentativeScore(partnerId) < 0 || hero.IsHostileTo(partnerId))
                 {
                     if (seen.Add((id, partnerId)))
                         samples.Add((hero, partnerId, 1));
@@ -554,6 +556,162 @@ internal sealed class BondInterop
                     relations[entry.Key] = HeroRelationType.HOSTILE;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Captures the independent native sources for one hero. Read-only: this
+    /// never writes native storage (the existing load-time auto-sweep stays
+    /// the only cleanup). Each source is read completely or omitted (null);
+    /// a failed read never blocks the other sources and never decodes as an
+    /// empty observation. Directional entries are kept per owner: a missing
+    /// reverse entry is absent, not zero, and is never synthesized. Returns
+    /// null when no source could be read.
+    /// </summary>
+    public NativeSocialSnapshot? CaptureSocial(
+        HeroRecord hero,
+        HeroMetadata? baseline,
+        string playerId)
+    {
+        var ownerId = hero.NativeId();
+        var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId);
+        var outgoingLevels = CaptureOutgoingLevels(hero, ownerId);
+        var specialRelations = CaptureSpecialRelations(hero, baseline, ownerId);
+
+        if (playerRelationship == null && outgoingLevels == null && specialRelations == null)
+            return null;
+
+        return new NativeSocialSnapshot(
+            PlayerRelationship: playerRelationship,
+            OutgoingLevels: outgoingLevels,
+            SpecialRelations: specialRelations);
+    }
+
+    // Family, sworn, romance and spouse sources collapse to one role per
+    // directed partner. If any input is unavailable or a conflict stays
+    // unresolved, the owner's whole map is omitted for this tick (the
+    // previous confirmed map stands server-side) and the conflict is logged;
+    // the other observations above are still sent.
+    private IReadOnlyDictionary<string, SpecialRelationType>? CaptureSpecialRelations(
+        HeroRecord hero,
+        HeroMetadata? baseline,
+        string ownerId)
+    {
+        var inputs = new SpecialRelationsNormalizer.Inputs(
+            ownerId,
+            baseline?.FamilyRoles,
+            CaptureDictIds(() => hero.State()?.SwornBonds()),
+            CaptureDictIds(() => hero.State()?.SpouseBonds()),
+            CaptureSpouseIds(hero));
+        if (SpecialRelationsNormalizer.TryNormalize(inputs, out var resolved, out var diagnostics))
+            return resolved;
+        foreach (var diagnostic in diagnostics)
+            diagnosticLog?.Invoke(
+                "BondInterop.CaptureSocial specialRelations omitted: " + diagnostic + ".");
+        return null;
+    }
+
+    // The player observation is atomic: displayed type text, stage,
+    // displayed level, the four counters and the representative score are
+    // all read inside this block or the observation is omitted entirely.
+    // The type comes from the native type resolver's display text mapped
+    // strictly in NativeRelationCodes; unrecognized text (for example an
+    // unmapped localization) omits the observation with a diagnostic
+    // carrying the raw text, never a guessed or default type. The legacy
+    // derived player relation is deliberately not reused here.
+    private NativePlayerRelationship? CapturePlayerRelationship(
+        HeroRecord hero,
+        string ownerId,
+        string playerId)
+    {
+        if (ownerId == playerId)
+            return null;
+        try
+        {
+            var displayedType = hero.DisplayedRelationType();
+            if (!NativeRelationCodes.TryMapDisplayedType(displayedType, out var type))
+            {
+                diagnosticLog?.Invoke(
+                    $"BondInterop.CaptureSocial playerRelationship omitted for {ownerId}: " +
+                    $"unmapped displayed type '{displayedType}'.");
+                return null;
+            }
+            var read = HeroInterop.Read(hero, playerId);
+            var metrics = new NativePlayerMetrics(read.Favor, read.Respect, read.Gratitude, read.Approval);
+            return new NativePlayerRelationship(
+                type,
+                NativeRelationCodes.MapStage(hero.RelationStageCode()),
+                NativeRelationCodes.MapLevel(hero.PlayerRelationLevel()),
+                metrics,
+                hero.RepresentativeScore(playerId));
+        }
+        catch (Exception ex)
+        {
+            diagnosticLog?.Invoke(
+                $"BondInterop.CaptureSocial playerRelationship unavailable for {ownerId}: " +
+                $"{ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static IReadOnlyDictionary<string, NativeRelationLevel>? CaptureOutgoingLevels(
+        HeroRecord hero, string ownerId)
+    {
+        try
+        {
+            var levels = hero.State()?.RelationLevels();
+            if (levels == null)
+                return null;
+            var outgoing = new Dictionary<string, NativeRelationLevel>(StringComparer.Ordinal);
+            foreach (var entry in levels)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Key) || entry.Key == ownerId)
+                    continue;
+                outgoing[entry.Key] = NativeRelationCodes.MapLevel(entry.Value);
+            }
+            return outgoing;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static IReadOnlySet<string>? CaptureDictIds(Func<NativeDict?> read)
+    {
+        try
+        {
+            var dict = read();
+            if (dict == null)
+                return null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var entry in dict)
+                if (!string.IsNullOrWhiteSpace(entry.Key))
+                    ids.Add(entry.Key);
+            return ids;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static IReadOnlySet<string>? CaptureSpouseIds(HeroRecord hero)
+    {
+        try
+        {
+            var list = hero.State()?.SpouseList();
+            if (list == null)
+                return null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < list.Count; i++)
+                if (!string.IsNullOrWhiteSpace(list[i]))
+                    ids.Add(list[i]);
+            return ids;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

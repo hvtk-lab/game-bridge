@@ -1,3 +1,4 @@
+using Hvtk.Bridge.Game.Interop.World;
 using Hvtk.Bridge.Wire;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -7,6 +8,16 @@ namespace Hvtk.Bridge.Tests;
 
 public sealed class WireTests
 {
+    [Fact]
+    public void FailedLegacyReadCannotReplaceStoredCountersWithZero()
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            LegacyPlayerMetrics.Resolve("npc", "player", null, "npc",
+                (_, _) => throw new InvalidOperationException()));
+        Assert.Equal(new RelationMetrics(), LegacyPlayerMetrics.Resolve("npc", "player", null,
+            "npc", (_, _) => new RelationMetrics()));
+    }
+
     [Fact]
     public void MatchesAllCanonicalKotlinFixtures()
     {
@@ -194,6 +205,198 @@ public sealed class WireTests
             """;
         var legacy = JsonSerializer.Deserialize<SocialJournal>(legacyJournalJson, WireJson.Options)!;
         Assert.Null(legacy.Relationships[0].RelationLevel);
+    }
+
+    [Fact]
+    public void RoundTripsNativeSocialWithUnknownCodes()
+    {
+        var snapshot = new HeroSnapshot
+        {
+            HeroId = "hero_a",
+            Name = "A",
+            NativeSocial = new NativeSocialSnapshot(
+                PlayerRelationship: new NativePlayerRelationship(
+                    HeroRelationType.STRANGER,
+                    NativeRelationStage.Unknown(99),
+                    NativeRelationLevel.Unknown(8),
+                    new NativePlayerMetrics(-350, 0, 0, 0),
+                    -340),
+                OutgoingLevels: new Dictionary<string, NativeRelationLevel>
+                {
+                    ["hero_b"] = NativeRelationLevel.Known(RelationLevel.ANTAGONISTIC),
+                    ["hero_c"] = NativeRelationLevel.Known(RelationLevel.UNACQUAINTED),
+                    ["hero_d"] = NativeRelationLevel.Unknown(8),
+                },
+                SpecialRelations: new Dictionary<string, SpecialRelationType>
+                {
+                    ["hero_e"] = SpecialRelationType.FATHER,
+                    ["hero_f"] = SpecialRelationType.SWORN_BOND,
+                    ["hero_g"] = SpecialRelationType.SPOUSE,
+                }),
+        };
+        var json = JsonSerializer.Serialize(snapshot, WireJson.Options);
+        Assert.Contains("\"stage\":{\"unknownCode\":99}", json);
+        Assert.Contains("\"level\":{\"unknownCode\":8}", json);
+        Assert.Contains("\"hero_d\":{\"unknownCode\":8}", json);
+        Assert.Contains("\"hero_b\":{\"level\":\"ANTAGONISTIC\"}", json);
+        Assert.Contains("\"hero_c\":{\"level\":\"UNACQUAINTED\"}", json);
+        Assert.Contains("\"hero_e\":\"FATHER\"", json);
+
+        var decoded = JsonSerializer.Deserialize<HeroSnapshot>(json, WireJson.Options)!;
+        var social = decoded.NativeSocial;
+        Assert.NotNull(social);
+        Assert.Null(social!.PlayerRelationship!.Stage.Stage);
+        Assert.Equal(99, social.PlayerRelationship.Stage.UnknownCode);
+        Assert.Null(social.PlayerRelationship.Level.Level);
+        Assert.Equal(8, social.PlayerRelationship.Level.UnknownCode);
+        Assert.Equal(-340, social.PlayerRelationship.Total);
+        Assert.Equal(RelationLevel.ANTAGONISTIC, social.OutgoingLevels!["hero_b"].Level);
+        Assert.Equal(8, social.OutgoingLevels["hero_d"].UnknownCode);
+        Assert.Equal(SpecialRelationType.FATHER, social.SpecialRelations!["hero_e"]);
+        Assert.Equal(SpecialRelationType.SWORN_BOND, social.SpecialRelations["hero_f"]);
+        Assert.Equal(SpecialRelationType.SPOUSE, social.SpecialRelations["hero_g"]);
+    }
+
+    [Fact]
+    public void NativeSocialMissingIsUnavailableButEmptyIsAnObservation()
+    {
+        var legacy = JsonSerializer.Deserialize<HeroSnapshot>(
+            """{"heroId":"a","name":"A"}""", WireJson.Options)!;
+        Assert.Null(legacy.NativeSocial);
+        Assert.DoesNotContain("nativeSocial", JsonSerializer.Serialize(legacy, WireJson.Options));
+
+        var observed = new HeroSnapshot
+        {
+            HeroId = "a",
+            Name = "A",
+            NativeSocial = new NativeSocialSnapshot(
+                OutgoingLevels: new Dictionary<string, NativeRelationLevel>(),
+                SpecialRelations: new Dictionary<string, SpecialRelationType>()),
+        };
+        var json = JsonSerializer.Serialize(observed, WireJson.Options);
+        Assert.Contains("\"outgoingLevels\":{}", json);
+        Assert.Contains("\"specialRelations\":{}", json);
+        var decoded = JsonSerializer.Deserialize<HeroSnapshot>(json, WireJson.Options)!;
+        Assert.NotNull(decoded.NativeSocial);
+        Assert.Empty(decoded.NativeSocial!.OutgoingLevels!);
+        Assert.Empty(decoded.NativeSocial.SpecialRelations!);
+        Assert.Null(decoded.NativeSocial.PlayerRelationship);
+    }
+
+    [Fact]
+    public void WrappersRequireExactlyOneRepresentation()
+    {
+        Assert.Throws<ArgumentException>(() => new NativeRelationLevel());
+        Assert.Throws<ArgumentException>(() => new NativeRelationLevel(RelationLevel.FRIEND, 8));
+        Assert.Throws<ArgumentException>(() => new NativeRelationStage());
+        Assert.Throws<ArgumentException>(() => new NativeRelationStage(RelationStage.NONE, 99));
+        Assert.Equal(RelationLevel.FRIEND, NativeRelationLevel.Known(RelationLevel.FRIEND).Level);
+        Assert.Equal(8, NativeRelationLevel.Unknown(8).UnknownCode);
+        Assert.Equal(RelationStage.BROTHER, NativeRelationStage.Known(RelationStage.BROTHER).Stage);
+        Assert.Equal(99, NativeRelationStage.Unknown(99).UnknownCode);
+    }
+
+    [Fact]
+    public void WrappersRejectInvalidJsonRepresentations()
+    {
+        Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<NativeRelationLevel>("{}", WireJson.Options));
+        Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<NativeRelationLevel>(
+            """{"level":"FRIEND","unknownCode":8}""", WireJson.Options));
+        Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<NativeRelationStage>("{}", WireJson.Options));
+        Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<NativeRelationStage>(
+            """{"stage":"NONE","unknownCode":99}""", WireJson.Options));
+        // Unknown code zero is a real observation, distinct from missing.
+        var zero = JsonSerializer.Deserialize<NativeRelationLevel>(
+            """{"unknownCode":0}""", WireJson.Options)!;
+        Assert.Null(zero.Level);
+        Assert.Equal(0, zero.UnknownCode);
+        var known = JsonSerializer.Deserialize<NativeRelationStage>(
+            """{"stage":"NONE"}""", WireJson.Options)!;
+        Assert.Equal(RelationStage.NONE, known.Stage);
+        Assert.Null(known.UnknownCode);
+    }
+
+    [Theory]
+    [InlineData("STRANGER", HeroRelationType.STRANGER)]
+    [InlineData("stranger", HeroRelationType.STRANGER)]
+    [InlineData("My Sworn Brother", HeroRelationType.SWORN_BOND)]
+    [InlineData("My Wife", HeroRelationType.SPOUSE)]
+    [InlineData("My friend", HeroRelationType.FRIEND)]
+    public void MapsDisplayedRelationTypes(string displayed, HeroRelationType expected)
+    {
+        Assert.True(NativeRelationCodes.TryMapDisplayedType(displayed, out var type));
+        Assert.Equal(expected, type);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("My good friend")]
+    [InlineData("Some localized label")]
+    public void RejectsUnmappedDisplayedRelationTypes(string displayed)
+    {
+        Assert.False(NativeRelationCodes.TryMapDisplayedType(displayed, out _));
+    }
+
+    [Theory]
+    [InlineData(-3, RelationLevel.ANTAGONISTIC)]
+    [InlineData(-2, RelationLevel.GRUDGE)]
+    [InlineData(-1, RelationLevel.AT_ODDS)]
+    [InlineData(0, RelationLevel.UNACQUAINTED)]
+    [InlineData(1, RelationLevel.ACQUAINTED)]
+    [InlineData(2, RelationLevel.FRIEND)]
+    [InlineData(3, RelationLevel.GOOD_FRIEND)]
+    [InlineData(4, RelationLevel.BEST_FRIEND)]
+    [InlineData(5, RelationLevel.BONDED)]
+    public void MapsDirectionalLevelCodes(int code, RelationLevel expected)
+    {
+        Assert.True(NativeRelationCodes.TryMapLevel(code, out var level));
+        Assert.Equal(expected, level);
+        var wrapper = NativeRelationCodes.MapLevel(code);
+        Assert.Equal(expected, wrapper.Level);
+        Assert.Null(wrapper.UnknownCode);
+    }
+
+    [Theory]
+    [InlineData(-4)]
+    [InlineData(6)]
+    [InlineData(99)]
+    public void PreservesUnmappedLevelCodes(int code)
+    {
+        Assert.False(NativeRelationCodes.TryMapLevel(code, out _));
+        var wrapper = NativeRelationCodes.MapLevel(code);
+        Assert.Null(wrapper.Level);
+        Assert.Equal(code, wrapper.UnknownCode);
+    }
+
+    [Theory]
+    [InlineData(0, RelationStage.NONE)]
+    [InlineData(1, RelationStage.FRIEND)]
+    [InlineData(2, RelationStage.OPPOSITE_SEX_FRIEND)]
+    [InlineData(5, RelationStage.BEST_FRIEND)]
+    [InlineData(6, RelationStage.OPPOSITE_SEX_BEST_FRIEND)]
+    [InlineData(7, RelationStage.BROTHER)]
+    [InlineData(9, RelationStage.BEST_BROTHER)]
+    [InlineData(10, RelationStage.GIRLFRIEND)]
+    [InlineData(13, RelationStage.LOVE_UNTIL_DEATH)]
+    [InlineData(14, RelationStage.LOVER)]
+    [InlineData(17, RelationStage.SAME_BLOOD_BEST)]
+    public void MapsNativeStageCodes(int code, RelationStage expected)
+    {
+        var wrapper = NativeRelationCodes.MapStage(code);
+        Assert.Equal(expected, wrapper.Stage);
+        Assert.Null(wrapper.UnknownCode);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(18)]
+    [InlineData(99)]
+    public void PreservesUnmappedStageCodes(int code)
+    {
+        var wrapper = NativeRelationCodes.MapStage(code);
+        Assert.Null(wrapper.Stage);
+        Assert.Equal(code, wrapper.UnknownCode);
     }
 
     private static T RoundTrip<T>(string name)

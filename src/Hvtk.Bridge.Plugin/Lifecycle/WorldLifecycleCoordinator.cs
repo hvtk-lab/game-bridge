@@ -132,7 +132,7 @@ internal sealed class WorldLifecycleCoordinator
                 socialSession = new SocialSession(connection, session, playerId);
                 startupWait = null;
                 log.LogInfo($"Social Bridge EnterWorld completed for {date.Year}-{date.Month:D2}-{date.Day:D2}; campaign sync queued.");
-                capture = new SnapshotCapturer(date, ids);
+                capture = new SnapshotCapturer(date, ids, message => log.LogWarning(message));
             }
 
             stage = "processing the active world";
@@ -174,11 +174,20 @@ internal sealed class WorldLifecycleCoordinator
         if (sentDate == date)
             return;
         if (capture?.Date != date)
-            capture = new SnapshotCapturer(date, WorldInterop.RosterIds());
+            capture = new SnapshotCapturer(date, WorldInterop.RosterIds(), message => log.LogWarning(message));
 
         if (!capture.Advance(game!.Heroes, playerId!, player))
             return;
-        if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, capture.Heroes)))
+        // Display-name resolution is optional directory data; its failure
+        // must never lose the DayTick observations themselves.
+        IReadOnlyDictionary<string, string>? referencedNames = null;
+        try { referencedNames = game!.Heroes.ReferencedNames(capture.Heroes); }
+        catch (Exception ex)
+        {
+            log.LogWarning(
+                $"Referenced hero names unavailable: {ex.GetType().Name}: {ex.Message}");
+        }
+        if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, capture.Heroes, referencedNames)))
         {
             sentDate = date;
             socialSession!.Roster = capture.SocialRoster.AsReadOnly();

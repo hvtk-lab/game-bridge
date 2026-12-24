@@ -27,7 +27,12 @@ internal static class NativeHeroBindings
     public static string StatusName(this BondState state) => state.PAEABACMIMN.ToString();
     public static HeroKind Kind(this HeroRecord hero) => hero.DEDODPGACMI;
     public static bool IsHostileTo(this HeroRecord hero, string otherId) => hero.KADGIEPFBMH(otherId);
-    public static int SpousePosition(this HeroRecord hero, string otherId) => hero.KKOJJNOMPCC(otherId);
+
+    // Representative score toward another hero: resolves the directional
+    // level entry and special memberships through a fixed value table
+    // (negative for hostile pairs). The Officer List displays this value
+    // directly; it is not the sum of the four player counters.
+    public static int RepresentativeScore(this HeroRecord hero, string otherId) => hero.KKOJJNOMPCC(otherId);
     public static string CurrentCityId(this HeroRecord hero) => hero.HJPIPJEAJIM();
     public static string StateCityId(this BondState state) => state.KMDAECMHDBM;
     public static Il2CppSystem.Collections.Generic.List<NativeTrait> Traits(this HeroRecord hero) => hero.AKIHAODPMLE;
@@ -44,11 +49,31 @@ internal static class NativeHeroBindings
     public static void AddApproval(this HeroRecord hero, int delta) => hero.BNFCIGPNOKO(delta, false);
     public static void AddFavor(this HeroRecord hero, int delta) => hero.NNFFLLGBNGB(0f, delta, false);
 
-    public static PropertyInfo? RelationStageProperty() => typeof(HeroRecord).GetProperty("EIFHBOLCBLH");
+    private static readonly PropertyInfo? StageProperty = typeof(HeroRecord).GetProperty("EIFHBOLCBLH");
+
+    public static PropertyInfo? RelationStageProperty() => StageProperty;
+
+    // Player-pair reads used by the Officer List: the no-arg overload
+    // resolves the displayed level toward the player (the list renders it
+    // parenthesized next to the type text), the string overload returns
+    // the representative score displayed as the row total, and the type
+    // resolver returns the displayed relation-type text for the player
+    // pair. The display text is localized; mapping it to contract
+    // vocabulary lives in NativeRelationCodes and omits on unknown text.
+    public static int PlayerRelationLevel(this HeroRecord hero) => hero.DDJGFAPIKFN();
+    public static string DisplayedRelationType(this HeroRecord hero) => hero.DDADPOEFEJI();
+
+    public static int RelationStageCode(this HeroRecord hero)
+    {
+        var property = RelationStageProperty();
+        var value = property?.GetValue(hero) ?? throw new InvalidOperationException("Relation stage unavailable.");
+        return Convert.ToInt32(value);
+    }
 
     public static Il2CppSystem.Collections.Generic.Dictionary<string, int> SwornBonds(this BondState state) => state.CBNFNNLDMML;
     public static Il2CppSystem.Collections.Generic.Dictionary<string, int> SpouseBonds(this BondState state) => state.MMLDBKMOPMP;
     public static Il2CppSystem.Collections.Generic.Dictionary<string, int> RelationLevels(this BondState state) => state.CDGIJNJECOF;
+    public static Il2CppSystem.Collections.Generic.List<string> SpouseList(this BondState state) => state.DNHEHPOACFA;
     public static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int> RelationTierDefinitions(this BondState state) =>
         state.BGJEFHOKDCC;
     public static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int> RelationTierScores(this BondState state) =>

@@ -28,6 +28,11 @@ the code wins and this file gets fixed in the same PR.
 | `HeroRecord.RelationStageProperty()` | property `EIFHBOLCBLH` | Stage enum property, set by name in `BondInterop.SetStageCategory` |
 | `HeroRecord.Respect/Gratitude/Approval()` | fields `CKPOBNJJCOL`, `FFNKNEOPCEI`, `LEGJPLMMDKJ` | Player metrics |
 | `AddRespect/AddGratitude/AddApproval/AddFavor` | `DMKBMLDFPNF`, `DIDALFKPLKP`, `BNFCIGPNOKO`, `NNFFLLGBNGB(0f, delta, false)` | Native mutators |
+| `BondState.SpouseList()` | list `DNHEHPOACFA` | Spouse IDs for native-social capture |
+| `HeroRecord.RelationStageCode()` | property `EIFHBOLCBLH` (stage enum `NICEEFBKNMH`, codes 0–17) | Player-pair stage read; unmapped codes preserved as unknown |
+| `HeroRecord.PlayerRelationLevel()` | method `DDJGFAPIKFN()` (no-arg overload) | Displayed level toward the player; Officer List renders it parenthesized next to the type text, resolved from the representative score |
+| `HeroRecord.RepresentativeScore(other)` | method `KKOJJNOMPCC(otherId)` | Representative score toward a hero (level entry + special memberships through a fixed value table; negative for hostile pairs). Displayed directly by the Officer List as the row total; not the sum of the four counters |
+| `HeroRecord.DisplayedRelationType()` | method `DDADPOEFEJI()` | Displayed relation-type text for the player pair (localized string; strict mapping in `NativeRelationCodes`, unrecognized text omits the observation) |
 
 ## Runtime-discovered bond bindings
 
@@ -51,6 +56,48 @@ score floor of 8000, level promotion only when the player is involved),
 which also write — `PromoteLevel`/`ClearLevel` — after load and at
 panel-build time. The 2026-12-21 duplicate-display bug lived in those
 postfixes; see [relationship verification](relationship-verification.md).
+
+## Native-social capture
+
+`BondInterop.CaptureSocial` fills `HeroSnapshot.NativeSocial` per hero with
+the three contract fields, each read completely or omitted (null on the
+wire) without suppressing the others:
+
+- `outgoingLevels` from the `CDGIJNJECOF` dictionary — one
+  `NativeRelationLevel` wrapper per partner (level −3…5 mapped in
+  `NativeRelationCodes`, unmapped codes preserved as `unknownCode`).
+  Native numeric mapping lives in Interop
+  ([NativeRelationCodes.cs](../../src/Hvtk.Bridge.Plugin/Interop/World/NativeRelationCodes.cs));
+  Core/Wire carries only the shared models.
+- `specialRelations` — one normalized role per directed partner from
+  [SpecialRelationsNormalizer.cs](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/SpecialRelationsNormalizer.cs):
+  family roles from scenario metadata (`GameMetadataReader`), sworn keys
+  `CBNFNNLDMML`, romantic keys `MMLDBKMOPMP`, spouse list `DNHEHPOACFA`.
+  A spouse present in both romance sources resolves to one `SPOUSE`; a
+  romance entry is `LOVER` only when absent from the spouse list; stale
+  sworn membership beside a confirmed lover/spouse yields to the romantic
+  role (PR #55 policy, applied logically — capture never writes). If any
+  input is unavailable or a conflict stays unresolved (e.g. `FATHER` and
+  `BROTHER` for one partner), the diagnostic is logged and the owner's
+  whole `specialRelations` map is omitted for that tick. Family input is
+  scenario metadata (`Hero.json`), not runtime truth: malformed fields are
+  logged, a missing baseline (generated/custom heroes) makes the whole map
+  unavailable, and in-save family changes are not reflected.
+- `playerRelationship` — the atomic read (native displayed type text mapped
+  strictly — never the legacy derived relation — stage property, displayed
+  level, four counters read inside the same try block, representative
+  score), omitted on the player row or when any part fails or the type
+  text is unrecognized; stage/level travel as `NativeRelationStage` /
+  `NativeRelationLevel` wrappers with exactly one representation each.
+  A failing hero is skipped by `SnapshotCapturer` with a diagnostic and
+  never stalls the roster; legacy snapshot fields reuse the verified read
+  when present.
+
+Capture is read-only and does not extend the existing load-time
+auto-sweep (`SwornBondSaveInterop.SweepStaleBonds` and its postfixes).
+Capture uses the direct accessors above; the runtime-discovered bindings
+below remain the write/read path for `BondInterop.Read`/`Apply`, and the
+two must agree.
 
 ## Bond entries and ceremonies
 

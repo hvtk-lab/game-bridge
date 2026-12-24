@@ -19,6 +19,9 @@
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Runtime/RuntimeFieldMatcher.cs" Link="Interop/Runtime/RuntimeFieldMatcher.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Runtime/InteropHealthReport.cs" Link="Interop/Runtime/InteropHealthReport.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/PlayerBondEventCatalog.cs" Link="Interop/Bonds/PlayerBondEventCatalog.cs" />
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/SpecialRelationsNormalizer.cs" Link="Interop/Bonds/SpecialRelationsNormalizer.cs" />
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/World/NativeRelationCodes.cs" Link="Interop/World/NativeRelationCodes.cs" />
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/World/LegacyPlayerMetrics.cs" Link="Interop/World/LegacyPlayerMetrics.cs" />
   </ItemGroup>
   <PropertyGroup>
     <ContractFixtures Condition="'$(ContractFixtures)' == ''">$(MSBuildProjectDirectory)/../../../hero-ai-contract/fixtures/v1</ContractFixtures>

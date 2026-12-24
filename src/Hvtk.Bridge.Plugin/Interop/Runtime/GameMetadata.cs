@@ -2,6 +2,13 @@ using Hvtk.Bridge.Wire;
 
 namespace Hvtk.Bridge.Game.Interop.Runtime;
 
+/// <summary>
+/// Scenario-metadata family role of a partner toward the owning hero.
+/// Bridge-internal input to special-relations normalization; the wire map
+/// carries the single resolved <c>SpecialRelationType</c> per partner.
+/// </summary>
+internal enum FamilyRole { FATHER, MOTHER, CHILD, BROTHER, SISTER }
+
 internal sealed record HeroMetadata(
     string Name,
     int BirthYear,
@@ -9,7 +16,9 @@ internal sealed record HeroMetadata(
     HeroStats Stats,
     bool IsCivil,
     IReadOnlyDictionary<string, HeroRelationType> Relations,
-    IReadOnlyDictionary<string, int> HistoricalAffinity);
+    IReadOnlyDictionary<string, int> HistoricalAffinity,
+    IReadOnlyDictionary<string, IReadOnlyList<FamilyRole>>? FamilyRoles,
+    IReadOnlyList<string> FamilySiblingIds);
 
 internal sealed class GameMetadata
 {
