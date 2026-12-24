@@ -9,6 +9,21 @@ public class SwornBondGuardTests
         File.ReadAllText(Path.Combine(SourceRoot, Plugin, relativePath));
 
     [Fact]
+    public void ReloadAndProfileHooksPreserveNativeProgression()
+    {
+        var save = PluginSource("Interop/Bonds/SwornBondSaveInterop.cs");
+        var hooks = save[save.IndexOf("private static void RelationLookup(", StringComparison.Ordinal)..
+            save.IndexOf("public static void Reset(", StringComparison.Ordinal)];
+        Assert.DoesNotContain("PromoteLevel(", save, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetBrotherCategory(", save, StringComparison.Ordinal);
+        Assert.DoesNotContain("NormalizeBond(", hooks, StringComparison.Ordinal);
+        Assert.DoesNotContain("ClearLevel(", hooks, StringComparison.Ordinal);
+        Assert.DoesNotContain("ClearSwornEntries(", hooks, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Remove(", hooks, StringComparison.Ordinal);
+        Assert.Contains("SweepStaleBonds();", save, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PlayerSwornBondIsBlockedForNativeSpouseOrLover()
     {
         var hero = PluginSource("Interop/World/HeroInterop.cs");
