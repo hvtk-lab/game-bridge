@@ -21,6 +21,8 @@ internal sealed class SnapshotCapturer
 
     public bool Advance(HeroInterop heroes, string playerId, PlayerHandle player)
     {
+        if (index == 0)
+            heroes.BeginSocialCapture(Date.GameDay);
         var playerFaction = player.Faction;
         var end = Math.Min(index + 48, Ids.Count);
         while (index < end)
@@ -44,6 +46,9 @@ internal sealed class SnapshotCapturer
                     $"Snapshot capture failed for hero {id}: {ex.GetType().Name}: {ex.Message}");
             }
         }
-        return index == Ids.Count;
+        if (index < Ids.Count)
+            return false;
+        heroes.EndSocialCapture();
+        return true;
     }
 }

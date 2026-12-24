@@ -163,12 +163,14 @@ internal sealed class WorldInterop
     public static RelationMetrics? ReadMetrics(string heroId, string playerId) =>
         FindHero(heroId) is { } hero && hero.State() is not null ? HeroInterop.Read(hero, playerId) : null;
 
-    public static bool ApplyMetrics(string partner, string player, RelationMetrics delta)
+    public bool ApplyMetrics(string partner, string player, AdjustRelationMetrics command)
     {
         var npc = FindHero(partner);
         if (npc?.State() == null)
             return false;
-        HeroInterop.Apply(npc, player, delta);
+        bonds.TraceMetrics(npc, player, command, "before");
+        HeroInterop.Apply(npc, player, command.Delta);
+        bonds.TraceMetrics(npc, player, command, "after");
         return true;
     }
 

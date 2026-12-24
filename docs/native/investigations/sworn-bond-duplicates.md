@@ -1,5 +1,29 @@
 # Duplicate NPC sworn rows after panel navigation
 
+## Existing NPC controls on build 27142855
+
+Replaying six roster traces from December 25 yielded 22 recorded snapshots
+across reloads and alternate runs. These are repeated observations of the
+same campaign, not independent samples. Each pair below had both sworn keys
+with value 100 in each direction. Neither direction had a level entry, a
+romantic dictionary entry or a spouse list entry. Both normalized roles
+were SWORN_BOND.
+
+| A | B |
+|---|---|
+| Liu Bei | Guan Yu |
+| Liu Bei | Zhang Fei |
+| Guan Yu | Zhang Fei |
+| Ma Teng | Han Sui |
+| Li Yan | Tong Yuan |
+| Jiang Yun | Zheng Qi |
+
+These controls establish stored state only. The trace does not identify
+the original writer or verify a fixed NPC score. Tier arrays, skill grants,
+Officer List and fresh NPC settlement still require separate evidence.
+
+## Prior panel investigation
+
 [Bridge #55](https://github.com/hvtk-lab/game-bridge/pull/55) · 2026-12-21 ·
 [surveyed build](native-layout.md). The check covered Profile → Connections.
 Follow the [verification protocol](../relationship-verification.md) for a new run.
