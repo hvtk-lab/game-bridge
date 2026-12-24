@@ -25,14 +25,22 @@ the code wins and this file gets fixed in the same PR.
 | `BondState.IsShown()` / `StatusName()` | field `PAEABACMIMN` | Compared to `DODGGDOMKIB.Show` |
 | `HeroRecord.Favor(other)` | method `AEGOGDEFHJD(otherId)` | Score overload |
 | `HeroRecord.RelationKind(other, ref score)` | method `AEGOGDEFHJD(otherId, ref score)` | Same native name, ref-score overload |
-| `HeroRecord.RelationStageProperty()` | property `EIFHBOLCBLH` | Stage enum property, set by name in `BondInterop.SetStageCategory` |
+| `HeroRecord.RelationStageProperty()` | property `EIFHBOLCBLH` | Read the native player progression stage |
 | `HeroRecord.Respect/Gratitude/Approval()` | fields `CKPOBNJJCOL`, `FFNKNEOPCEI`, `LEGJPLMMDKJ` | Player metrics |
 | `AddRespect/AddGratitude/AddApproval/AddFavor` | `DMKBMLDFPNF`, `DIDALFKPLKP`, `BNFCIGPNOKO`, `NNFFLLGBNGB(0f, delta, false)` | Native mutators |
+| `RespectCap/GratitudeCap/ApprovalCap` | `CPFAOBKGLLE`, `CPHPMAMKDME`, `CLOKFCKEGLD` | Positive profile limits from the three native getters |
+| `SocialEffectsPercent` | `EGEGPBDFLEL` | UI percentage, independent of the signed adjustment method |
+| `HasFavorCapBonus` | `NDCPPOJGCEL` | Profile branch checks flag at offset 0x21c |
+| `SameGenderAs` | `IEPIBONNOID` | Compares both records at offset 0x4c |
+| `IsSincere/LikesFriends/CautiousWithFriends` | `LNKGAFJKMJI` | Active trait checks for enum values 41, 39 and 40 |
+| `SocialPlayerStat/CompatibilityDistanceTo` | `DPBOMEKBFCD`, `MLEKKGKJLCM(player.ONLJOKLLFDP)` | Inputs to the signed adjustment branch, recorded for diagnostics only |
 | `BondState.SpouseList()` | list `DNHEHPOACFA` | Spouse IDs for native-social capture |
 | `HeroRecord.RelationStageCode()` | property `EIFHBOLCBLH` (stage enum `NICEEFBKNMH`, codes 0–17) | Player-pair stage read; unmapped codes preserved as unknown |
 | `HeroRecord.PlayerRelationLevel()` | method `DDJGFAPIKFN()` (no-arg overload) | Displayed level toward the player; Officer List renders it parenthesized next to the type text, resolved from the representative score |
 | `HeroRecord.RepresentativeScore(other)` | method `KKOJJNOMPCC(otherId)` | Representative score toward a hero (level entry + special memberships through a fixed value table; negative for hostile pairs). Displayed directly by the Officer List as the row total; not the sum of the four counters |
-| `HeroRecord.DisplayedRelationType()` | method `DDADPOEFEJI()` | Displayed relation-type text for the player pair (localized string; strict mapping in `NativeRelationCodes`, unrecognized text omits the observation) |
+| `HeroRecord.DisplayedRelationType()` | method `DDADPOEFEJI()` | Localized progression label. Current strict mapping omits unknown labels. A label alone cannot identify a family role or the native relation kind. |
+
+See [player profile trace](investigations/player-profile.md) for the call sites and verification limits.
 
 ## Runtime-discovered bond bindings
 
@@ -48,14 +56,17 @@ fallback samples and, for spouse, non-spouse negatives), and reports
 - The direct accessors above and the discovered bindings must agree;
   when they diverge, the discovered binding is the one capture uses.
 
-Bond writes that matter for verification: `NormalizeSworn` (dict write
-both directions, `SetSwornTier` stamps tier slot 1 to definition 6 /
-score floor of 8000, level promotion only when the player is involved),
-`ClearSworn` (Spouse > Lover > Sworn cleanup), and
-[SwornBondSaveInterop](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/SwornBondSaveInterop.cs) postfixes (`RelationsBuilt`, `RelationLookup`)
-which also write — `PromoteLevel`/`ClearLevel` — after load and at
-panel-build time. The 2026-12-21 duplicate-display bug lived in those
-postfixes; see [relationship verification](relationship-verification.md).
+Player ceremonies preserve both native sworn values when present.
+During reload, [SwornBondSaveInterop](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/SwornBondSaveInterop.cs)
+restores missing world entries only when the save contains both directions
+and the pair passes the spouse/lover guard. Neither reload nor the read-only
+`RelationsBuilt` and `RelationLookup` postfixes promote player levels or
+force the Brother stage. See the [progression regression](investigations/sworn-progression-reload.md).
+
+Explicit NPC settlement uses `NormalizeNpcSworn` to equalize the two values,
+apply the existing slot 1 tier workaround (definition 6, score floor 8000)
+and clear duplicate level entries. The load sweep handles stale NPC level
+entries and conflicting sworn entries. See [relationship verification](relationship-verification.md).
 
 ## Native-social capture
 
@@ -94,7 +105,7 @@ wire) without suppressing the others:
   when present.
 
 Capture is read-only and does not extend the existing load-time
-auto-sweep (`SwornBondSaveInterop.SweepStaleBonds` and its postfixes).
+auto-sweep (`SwornBondSaveInterop.SweepStaleBonds`).
 Capture uses the direct accessors above; the runtime-discovered bindings
 below remain the write/read path for `BondInterop.Read`/`Apply`, and the
 two must agree.

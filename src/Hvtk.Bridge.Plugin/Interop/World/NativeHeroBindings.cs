@@ -44,6 +44,21 @@ internal static class NativeHeroBindings
     public static int Respect(this HeroRecord hero) => hero.CKPOBNJJCOL;
     public static int Gratitude(this HeroRecord hero) => hero.FFNKNEOPCEI;
     public static int Approval(this HeroRecord hero) => hero.LEGJPLMMDKJ;
+    // Player profile reads. Only the opt-in local trace consumes these.
+    public static int RespectCap(this HeroRecord hero) => hero.CPFAOBKGLLE();
+    public static int GratitudeCap(this HeroRecord hero) => hero.CPHPMAMKDME();
+    public static int ApprovalCap(this HeroRecord hero) => hero.CLOKFCKEGLD();
+    public static int SocialEffectsPercent(this HeroRecord hero) => hero.EGEGPBDFLEL();
+    public static int SocialPlayerStat(this HeroRecord player) => player.DPBOMEKBFCD();
+    public static int CompatibilityDistanceTo(this HeroRecord hero, HeroRecord player) =>
+        hero.MLEKKGKJLCM(player.ONLJOKLLFDP);
+    public static bool HasFavorCapBonus(this HeroRecord hero) => hero.NDCPPOJGCEL;
+    public static bool SameGenderAs(this HeroRecord hero, HeroRecord player) =>
+        hero.IEPIBONNOID == player.IEPIBONNOID;
+    public static bool IsSincere(this HeroRecord hero) => hero.LNKGAFJKMJI(LKEDAEPOHLI.Sincere);
+    public static bool LikesFriends(this HeroRecord hero) => hero.LNKGAFJKMJI(LKEDAEPOHLI.LikeFriends);
+    public static bool CautiousWithFriends(this HeroRecord hero) => hero.LNKGAFJKMJI(LKEDAEPOHLI.CautiousFriends);
+
     public static void AddRespect(this HeroRecord hero, int delta) => hero.DMKBMLDFPNF(delta, false);
     public static void AddGratitude(this HeroRecord hero, int delta) => hero.DIDALFKPLKP(delta, false);
     public static void AddApproval(this HeroRecord hero, int delta) => hero.BNFCIGPNOKO(delta, false);

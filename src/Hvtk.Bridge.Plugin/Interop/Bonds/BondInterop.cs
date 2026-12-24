@@ -23,7 +23,8 @@ internal sealed class BondInterop
     private static readonly Type[] StatePropertyTypes = { typeof(NativeList), typeof(NativeDict) };
 
     private readonly GameMetadata metadata;
-    private Action<string>? diagnosticLog;
+    private readonly SocialDiagnostics diagnostics = new();
+
     private Binding? sworn;
     private Binding? spouses;
     private PropertyInfo? relationLevels;
@@ -36,9 +37,16 @@ internal sealed class BondInterop
 
     public BondInterop(GameMetadata metadata) => this.metadata = metadata;
 
+    public void BeginCapture(int gameDay) => diagnostics.Begin(gameDay);
+    public void EndCapture() => diagnostics.End();
+
+    [System.Diagnostics.Conditional("HVTK_ROSTER_TRACE")]
+    public void TraceMetrics(HeroRecord npc, string player, AdjustRelationMetrics command, string phase) =>
+        diagnostics.ObserveMetrics(npc, player, command, phase);
+
     public void Discover(IReadOnlyList<string> heroIds, Action<string>? log = null)
     {
-        diagnosticLog = log;
+        diagnostics.Reset(log);
         sworn = Find(HeroRelationType.SWORN_BOND, heroIds, null, log, out var swornHealth);
         SwornHealth = swornHealth;
         spouses = Find(HeroRelationType.SPOUSE, heroIds, sworn, log, out var spouseHealth);
@@ -571,12 +579,16 @@ internal sealed class BondInterop
     public NativeSocialSnapshot? CaptureSocial(
         HeroRecord hero,
         HeroMetadata? baseline,
-        string playerId)
+        string playerId,
+        HeroRelationType legacyType,
+        IReadOnlyList<string>? traits)
     {
         var ownerId = hero.NativeId();
-        var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId);
         var outgoingLevels = CaptureOutgoingLevels(hero, ownerId);
         var specialRelations = CaptureSpecialRelations(hero, baseline, ownerId);
+        diagnostics.ObserveStorage(hero, ownerId, specialRelations);
+        diagnostics.ObserveProfile(hero, ownerId, playerId, traits);
+        var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId, legacyType, specialRelations);
 
         if (playerRelationship == null && outgoingLevels == null && specialRelations == null)
             return null;
@@ -603,10 +615,10 @@ internal sealed class BondInterop
             CaptureDictIds(() => hero.State()?.SwornBonds()),
             CaptureDictIds(() => hero.State()?.SpouseBonds()),
             CaptureSpouseIds(hero));
-        if (SpecialRelationsNormalizer.TryNormalize(inputs, out var resolved, out var diagnostics))
+        if (SpecialRelationsNormalizer.TryNormalize(inputs, out var resolved, out var issues))
             return resolved;
-        foreach (var diagnostic in diagnostics)
-            diagnosticLog?.Invoke(
+        foreach (var diagnostic in issues)
+            diagnostics.Warn(
                 "BondInterop.CaptureSocial specialRelations omitted: " + diagnostic + ".");
         return null;
     }
@@ -622,20 +634,20 @@ internal sealed class BondInterop
     private NativePlayerRelationship? CapturePlayerRelationship(
         HeroRecord hero,
         string ownerId,
-        string playerId)
+        string playerId,
+        HeroRelationType legacyType,
+        IReadOnlyDictionary<string, SpecialRelationType>? specialRelations)
     {
         if (ownerId == playerId)
             return null;
         try
         {
             var displayedType = hero.DisplayedRelationType();
-            if (!NativeRelationCodes.TryMapDisplayedType(displayedType, out var type))
-            {
-                diagnosticLog?.Invoke(
-                    $"BondInterop.CaptureSocial playerRelationship omitted for {ownerId}: " +
-                    $"unmapped displayed type '{displayedType}'.");
+            var mapped = NativeRelationCodes.TryMapDisplayedType(displayedType, out var type);
+            diagnostics.ObservePlayer(hero, ownerId, playerId, displayedType, mapped ? type : null,
+                legacyType, specialRelations);
+            if (!mapped)
                 return null;
-            }
             var read = HeroInterop.Read(hero, playerId);
             var metrics = new NativePlayerMetrics(read.Favor, read.Respect, read.Gratitude, read.Approval);
             return new NativePlayerRelationship(
@@ -647,7 +659,8 @@ internal sealed class BondInterop
         }
         catch (Exception ex)
         {
-            diagnosticLog?.Invoke(
+            diagnostics.PlayerReadFailed(ownerId, playerId, ex);
+            diagnostics.Warn(
                 $"BondInterop.CaptureSocial playerRelationship unavailable for {ownerId}: " +
                 $"{ex.GetType().Name}: {ex.Message}");
             return null;
@@ -771,7 +784,7 @@ internal sealed class BondInterop
         }
     }
 
-    public bool NormalizeSworn(HeroRecord first, HeroRecord second, Action<string>? log = null, bool promoteLevel = true)
+    public bool NormalizeNpcSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
     {
         var firstBonds = first.State()?.SwornBonds();
         var secondBonds = second.State()?.SwornBonds();
@@ -779,26 +792,14 @@ internal sealed class BondInterop
             !firstBonds.TryGetValue(second.NativeId(), out var firstValue) ||
             !secondBonds.TryGetValue(first.NativeId(), out var secondValue))
         {
-            log?.Invoke($"BondInterop.NormalizeSworn failed: bond missing {first.NativeId()}<->{second.NativeId()}.");
+            log?.Invoke($"BondInterop.NormalizeNpcSworn failed: bond missing {first.NativeId()}<->{second.NativeId()}.");
             return false;
         }
 
-        // The player path keeps the high ceremony value (800 on the
-        // known-good player pair). The NPC path keeps the value Apply
-        // wrote: native NPC sworn pairs carry 100 and render once in the
-        // connections panel, while 800 makes the panel add a best-friend
-        // entry beside the sworn one when it recomputes on navigation.
-        var bonded = promoteLevel
-            ? Math.Max(800, Math.Max(firstValue, secondValue))
-            : Math.Max(firstValue, secondValue);
+        var bonded = Math.Max(firstValue, secondValue);
         firstBonds[second.NativeId()] = bonded;
         secondBonds[first.NativeId()] = bonded;
-        // The connections panel resolves each hero's relation sections
-        // through per-kind tier tables (ILJFHKOMGJA scores / BGJEFHOKDCC
-        // definition indexes into the BFJLNLIMPPN tier registry).
-        // Native sworn pairs sit in tier 6 (score >= 8000) in slot 1;
-        // without the stamp a bridge-created pair stays in tier 5 there
-        // and the panel lists the partner again under the tier-5 label.
+        // Keep the existing NPC panel workaround until a separate tier test.
         try
         {
             SetSwornTier(first);
@@ -809,16 +810,10 @@ internal sealed class BondInterop
             // Diagnostic-grade best effort: the bond dicts above are the
             // authoritative write; tier tables only affect panel labels.
         }
-        // Promotion is player-path only: creating a level-5 entry for an
-        // NPC pair makes the native connections panel list the partner a
-        // second time as Best Friend (native metadata sworn pairs carry
-        // no level entry and render once).
-        if (promoteLevel)
-        {
-            PromoteLevel(first, second.NativeId());
-            PromoteLevel(second, first.NativeId());
-        }
-        log?.Invoke($"BondInterop.NormalizeSworn {first.NativeId()}<->{second.NativeId()}: " +
+        // Clean duplicate rows only on explicit NPC settlement or load sweep.
+        first.State()?.RelationLevels()?.Remove(second.NativeId());
+        second.State()?.RelationLevels()?.Remove(first.NativeId());
+        log?.Invoke($"BondInterop.NormalizeNpcSworn {first.NativeId()}<->{second.NativeId()}: " +
             $"bond {firstValue}/{secondValue}->{bonded}/{bonded}, " +
             $"level {LevelOf(first, second.NativeId())}/{LevelOf(second, first.NativeId())}, " +
             $"favor {first.Favor(second.NativeId())}/{second.Favor(first.NativeId())}.");
@@ -855,28 +850,6 @@ internal sealed class BondInterop
 
     private static int? LevelOf(HeroRecord hero, string otherId) =>
         hero.State()?.RelationLevels()?.TryGetValue(otherId, out var level) == true ? level : null;
-
-    private static void PromoteLevel(HeroRecord hero, string otherId)
-    {
-        var levels = hero.State()?.RelationLevels();
-        if (levels == null)
-            return;
-        if (!levels.TryGetValue(otherId, out var level) || level < 5)
-            levels[otherId] = 5;
-    }
-
-    internal static void SetBrotherCategory(HeroRecord hero) => SetStageCategory(hero, "Brother");
-
-    internal static void SetStageCategory(HeroRecord hero, string stageName)
-    {
-        if (hero.NativeId() == WorldInterop.Player?.Id)
-            return;
-        var property = NativeHeroBindings.RelationStageProperty();
-        if (property == null)
-            return;
-        try { property.SetValue(hero, Enum.Parse(property.PropertyType, stageName)); }
-        catch (Exception) { }
-    }
 
     public bool HasAnySpouse(HeroRecord hero)
     {

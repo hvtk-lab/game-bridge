@@ -60,6 +60,9 @@ internal static class SwornBondSaveInterop
         foreach (var entry in bonds)
             entries[entry.Key] = entry.Value;
         records[heroId] = entries;
+#if HVTK_ROSTER_TRACE
+        log?.LogInfo($"Sworn bond deserialized {heroId}: stage={StageOf(__instance)}, entries={entries.Count}.");
+#endif
     }
 
     public static void FinishLoad(bool success)
@@ -149,9 +152,10 @@ internal static class SwornBondSaveInterop
         {
             if (!saved.TryGetValue(partnerId, out var reverse) || !reverse.TryGetValue(playerId, out var partnerValue) ||
                 WorldInterop.FindHero(partnerId) is not { } partner ||
-                partner.State()?.SwornBonds() is null)
+                partner.State()?.SwornBonds() is null || IsSpouseOrLover(player, partner))
                 continue;
 
+            var stageBefore = StageOf(partner);
             var partnerBonds = partner.State().SwornBonds();
             var playerHadBond = playerBonds.ContainsKey(partnerId);
             var partnerHadBond = partnerBonds.ContainsKey(playerId);
@@ -161,12 +165,6 @@ internal static class SwornBondSaveInterop
                 partnerBonds.Add(playerId, partnerValue);
             if (rosterPlayerBonds != null && !rosterPlayerBonds.ContainsKey(partnerId))
                 rosterPlayerBonds.Add(partnerId, playerValue);
-            var bondedValue = Math.Max(playerValue, partnerValue);
-            playerBonds[partnerId] = bondedValue;
-            partnerBonds[playerId] = bondedValue;
-            if (rosterPlayerBonds != null)
-                rosterPlayerBonds[partnerId] = bondedValue;
-
             var playerLevelBefore = LevelOf(player, partnerId);
             var partnerLevelBefore = LevelOf(partner, playerId);
             var menuRoster = NativeWorldBindings.MenuRoster;
@@ -174,90 +172,34 @@ internal static class SwornBondSaveInterop
             var menuPartner = menuRoster != null && menuRoster.TryGetValue(partnerId, out var foundPartner) ? foundPartner : null;
             var menuPlayerLevelBefore = menuPlayer != null ? LevelOf(menuPlayer, partnerId) : null;
             var menuPartnerLevelBefore = menuPartner != null ? LevelOf(menuPartner, playerId) : null;
-            PromoteLevel(player, partnerId);
-            PromoteLevel(partner, playerId);
-            if (menuPlayer != null)
-                PromoteLevel(menuPlayer, partnerId);
-            if (menuPartner != null)
-                PromoteLevel(menuPartner, playerId);
-            BondInterop.SetBrotherCategory(partner);
-            if (menuPartner != null)
-                BondInterop.SetBrotherCategory(menuPartner);
-
             restoredPairs.Add(new LoadedPair(playerId, partnerId));
             int score = 0;
             var playerRelation = player.RelationKind(partnerId, ref score);
             var partnerRelation = partner.RelationKind(playerId, ref score);
-            log?.LogInfo($"Sworn bond reload {playerId}<->{partnerId}: save={playerValue}/{partnerValue} bonded={bondedValue}, " +
+            log?.LogInfo($"Sworn bond reload {playerId}<->{partnerId}: save={playerValue}/{partnerValue} stage={stageBefore}->{StageOf(partner)}, " +
                 $"world before repair={playerHadBond}/{partnerHadBond}, native lookup={playerRelation}/{partnerRelation}, " +
                 $"level world {FormatLevel(playerLevelBefore)}->{FormatLevel(LevelOf(player, partnerId))}/{FormatLevel(partnerLevelBefore)}->{FormatLevel(LevelOf(partner, playerId))}, " +
                 $"level menu {FormatLevel(menuPlayerLevelBefore)}/{FormatLevel(menuPartnerLevelBefore)}.");
         }
     }
 
+    private static string StageOf(HeroRecord hero)
+    {
+        try { return hero.RelationStageCode().ToString(); }
+        catch (Exception) { return "<unavailable>"; }
+    }
+
     private static int? LevelOf(HeroRecord hero, string otherId) =>
         hero.State()?.RelationLevels()?.TryGetValue(otherId, out var level) == true ? level : null;
 
-    private static void PromoteLevel(HeroRecord hero, string otherId)
-    {
-        var levels = hero.State()?.RelationLevels();
-        if (levels == null)
-            return;
-        if (!levels.TryGetValue(otherId, out var level) || level < 5)
-            levels[otherId] = 5;
-    }
-
     private static string FormatLevel(int? level) => level?.ToString() ?? "<none>";
 
-    // Level promotion is player-path only: a level-5 entry between two NPCs
-    // makes the native panel render the partner a second time (Best Friend
-    // beside Sworn Bond). NPC pairs get any stale entry cleared instead.
-    private static bool InvolvesPlayer(string firstId, string secondId)
-    {
-        var playerId = WorldInterop.Player?.Id;
-        return playerId != null && (firstId == playerId || secondId == playerId);
-    }
-
-    private static void ClearLevel(HeroRecord hero, string otherId)
-    {
-        try { hero.State()?.RelationLevels()?.Remove(otherId); }
-        catch (Exception) { }
-    }
-
-    // Auto-correction for stale saves: native invite events can create a
-    // sworn entry beside an existing spouse/lover bond (the PR #50 hole —
-    // command guards never see native events). Whenever the bridge
-    // observes such a pair at panel-build or lookup time, the stale sworn
-    // entries are cleared without needing a command.
     private static bool IsSpouseOrLover(HeroRecord first, HeroRecord second) =>
         first.State()?.SpouseBonds()?.ContainsKey(second.NativeId()) == true ||
         second.State()?.SpouseBonds()?.ContainsKey(first.NativeId()) == true;
 
-    private static void ClearSwornEntries(HeroRecord first, HeroRecord second)
-    {
-        try { first.State()?.SwornBonds()?.Remove(second.NativeId()); }
-        catch (Exception) { }
-        try { second.State()?.SwornBonds()?.Remove(first.NativeId()); }
-        catch (Exception) { }
-    }
-
     private static string BondValueOf(HeroRecord? hero, string otherId) =>
         hero?.State()?.SwornBonds()?.TryGetValue(otherId, out var value) == true ? value.ToString() : "<none>";
-
-    private static void NormalizeBond(HeroRecord first, HeroRecord second)
-    {
-        var firstBonds = first.State()?.SwornBonds();
-        var secondBonds = second.State()?.SwornBonds();
-        if (firstBonds == null || secondBonds == null ||
-            !firstBonds.TryGetValue(second.NativeId(), out var firstValue) ||
-            !secondBonds.TryGetValue(first.NativeId(), out var secondValue))
-            return;
-        var bonded = Math.Max(firstValue, secondValue);
-        firstBonds[second.NativeId()] = bonded;
-        secondBonds[first.NativeId()] = bonded;
-        BondInterop.SetBrotherCategory(first);
-        BondInterop.SetBrotherCategory(second);
-    }
 
     public static void TrackPair(string firstId, string secondId)
     {
@@ -273,41 +215,12 @@ internal static class SwornBondSaveInterop
             (pair.PlayerId == firstId && pair.PartnerId == secondId) ||
             (pair.PlayerId == secondId && pair.PartnerId == firstId));
 
-    private static HeroRecord? ResolvePartner(HeroRecord instance, string selfId, string otherId)
-    {
-        var menuRoster = NativeWorldBindings.MenuRoster;
-        if (menuRoster != null &&
-            menuRoster.TryGetValue(selfId, out var selfMenu) && ReferenceEquals(selfMenu, instance) &&
-            menuRoster.TryGetValue(otherId, out var partnerMenu))
-            return partnerMenu;
-        return WorldInterop.FindHero(otherId);
-    }
-
+    // Lookup and panel postfixes must never repair or advance a relationship.
     private static void RelationLookup(HeroRecord __instance, string __0, ref int __1, ref NativeRelationKind __result)
     {
         var selfId = __instance.NativeId();
         if (!IsTracked(selfId, __0))
             return;
-        var partner = ResolvePartner(__instance, selfId, __0);
-        if (partner != null)
-        {
-            if (IsSpouseOrLover(__instance, partner))
-            {
-                ClearSwornEntries(__instance, partner);
-                return;
-            }
-            NormalizeBond(__instance, partner);
-            if (InvolvesPlayer(selfId, __0))
-            {
-                PromoteLevel(__instance, __0);
-                PromoteLevel(partner, selfId);
-            }
-            else
-            {
-                ClearLevel(__instance, __0);
-                ClearLevel(partner, selfId);
-            }
-        }
         var favor = 0;
         try { favor = __instance.Favor(__0); } catch (Exception) { }
         var dictValue = __instance.State()?.SwornBonds()?.TryGetValue(__0, out var v) == true ? v : -1;
@@ -339,27 +252,6 @@ internal static class SwornBondSaveInterop
             var other = heroId == pair.PlayerId ? pair.PartnerId : pair.PlayerId;
             var menuRoster = NativeWorldBindings.MenuRoster;
             var candidate = menuRoster != null && menuRoster.TryGetValue(other, out var found) ? found : null;
-            if (candidate != null)
-            {
-                if (IsSpouseOrLover(hero, candidate))
-                {
-                    ClearSwornEntries(hero, candidate);
-                }
-                else
-                {
-                    NormalizeBond(hero, candidate);
-                    if (InvolvesPlayer(heroId, other))
-                    {
-                        PromoteLevel(hero, other);
-                        PromoteLevel(candidate, heroId);
-                    }
-                    else
-                    {
-                        ClearLevel(hero, other);
-                        ClearLevel(candidate, heroId);
-                    }
-                }
-            }
             var relations = UI_HeroInfoUI.m_listRelationHero;
             var labels = UI_HeroInfoUI.m_listRelationHeroStr;
             var displayCount = relations?.Count ?? 0;

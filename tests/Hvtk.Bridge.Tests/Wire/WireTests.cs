@@ -317,11 +317,28 @@ public sealed class WireTests
     }
 
     [Theory]
+    [InlineData("Kindred", 8, RelationStage.GOOD_BROTHER, 6)]
+    [InlineData("Lifebound", 9, RelationStage.BEST_BROTHER, 7)]
+    public void SwornProgressionPreservesLevelsBeyondContractVocabulary(
+        string label, int stageCode, RelationStage stage, int levelCode)
+    {
+        Assert.True(NativeRelationCodes.TryMapDisplayedType(label, out var type));
+        Assert.Equal(HeroRelationType.SWORN_BOND, type);
+        Assert.Equal(stage, NativeRelationCodes.MapStage(stageCode).Stage);
+        var level = NativeRelationCodes.MapLevel(levelCode);
+        Assert.Null(level.Level);
+        Assert.Equal(levelCode, level.UnknownCode);
+    }
+
+    [Theory]
     [InlineData("STRANGER", HeroRelationType.STRANGER)]
     [InlineData("stranger", HeroRelationType.STRANGER)]
     [InlineData("My Sworn Brother", HeroRelationType.SWORN_BOND)]
     [InlineData("My Wife", HeroRelationType.SPOUSE)]
     [InlineData("My friend", HeroRelationType.FRIEND)]
+    [InlineData("Best Friend", HeroRelationType.FRIEND)]
+    [InlineData("Sworn", HeroRelationType.SWORN_BOND)]
+    [InlineData("Kindred", HeroRelationType.SWORN_BOND)]
     public void MapsDisplayedRelationTypes(string displayed, HeroRelationType expected)
     {
         Assert.True(NativeRelationCodes.TryMapDisplayedType(displayed, out var type));
@@ -332,6 +349,11 @@ public sealed class WireTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("My good friend")]
+    [InlineData("Unacquainted")]
+    [InlineData("Good Friend")]
+    [InlineData("Relative")]
+    [InlineData("Grudge")]
+    [InlineData("At Odds")]
     [InlineData("Some localized label")]
     public void RejectsUnmappedDisplayedRelationTypes(string displayed)
     {

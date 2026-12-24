@@ -163,12 +163,14 @@ internal sealed class WorldInterop
     public static RelationMetrics? ReadMetrics(string heroId, string playerId) =>
         FindHero(heroId) is { } hero && hero.State() is not null ? HeroInterop.Read(hero, playerId) : null;
 
-    public static bool ApplyMetrics(string partner, string player, RelationMetrics delta)
+    public bool ApplyMetrics(string partner, string player, AdjustRelationMetrics command)
     {
         var npc = FindHero(partner);
         if (npc?.State() == null)
             return false;
-        HeroInterop.Apply(npc, player, delta);
+        bonds.TraceMetrics(npc, player, command, "before");
+        HeroInterop.Apply(npc, player, command.Delta);
+        bonds.TraceMetrics(npc, player, command, "after");
         return true;
     }
 
@@ -199,19 +201,18 @@ internal sealed class WorldInterop
                     return true;
                 }
                 var player = Player!.Native;
+                bool HasBothBonds() => player.State()?.SwornBonds()?.ContainsKey(npcId) == true &&
+                    npc.State()?.SwornBonds()?.ContainsKey(playerId) == true;
                 return PlayerSwornBondInterop.Apply(commandId, npcId,
                     () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log),
-                    () => player.State()?.SwornBonds()?.ContainsKey(npcId) == true &&
-                        npc.State().SwornBonds()?.ContainsKey(playerId) == true,
+                    HasBothBonds,
                     () =>
                     {
-                        if (!bonds.Apply(player, npc, normalized, log) ||
-                            !bonds.NormalizeSworn(player, npc, log))
+                        // Keep native ceremony values, including asymmetric scores.
+                        // Only fill missing keys if native settlement omitted a direction.
+                        if (!HasBothBonds() && !bonds.Apply(player, npc, normalized, log))
                             return false;
-                        // The Brother category marks the player's sworn
-                        // circle; NPC-to-NPC bonds must not set it (the
-                        // native panel then lists the partner twice).
-                        BondInterop.SetBrotherCategory(npc);
+                        SwornBondSaveInterop.TrackPair(playerId, npcId);
                         return true;
                     });
             }
@@ -245,7 +246,7 @@ internal sealed class WorldInterop
         }
         var applied = bonds.Apply(first, second, normalized, log);
         if (applied && normalized == HeroRelationType.SWORN_SIBLING)
-            applied = bonds.NormalizeSworn(first, second, log, promoteLevel: false);
+            applied = bonds.NormalizeNpcSworn(first, second, log);
         if (applied && normalized is HeroRelationType.SPOUSE or HeroRelationType.LOVER)
             bonds.ClearSworn(first, second, log);
         if (!applied)
