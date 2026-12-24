@@ -62,6 +62,15 @@ internal static class NativeRelationCodes
     public static NativeRelationLevel MapLevel(int code) =>
         TryMapLevel(code, out var level) ? NativeRelationLevel.Known(level) : NativeRelationLevel.Unknown(code);
 
+    // Levels 6 and 7 were verified on the player sworn path only.
+    public static NativeRelationLevel MapPlayerLevel(HeroRelationType type, int code) =>
+        (type, code) switch
+        {
+            (HeroRelationType.SWORN_BOND, 6) => NativeRelationLevel.Known(RelationLevel.KINDRED),
+            (HeroRelationType.SWORN_BOND, 7) => NativeRelationLevel.Known(RelationLevel.LIFEBOUND),
+            _ => MapLevel(code),
+        };
+
     /// <summary>Wraps a raw stage code as a known stage or a preserved unknown code.</summary>
     public static NativeRelationStage MapStage(int code) =>
         code >= 0 && code < StagesByCode.Length

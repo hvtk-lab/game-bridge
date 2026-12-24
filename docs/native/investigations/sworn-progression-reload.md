@@ -44,5 +44,7 @@ representative score was 2531 and the stage was 9. Reloading at day
 remained unchanged through day 72710. The profile showed one sworn row.
 
 The test build omitted the Lifebound player observation because the label
-was unmapped. Verify the new mapping on the same save by checking for
-SWORN_BOND, BEST_BROTHER and unknown player level code 7 on the server.
+was unmapped. With the beta02 packages, check for SWORN_BOND,
+BEST_BROTHER and LIFEBOUND on the player observation. The previous
+unknown code 7 remains valid on older payloads. Do not infer a directional
+level entry from the player observation.

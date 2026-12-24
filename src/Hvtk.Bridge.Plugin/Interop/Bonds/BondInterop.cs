@@ -653,7 +653,7 @@ internal sealed class BondInterop
             return new NativePlayerRelationship(
                 type,
                 NativeRelationCodes.MapStage(hero.RelationStageCode()),
-                NativeRelationCodes.MapLevel(hero.PlayerRelationLevel()),
+                NativeRelationCodes.MapPlayerLevel(type, hero.PlayerRelationLevel()),
                 metrics,
                 hero.RepresentativeScore(playerId));
         }

@@ -317,17 +317,31 @@ public sealed class WireTests
     }
 
     [Theory]
-    [InlineData("Kindred", 8, RelationStage.GOOD_BROTHER, 6)]
-    [InlineData("Lifebound", 9, RelationStage.BEST_BROTHER, 7)]
-    public void SwornProgressionPreservesLevelsBeyondContractVocabulary(
-        string label, int stageCode, RelationStage stage, int levelCode)
+    [InlineData("Kindred", 8, RelationStage.GOOD_BROTHER, 6, RelationLevel.KINDRED)]
+    [InlineData("Lifebound", 9, RelationStage.BEST_BROTHER, 7, RelationLevel.LIFEBOUND)]
+    public void MapsAdvancedLevelsOnlyForPlayerSwornObservations(
+        string label, int stageCode, RelationStage stage, int levelCode, RelationLevel expected)
     {
         Assert.True(NativeRelationCodes.TryMapDisplayedType(label, out var type));
         Assert.Equal(HeroRelationType.SWORN_BOND, type);
         Assert.Equal(stage, NativeRelationCodes.MapStage(stageCode).Stage);
-        var level = NativeRelationCodes.MapLevel(levelCode);
-        Assert.Null(level.Level);
-        Assert.Equal(levelCode, level.UnknownCode);
+        Assert.Equal(expected, NativeRelationCodes.MapPlayerLevel(type, levelCode).Level);
+        Assert.Equal(levelCode, NativeRelationCodes.MapLevel(levelCode).UnknownCode);
+        Assert.Equal(levelCode, NativeRelationCodes.MapPlayerLevel(HeroRelationType.LOVER, levelCode).UnknownCode);
+    }
+
+    [Fact]
+    public void ReadsNamedAndLegacyBetaLevels()
+    {
+        var sworn = RoundTrip<NativePlayerRelationship[]>("sworn-player-levels.json");
+        Assert.Equal(RelationLevel.KINDRED, sworn[0].Level.Level);
+        Assert.Equal(6, sworn[1].Level.UnknownCode);
+        Assert.Equal(RelationLevel.LIFEBOUND, sworn[2].Level.Level);
+        Assert.Equal(7, sworn[3].Level.UnknownCode);
+        var levels = RoundTrip<NativeSocialSnapshot>("negative-outgoing-levels.json").OutgoingLevels!;
+        for (var i = 1; i <= 6; i++)
+            Assert.Equal(NativeRelationCodes.MapLevel(-i), levels[$"target_{i}"]);
+        Assert.Equal(-6, levels["legacy"].UnknownCode);
     }
 
     [Theory]
