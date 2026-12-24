@@ -771,7 +771,7 @@ internal sealed class BondInterop
         }
     }
 
-    public bool NormalizeSworn(HeroRecord first, HeroRecord second, Action<string>? log = null, bool promoteLevel = true)
+    public bool NormalizeNpcSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
     {
         var firstBonds = first.State()?.SwornBonds();
         var secondBonds = second.State()?.SwornBonds();
@@ -779,26 +779,14 @@ internal sealed class BondInterop
             !firstBonds.TryGetValue(second.NativeId(), out var firstValue) ||
             !secondBonds.TryGetValue(first.NativeId(), out var secondValue))
         {
-            log?.Invoke($"BondInterop.NormalizeSworn failed: bond missing {first.NativeId()}<->{second.NativeId()}.");
+            log?.Invoke($"BondInterop.NormalizeNpcSworn failed: bond missing {first.NativeId()}<->{second.NativeId()}.");
             return false;
         }
 
-        // The player path keeps the high ceremony value (800 on the
-        // known-good player pair). The NPC path keeps the value Apply
-        // wrote: native NPC sworn pairs carry 100 and render once in the
-        // connections panel, while 800 makes the panel add a best-friend
-        // entry beside the sworn one when it recomputes on navigation.
-        var bonded = promoteLevel
-            ? Math.Max(800, Math.Max(firstValue, secondValue))
-            : Math.Max(firstValue, secondValue);
+        var bonded = Math.Max(firstValue, secondValue);
         firstBonds[second.NativeId()] = bonded;
         secondBonds[first.NativeId()] = bonded;
-        // The connections panel resolves each hero's relation sections
-        // through per-kind tier tables (ILJFHKOMGJA scores / BGJEFHOKDCC
-        // definition indexes into the BFJLNLIMPPN tier registry).
-        // Native sworn pairs sit in tier 6 (score >= 8000) in slot 1;
-        // without the stamp a bridge-created pair stays in tier 5 there
-        // and the panel lists the partner again under the tier-5 label.
+        // Keep the existing NPC panel workaround until a separate tier test.
         try
         {
             SetSwornTier(first);
@@ -809,16 +797,10 @@ internal sealed class BondInterop
             // Diagnostic-grade best effort: the bond dicts above are the
             // authoritative write; tier tables only affect panel labels.
         }
-        // Promotion is player-path only: creating a level-5 entry for an
-        // NPC pair makes the native connections panel list the partner a
-        // second time as Best Friend (native metadata sworn pairs carry
-        // no level entry and render once).
-        if (promoteLevel)
-        {
-            PromoteLevel(first, second.NativeId());
-            PromoteLevel(second, first.NativeId());
-        }
-        log?.Invoke($"BondInterop.NormalizeSworn {first.NativeId()}<->{second.NativeId()}: " +
+        // Clean duplicate rows only on explicit NPC settlement or load sweep.
+        first.State()?.RelationLevels()?.Remove(second.NativeId());
+        second.State()?.RelationLevels()?.Remove(first.NativeId());
+        log?.Invoke($"BondInterop.NormalizeNpcSworn {first.NativeId()}<->{second.NativeId()}: " +
             $"bond {firstValue}/{secondValue}->{bonded}/{bonded}, " +
             $"level {LevelOf(first, second.NativeId())}/{LevelOf(second, first.NativeId())}, " +
             $"favor {first.Favor(second.NativeId())}/{second.Favor(first.NativeId())}.");
@@ -855,28 +837,6 @@ internal sealed class BondInterop
 
     private static int? LevelOf(HeroRecord hero, string otherId) =>
         hero.State()?.RelationLevels()?.TryGetValue(otherId, out var level) == true ? level : null;
-
-    private static void PromoteLevel(HeroRecord hero, string otherId)
-    {
-        var levels = hero.State()?.RelationLevels();
-        if (levels == null)
-            return;
-        if (!levels.TryGetValue(otherId, out var level) || level < 5)
-            levels[otherId] = 5;
-    }
-
-    internal static void SetBrotherCategory(HeroRecord hero) => SetStageCategory(hero, "Brother");
-
-    internal static void SetStageCategory(HeroRecord hero, string stageName)
-    {
-        if (hero.NativeId() == WorldInterop.Player?.Id)
-            return;
-        var property = NativeHeroBindings.RelationStageProperty();
-        if (property == null)
-            return;
-        try { property.SetValue(hero, Enum.Parse(property.PropertyType, stageName)); }
-        catch (Exception) { }
-    }
 
     public bool HasAnySpouse(HeroRecord hero)
     {

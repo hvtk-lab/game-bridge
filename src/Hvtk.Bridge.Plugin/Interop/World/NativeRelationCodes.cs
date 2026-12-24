@@ -74,6 +74,11 @@ internal static class NativeRelationCodes
         ["STRANGER"] = HeroRelationType.STRANGER,
         ["ACQUAINTED"] = HeroRelationType.ACQUAINTED,
         ["FRIEND"] = HeroRelationType.FRIEND,
+        // Observed player labels. Stage and level carry the progression separately.
+        ["Best Friend"] = HeroRelationType.FRIEND,
+        ["Sworn"] = HeroRelationType.SWORN_BOND,
+        ["Kindred"] = HeroRelationType.SWORN_BOND,
+        ["Lifebound"] = HeroRelationType.SWORN_BOND,
         ["SWORN_BOND"] = HeroRelationType.SWORN_BOND,
         ["BROTHER"] = HeroRelationType.BROTHER,
         ["SISTER"] = HeroRelationType.SISTER,

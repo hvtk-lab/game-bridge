@@ -48,14 +48,17 @@ fallback samples and, for spouse, non-spouse negatives), and reports
 - The direct accessors above and the discovered bindings must agree;
   when they diverge, the discovered binding is the one capture uses.
 
-Bond writes that matter for verification: `NormalizeSworn` (dict write
-both directions, `SetSwornTier` stamps tier slot 1 to definition 6 /
-score floor of 8000, level promotion only when the player is involved),
-`ClearSworn` (Spouse > Lover > Sworn cleanup), and
-[SwornBondSaveInterop](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/SwornBondSaveInterop.cs) postfixes (`RelationsBuilt`, `RelationLookup`)
-which also write — `PromoteLevel`/`ClearLevel` — after load and at
-panel-build time. The 2026-12-21 duplicate-display bug lived in those
-postfixes; see [relationship verification](relationship-verification.md).
+Player ceremonies preserve both native sworn values when present.
+During reload, [SwornBondSaveInterop](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/SwornBondSaveInterop.cs)
+restores missing world entries only when the save contains both directions
+and the pair passes the spouse/lover guard. Neither reload nor the read-only
+`RelationsBuilt` and `RelationLookup` postfixes promote player levels or
+force the Brother stage. See the [progression regression](investigations/sworn-progression-reload.md).
+
+Explicit NPC settlement uses `NormalizeNpcSworn` to equalize the two values,
+apply the existing slot 1 tier workaround (definition 6, score floor 8000)
+and clear duplicate level entries. The load sweep handles stale NPC level
+entries and conflicting sworn entries. See [relationship verification](relationship-verification.md).
 
 ## Native-social capture
 
@@ -94,7 +97,7 @@ wire) without suppressing the others:
   when present.
 
 Capture is read-only and does not extend the existing load-time
-auto-sweep (`SwornBondSaveInterop.SweepStaleBonds` and its postfixes).
+auto-sweep (`SwornBondSaveInterop.SweepStaleBonds`).
 Capture uses the direct accessors above; the runtime-discovered bindings
 below remain the write/read path for `BondInterop.Read`/`Apply`, and the
 two must agree.
