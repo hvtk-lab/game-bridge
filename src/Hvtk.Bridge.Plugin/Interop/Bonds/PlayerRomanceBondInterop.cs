@@ -58,7 +58,7 @@ internal static class PlayerRomanceBondInterop
     {
         if (pending is { } ceremony)
         {
-            if (ceremony.CommandId != commandId || !CanRunOption())
+            if (ceremony.CommandId != commandId || !PlayerBondEventInterop.CanSettle())
                 return false;
 
             if (!hasNativeBond())
@@ -78,7 +78,7 @@ internal static class PlayerRomanceBondInterop
 
         if (hasNativeBond())
             return true;
-        if (!CanRunOption())
+        if (!PlayerBondEventInterop.CanSettle())
             return false;
         if (!hooksReady)
             throw new InvalidOperationException("Native romance participant hooks are unavailable.");
@@ -177,12 +177,6 @@ internal static class PlayerRomanceBondInterop
           PlayerBondEventCatalog.RomanceMissionIds.Contains(evt.SourceId()) ||
           evt.SourceKind() == NativeEventKind.Dialog &&
           evt.SourceId() == PlayerBondEventCatalog.WeddingConversationId));
-
-    // Native option launches and dialogue outcomes use the interaction
-    // queue. The bridge's general event gate checks the other queue.
-    private static bool CanRunOption() => PlayerBondEventInterop.CanTrigger()
-        && !InteractionEventRunning
-        && InteractionEventQueueCount == 0;
 
     private static bool HasWeddingParticipant(string? npcId = null)
     {

@@ -238,10 +238,9 @@ internal sealed class WorldInterop
                     HasBothBonds,
                     () =>
                     {
-                        // Keep native ceremony values, including asymmetric scores.
-                        // Only fill missing keys if native settlement omitted a direction.
-                        if (!HasBothBonds() && !bonds.Apply(player, npc, normalized, log))
-                            return false;
+                        // Never mask a failed native sworn ceremony with a synthetic bond write.
+                        // Native RelationUp (1903005) writes both bond directions, floors at 700,
+                        // and sets the Brother stage; PlayerSwornBondInterop verifies HasBothBonds().
                         SwornBondSaveInterop.TrackPair(playerId, npcId);
                         return true;
                     });
