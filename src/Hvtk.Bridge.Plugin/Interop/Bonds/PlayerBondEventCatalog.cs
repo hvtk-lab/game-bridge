@@ -45,25 +45,28 @@ public static class PlayerBondEventCatalog
     // player bond is persisted directly, mirroring the clean native controls:
     // SWORN_BOND -> Brother (7), BELOVED -> GirlFriend (10),
     // SPOUSE -> Couple (11), LOVER -> Lover (14).
-    public static string? StageNameFor(SpecialRelationType relation) =>
+    public static string? StageNameFor(BondType relation) =>
         relation switch
         {
-            SpecialRelationType.SWORN_BOND => "Brother",
-            SpecialRelationType.BELOVED => "GirlFriend",
-            SpecialRelationType.SPOUSE => "Couple",
-            SpecialRelationType.LOVER => "Lover",
+            BondType.SWORN_BOND => "Brother",
+            BondType.BELOVED => "GirlFriend",
+            BondType.SPOUSE => "Couple",
+            BondType.LOVER => "Lover",
             _ => null,
         };
 
+    // BELOVED always routes to unmarried confession (1172008 / GirlFriend).
+    // LOVER keeps the npcHasSpouse split while server confession still emits
+    // LOVER for both paths (until Slice 3C separates unmarried BELOVED).
     public static IReadOnlyList<string> SelectEventIds(
-        SpecialRelationType relation,
+        BondType relation,
         bool npcHasSpouse) =>
         relation switch
         {
-            SpecialRelationType.SWORN_BOND => SwornEventIds,
-            SpecialRelationType.BELOVED => ConfessUnmarriedEventIds,
-            SpecialRelationType.LOVER => npcHasSpouse ? ConfessMarriedEventIds : ConfessUnmarriedEventIds,
-            SpecialRelationType.SPOUSE => MarryMissionEventIds,
+            BondType.SWORN_BOND => SwornEventIds,
+            BondType.BELOVED => ConfessUnmarriedEventIds,
+            BondType.LOVER => npcHasSpouse ? ConfessMarriedEventIds : ConfessUnmarriedEventIds,
+            BondType.SPOUSE => MarryMissionEventIds,
             _ => Array.Empty<string>(),
         };
 }

@@ -611,9 +611,9 @@ internal sealed class BondInterop
         }
     }
 
-    public bool Apply(HeroRecord first, HeroRecord second, SpecialRelationType type, Action<string>? log = null)
+    public bool Apply(HeroRecord first, HeroRecord second, BondType type, Action<string>? log = null)
     {
-        var binding = type is SpecialRelationType.SPOUSE or SpecialRelationType.BELOVED or SpecialRelationType.LOVER ? spouses : sworn;
+        var binding = type is BondType.SPOUSE or BondType.BELOVED or BondType.LOVER ? spouses : sworn;
         var rawA = binding?.State?.GetValue(first.State());
         var rawB = binding?.State?.GetValue(second.State());
         var heroA = binding?.Hero?.GetValue(first) as NativeBondList;
@@ -621,7 +621,7 @@ internal sealed class BondInterop
 
         var firstFavor = Math.Max(100, first.Favor(second.NativeId()));
         var secondFavor = Math.Max(100, second.Favor(first.NativeId()));
-        var isSwornBond = type == SpecialRelationType.SWORN_BOND;
+        var isSwornBond = type == BondType.SWORN_BOND;
         var favorA = isSwornBond ? Math.Max(firstFavor, secondFavor) : firstFavor;
         var favorB = isSwornBond ? Math.Max(firstFavor, secondFavor) : secondFavor;
 
@@ -643,7 +643,7 @@ internal sealed class BondInterop
         // both, so mirror the write there best-effort. BELOVED/LOVER intentionally
         // skip the mirror: the dictionary entry alone derives the native
         // romantic kind, the list entry is what promotes it to Spouse.
-        if (type == SpecialRelationType.SPOUSE && binding?.SecondaryState is { } secondary)
+        if (type == BondType.SPOUSE && binding?.SecondaryState is { } secondary)
         {
             WriteState(secondary.GetValue(first.State()), second.NativeId(), favorA);
             WriteState(secondary.GetValue(second.State()), first.NativeId(), favorB);

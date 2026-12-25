@@ -208,7 +208,7 @@ internal sealed class WorldInterop
         string commandId,
         string firstId,
         string secondId,
-        SpecialRelationType relation,
+        BondType relation,
         Action<string>? log = null)
     {
         var playerId = Player?.Id;
@@ -221,7 +221,7 @@ internal sealed class WorldInterop
             if (npc?.State() == null)
                 return false;
             var npcHasSpouse = bonds.HasAnySpouse(npc);
-            if (relation == SpecialRelationType.SWORN_BOND)
+            if (relation == BondType.SWORN_BOND)
             {
                 if (HeroInterop.IsNativePlayerSpouse(npcId) || HeroInterop.IsNativePlayerLover(npcId))
                 {
@@ -244,29 +244,21 @@ internal sealed class WorldInterop
                         return true;
                     });
             }
-            if (relation is SpecialRelationType.BELOVED or SpecialRelationType.LOVER or SpecialRelationType.SPOUSE)
-            {
-                var playerHero = Player!.Native;
-                return PlayerRomanceBondInterop.Apply(commandId, npcId, relation, npcHasSpouse,
-                    Date()?.GameDay ?? -1,
-                    () => relation == SpecialRelationType.SPOUSE
-                        ? bonds.AreSpouses(playerHero, npc) || HeroInterop.IsNativePlayerSpouse(npcId)
-                        : bonds.AreLovers(playerHero, npc) || bonds.AreSpouses(playerHero, npc) ||
-                            HeroInterop.IsNativePlayerLover(npcId) || HeroInterop.IsNativePlayerSpouse(npcId),
-                    log);
-            }
-            return PlayerBondEventInterop.TryTrigger(npcId, relation, npcHasSpouse, log);
+            var playerHero = Player!.Native;
+            return PlayerRomanceBondInterop.Apply(commandId, npcId, relation, npcHasSpouse,
+                Date()?.GameDay ?? -1,
+                () => relation == BondType.SPOUSE
+                    ? bonds.AreSpouses(playerHero, npc) || HeroInterop.IsNativePlayerSpouse(npcId)
+                    : bonds.AreLovers(playerHero, npc) || bonds.AreSpouses(playerHero, npc) ||
+                        HeroInterop.IsNativePlayerLover(npcId) || HeroInterop.IsNativePlayerSpouse(npcId),
+                log);
         }
-
-        if (relation is not (SpecialRelationType.SWORN_BOND or SpecialRelationType.SPOUSE
-            or SpecialRelationType.BELOVED or SpecialRelationType.LOVER))
-            return true;
 
         var first = FindHero(firstId);
         var second = FindHero(secondId);
         if (first?.State() == null || second?.State() == null)
             return false;
-        if (relation == SpecialRelationType.SWORN_BOND &&
+        if (relation == BondType.SWORN_BOND &&
             (bonds.AreSpouses(first, second) || bonds.AreLovers(first, second)))
         {
             log?.Invoke($"Blocked SWORN_BOND for {firstId}<->{secondId}: native spouses or romantic partners.");
@@ -274,9 +266,9 @@ internal sealed class WorldInterop
             return true;
         }
         var applied = bonds.Apply(first, second, relation, log);
-        if (applied && relation == SpecialRelationType.SWORN_BOND)
+        if (applied && relation == BondType.SWORN_BOND)
             applied = bonds.NormalizeNpcSworn(first, second, log);
-        if (applied && relation is SpecialRelationType.SPOUSE or SpecialRelationType.BELOVED or SpecialRelationType.LOVER)
+        if (applied && relation is BondType.SPOUSE or BondType.BELOVED or BondType.LOVER)
             bonds.ClearSworn(first, second, log);
         if (!applied)
             throw new InvalidOperationException($"Persistent {relation} bindings could not be verified.");

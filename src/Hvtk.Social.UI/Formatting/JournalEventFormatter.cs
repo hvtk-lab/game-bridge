@@ -102,13 +102,38 @@ internal static class JournalEventFormatter
         if (key is "outcome" or "winner" or "stage" && tryText($"detailValue.{key}.{rawValue}") is { } valueText)
             return valueText;
 
-        if (key == "stage" && Enum.TryParse<SpecialRelationType>(rawValue, ignoreCase: false, out var role))
+        if (key == "stage")
         {
-            var relationKey = RelationKey(role);
-            if (tryText(relationKey) is { } relationText)
-                return relationText;
+            var stageKey = StageDetailLocaleKey(rawValue);
+            if (stageKey != null && tryText(stageKey) is { } stageText)
+                return stageText;
         }
 
         return rawValue;
+    }
+
+    private static string? StageDetailLocaleKey(string rawValue)
+    {
+        if (Enum.TryParse<SpecialRelationType>(rawValue, ignoreCase: false, out var role))
+            return RelationKey(role);
+        return rawValue switch
+        {
+            "ACQUAINTED" => "ACQUAINTANCE",
+            "CHILDREN" => "PARENT",
+            "STRANGER" or "FRIEND" or "HOSTILE" => rawValue,
+            "BLOOD_FEUD" => "level.-6",
+            "MORTAL_ENEMIES" => "level.-5",
+            "BITTER_ENEMIES" => "level.-4",
+            "ANTAGONISTIC" => "level.-3",
+            "GRUDGE" => "level.-2",
+            "AT_ODDS" => "level.-1",
+            "UNACQUAINTED" => "level.0",
+            "GOOD_FRIEND" => "level.3",
+            "BEST_FRIEND" => "level.4",
+            "BONDED" => "level.5",
+            "KINDRED" => "level.6",
+            "LIFEBOUND" => "level.7",
+            _ => null,
+        };
     }
 }

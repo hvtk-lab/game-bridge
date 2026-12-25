@@ -34,7 +34,7 @@ internal static class PlayerBondEventInterop
 
     public static bool TryTrigger(
         string npcId,
-        SpecialRelationType relation,
+        BondType relation,
         bool npcHasSpouse,
         Action<string>? log = null)
     {
@@ -44,7 +44,7 @@ internal static class PlayerBondEventInterop
 
     private static bool EnqueueEvents(
         string npcId,
-        SpecialRelationType relation,
+        BondType relation,
         bool npcHasSpouse,
         IReadOnlyList<string> eventIds,
         Action<string>? log)

@@ -31,6 +31,15 @@ public enum SpecialRelationType
 }
 
 /// <summary>
+/// Mutable social bond that can be established or changed during play via
+/// <see cref="SetRelation"/> (contract <c>BondType</c>). Excludes blood kinship.
+/// </summary>
+public enum BondType
+{
+    SWORN_BOND, BELOVED, LOVER, SPOUSE
+}
+
+/// <summary>
 /// A recognized directional level or the unmapped native code observed in
 /// its place. Exactly one of the two must be present.
 /// </summary>

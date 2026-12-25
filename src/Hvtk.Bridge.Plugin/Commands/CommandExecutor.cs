@@ -111,11 +111,6 @@ internal static class CommandExecutor
         return game.ApplyMetrics(partner, player, command);
     }
 
-    private static bool ApplyRelation(WorldInterop game, SetRelation command, Action<string> warn)
-    {
-        if (command.Relation is not (SpecialRelationType.SWORN_BOND or SpecialRelationType.BELOVED
-            or SpecialRelationType.LOVER or SpecialRelationType.SPOUSE))
-            return true;
-        return game.ApplyBond(command.CommandId, command.Pair.HeroA, command.Pair.HeroB, command.Relation, warn);
-    }
+    private static bool ApplyRelation(WorldInterop game, SetRelation command, Action<string> warn) =>
+        game.ApplyBond(command.CommandId, command.Pair.HeroA, command.Pair.HeroB, command.Relation, warn);
 }

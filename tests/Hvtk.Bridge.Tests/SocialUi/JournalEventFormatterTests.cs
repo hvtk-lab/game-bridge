@@ -157,4 +157,28 @@ public sealed class JournalEventFormatterTests
             Assert.Contains(catalog["detailValue.stage.marriage"], rendered);
         }
     }
+
+    [Theory]
+    [InlineData("ACQUAINTED", "Acquaintance")]
+    [InlineData("FRIEND", "Friend")]
+    [InlineData("HOSTILE", "Hostile")]
+    [InlineData("STRANGER", "Stranger")]
+    [InlineData("SWORN_BOND", "Sworn sibling")]
+    [InlineData("BELOVED", "Beloved")]
+    [InlineData("GOOD_FRIEND", "Close Friend")]
+    public void StageDetailLocalizesFriendshipLevelsAndSpecialRoles(string stageValue, string expected)
+    {
+        var en = LoadLocale("en");
+        var entry = new SocialEvent(
+            1, new GameDate(190, 3, 15), "SOCIAL", "Relation changed.",
+            ReasonDetails: new[]
+            {
+                new SocialReason("STAGE", new Dictionary<string, string> { ["value"] = stageValue })
+            });
+
+        var rendered = JournalEventFormatter.FormatJournalEntry(
+            entry, "03/15/190", entry.Description, TryFrom(en), FormatFrom(en, CultureInfo.GetCultureInfo("en")));
+
+        Assert.Contains($"Stage: {expected}", rendered);
+    }
 }

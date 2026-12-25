@@ -4,7 +4,6 @@ using Hvtk.Bridge.Game.Interop.Runtime;
 
 using HeroRecord = COAEICEFHJA;
 using HeroKind = GCGMAMKECGM;
-using NativeRelationKind = NOEGKGAGHIA;
 using GameEventKind = ICOAFCDEMMP;
 
 namespace Hvtk.Bridge.Game.Interop.World;
@@ -111,27 +110,11 @@ internal sealed class HeroInterop
         return names;
     }
 
-    // Legacy fields stay for older consumers only. Prefer the verified
-    // atomic read; the fallback read fills the legacy field alone and its
-    // zeros on failure must never be mistaken for an observation (the
-    // omitted/wire playerRelationship is the failure signal).
     internal static bool IsNativePlayerSpouse(string id) =>
         Condition(id, "4/正室/3/0/0/") || Condition(id, "4/侧室/3/0/0/");
 
     internal static bool IsNativePlayerLover(string id) =>
         Condition(id, "4/恋人/3/0/0/") || Condition(id, "4/情人/3/0/0/");
-
-    private static bool IsNativePlayerBrother(HeroRecord hero, string playerId)
-    {
-        var value = 0;
-        if (hero.RelationKind(playerId, ref value) == NativeRelationKind.Brothership)
-            return true;
-
-        var player = WorldInterop.Player?.Native;
-        value = 0;
-        return player?.NativeId() == playerId &&
-            player.RelationKind(hero.NativeId(), ref value) == NativeRelationKind.Brothership;
-    }
 
     internal int? BirthYear(HeroRecord hero)
     {

@@ -40,7 +40,7 @@ public sealed class WireTests
         if (legacy)
             return;
 
-        Assert.Equal(SpecialRelationType.SWORN_BOND, ((SetRelation)commands.Commands[1]).Relation);
+        Assert.Equal(BondType.SWORN_BOND, ((SetRelation)commands.Commands[1]).Relation);
         var request = RoundTrip<SetPlayerCrushRequest>("bridge-set-crush-request.json");
         var status = RoundTrip<PlayerCrushStatus>("player-crush-status-dto.json");
         Assert.Equal(request.HeroId, status.HeroId);
@@ -142,6 +142,15 @@ public sealed class WireTests
             """{"crushHeroIds":["hero_diaochan"]}""",
             WireJson.Options)!;
         Assert.Equal(new[] { "hero_diaochan" }, list.CrushHeroIds);
+    }
+
+    [Fact]
+    public void SetRelationRejectsBloodRelativeRoles()
+    {
+        const string json = """
+            {"type":"set_relation","commandId":"c1","pair":{"heroA":"a","heroB":"b"},"relation":"FATHER"}
+            """;
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ServerCommand>(json, WireJson.Options));
     }
 
     [Fact]
