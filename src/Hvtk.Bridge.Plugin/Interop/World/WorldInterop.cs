@@ -208,10 +208,9 @@ internal sealed class WorldInterop
         string commandId,
         string firstId,
         string secondId,
-        HeroRelationType type,
+        SpecialRelationType relation,
         Action<string>? log = null)
     {
-        var normalized = PlayerBondEventCatalog.Normalize(type);
         var playerId = Player?.Id;
         if (!string.IsNullOrWhiteSpace(playerId)
             && (string.Equals(firstId, playerId, StringComparison.Ordinal)
@@ -222,11 +221,11 @@ internal sealed class WorldInterop
             if (npc?.State() == null)
                 return false;
             var npcHasSpouse = bonds.HasAnySpouse(npc);
-            if (normalized == HeroRelationType.SWORN_SIBLING)
+            if (relation == SpecialRelationType.SWORN_BOND)
             {
                 if (HeroInterop.IsNativePlayerSpouse(npcId) || HeroInterop.IsNativePlayerLover(npcId))
                 {
-                    log?.Invoke($"Blocked SWORN_SIBLING for {npcId}: native player spouse or lover.");
+                    log?.Invoke($"Blocked SWORN_BOND for {npcId}: native player spouse or romantic partner.");
                     bonds.ClearSworn(Player!.Native, npc, log);
                     return true;
                 }
@@ -234,7 +233,7 @@ internal sealed class WorldInterop
                 bool HasBothBonds() => player.State()?.SwornBonds()?.ContainsKey(npcId) == true &&
                     npc.State()?.SwornBonds()?.ContainsKey(playerId) == true;
                 return PlayerSwornBondInterop.Apply(commandId, npcId,
-                    () => PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log),
+                    () => PlayerBondEventInterop.TryTrigger(npcId, relation, npcHasSpouse, log),
                     HasBothBonds,
                     () =>
                     {
@@ -245,41 +244,42 @@ internal sealed class WorldInterop
                         return true;
                     });
             }
-            if (normalized is HeroRelationType.LOVER or HeroRelationType.SPOUSE)
+            if (relation is SpecialRelationType.BELOVED or SpecialRelationType.LOVER or SpecialRelationType.SPOUSE)
             {
                 var playerHero = Player!.Native;
-                return PlayerRomanceBondInterop.Apply(commandId, npcId, normalized, npcHasSpouse,
+                return PlayerRomanceBondInterop.Apply(commandId, npcId, relation, npcHasSpouse,
                     Date()?.GameDay ?? -1,
-                    () => normalized == HeroRelationType.SPOUSE
+                    () => relation == SpecialRelationType.SPOUSE
                         ? bonds.AreSpouses(playerHero, npc) || HeroInterop.IsNativePlayerSpouse(npcId)
                         : bonds.AreLovers(playerHero, npc) || bonds.AreSpouses(playerHero, npc) ||
                             HeroInterop.IsNativePlayerLover(npcId) || HeroInterop.IsNativePlayerSpouse(npcId),
                     log);
             }
-            return PlayerBondEventInterop.TryTrigger(npcId, normalized, npcHasSpouse, log);
+            return PlayerBondEventInterop.TryTrigger(npcId, relation, npcHasSpouse, log);
         }
 
-        if (normalized is not (HeroRelationType.SWORN_SIBLING or HeroRelationType.SPOUSE or HeroRelationType.LOVER))
+        if (relation is not (SpecialRelationType.SWORN_BOND or SpecialRelationType.SPOUSE
+            or SpecialRelationType.BELOVED or SpecialRelationType.LOVER))
             return true;
 
         var first = FindHero(firstId);
         var second = FindHero(secondId);
         if (first?.State() == null || second?.State() == null)
             return false;
-        if (normalized == HeroRelationType.SWORN_SIBLING &&
+        if (relation == SpecialRelationType.SWORN_BOND &&
             (bonds.AreSpouses(first, second) || bonds.AreLovers(first, second)))
         {
-            log?.Invoke($"Blocked SWORN_SIBLING for {firstId}<->{secondId}: native spouses or lovers.");
+            log?.Invoke($"Blocked SWORN_BOND for {firstId}<->{secondId}: native spouses or romantic partners.");
             bonds.ClearSworn(first, second, log);
             return true;
         }
-        var applied = bonds.Apply(first, second, normalized, log);
-        if (applied && normalized == HeroRelationType.SWORN_SIBLING)
+        var applied = bonds.Apply(first, second, relation, log);
+        if (applied && relation == SpecialRelationType.SWORN_BOND)
             applied = bonds.NormalizeNpcSworn(first, second, log);
-        if (applied && normalized is HeroRelationType.SPOUSE or HeroRelationType.LOVER)
+        if (applied && relation is SpecialRelationType.SPOUSE or SpecialRelationType.BELOVED or SpecialRelationType.LOVER)
             bonds.ClearSworn(first, second, log);
         if (!applied)
-            throw new InvalidOperationException($"Persistent {normalized} bindings could not be verified.");
+            throw new InvalidOperationException($"Persistent {relation} bindings could not be verified.");
         return true;
     }
 

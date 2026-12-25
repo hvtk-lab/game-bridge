@@ -113,9 +113,9 @@ internal static class CommandExecutor
 
     private static bool ApplyRelation(WorldInterop game, SetRelation command, Action<string> warn)
     {
-        var relationType = PlayerBondEventCatalog.Normalize(command.RelationType);
-        if (relationType is not (HeroRelationType.SWORN_SIBLING or HeroRelationType.LOVER or HeroRelationType.SPOUSE))
+        if (command.Relation is not (SpecialRelationType.SWORN_BOND or SpecialRelationType.BELOVED
+            or SpecialRelationType.LOVER or SpecialRelationType.SPOUSE))
             return true;
-        return game.ApplyBond(command.CommandId, command.Pair.HeroA, command.Pair.HeroB, relationType, warn);
+        return game.ApplyBond(command.CommandId, command.Pair.HeroA, command.Pair.HeroB, command.Relation, warn);
     }
 }

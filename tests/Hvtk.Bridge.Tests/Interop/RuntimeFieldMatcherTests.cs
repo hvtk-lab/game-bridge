@@ -280,9 +280,9 @@ public sealed class RuntimeFieldMatcherTests
     public void InteropHealthReportClassifiesOkPartialAndDegradedStates()
     {
         var allHooks = new HookHealthSummary(true, true, true, 4, 4, Array.Empty<string>());
-        var swornOk = new BondBindingHealth(HeroRelationType.SWORN_SIBLING, DiscoveryMode.Metadata, "CBNFNNLDMML", "Dictionary`2", "NIJKHODDONC", 12, 12, 12);
-        var spouseOk = new BondBindingHealth(HeroRelationType.SPOUSE, DiscoveryMode.Fallback, "FPJAGEALKBM", "List`1", "IEIDLMDKKDB", 2, 2, 2);
-        var spouseUnverified = new BondBindingHealth(HeroRelationType.SPOUSE, DiscoveryMode.Unverified, null, null, null, 0, 0, 0);
+        var swornOk = new BondBindingHealth("SWORN_BOND", DiscoveryMode.Metadata, "CBNFNNLDMML", "Dictionary`2", "NIJKHODDONC", 12, 12, 12);
+        var spouseOk = new BondBindingHealth("SPOUSE", DiscoveryMode.Fallback, "FPJAGEALKBM", "List`1", "IEIDLMDKKDB", 2, 2, 2);
+        var spouseUnverified = new BondBindingHealth("SPOUSE", DiscoveryMode.Unverified, null, null, null, 0, 0, 0);
 
         var ok = new InteropHealthReport(
             allHooks, "1001", true, "S01", "190-01-01", 800, 650, 800, 110,
@@ -304,12 +304,12 @@ public sealed class RuntimeFieldMatcherTests
         Assert.True(degraded.ShouldWarn);
         Assert.Contains("missing=[Wa_Controller.EndWar]", degraded.FormatEnterWorldSummary());
 
-        var levelsOk = new BondBindingHealth(HeroRelationType.HOSTILE, DiscoveryMode.Metadata, "CDGIJNJECOF", "Dictionary`2", null, 12, 12, 0);
+        var levelsOk = new BondBindingHealth("RELATION_LEVEL", DiscoveryMode.Metadata, "CDGIJNJECOF", "Dictionary`2", null, 12, 12, 0);
         var withLevelsOk = ok with { RelationLevels = levelsOk };
         Assert.Equal("OK", withLevelsOk.Status);
         Assert.Contains("levels:metadata(CDGIJNJECOF/<none>)", withLevelsOk.FormatEnterWorldSummary());
 
-        var levelsUnverified = new BondBindingHealth(HeroRelationType.HOSTILE, DiscoveryMode.Unverified, null, null, null, 0, 0, 0);
+        var levelsUnverified = new BondBindingHealth("RELATION_LEVEL", DiscoveryMode.Unverified, null, null, null, 0, 0, 0);
         var withLevelsPartial = ok with { RelationLevels = levelsUnverified };
         Assert.Equal("PARTIAL", withLevelsPartial.Status);
     }

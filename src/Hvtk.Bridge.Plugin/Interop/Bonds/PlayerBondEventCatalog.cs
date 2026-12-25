@@ -41,29 +41,29 @@ public static class PlayerBondEventCatalog
         "1888805", "1897805", "1901005",
     };
 
-    public static HeroRelationType Normalize(HeroRelationType relationType) =>
-        relationType == HeroRelationType.SWORN_BOND ? HeroRelationType.SWORN_SIBLING : relationType;
-
     // Native stage enum (NICEEFBKNMH) member set on the NPC hero when a
-    // player bond is persisted directly, mirroring the clean native
-    // controls (wife stage = Couple). Null keeps the current stage.
-    public static string? StageNameFor(HeroRelationType relationType) =>
-        Normalize(relationType) switch
+    // player bond is persisted directly, mirroring the clean native controls:
+    // SWORN_BOND -> Brother (7), BELOVED -> GirlFriend (10),
+    // SPOUSE -> Couple (11), LOVER -> Lover (14).
+    public static string? StageNameFor(SpecialRelationType relation) =>
+        relation switch
         {
-            HeroRelationType.SWORN_SIBLING => "Brother",
-            HeroRelationType.SPOUSE => "Couple",
-            HeroRelationType.LOVER => "Lover",
+            SpecialRelationType.SWORN_BOND => "Brother",
+            SpecialRelationType.BELOVED => "GirlFriend",
+            SpecialRelationType.SPOUSE => "Couple",
+            SpecialRelationType.LOVER => "Lover",
             _ => null,
         };
 
     public static IReadOnlyList<string> SelectEventIds(
-        HeroRelationType relationType,
+        SpecialRelationType relation,
         bool npcHasSpouse) =>
-        Normalize(relationType) switch
+        relation switch
         {
-            HeroRelationType.SWORN_SIBLING => SwornEventIds,
-            HeroRelationType.LOVER => npcHasSpouse ? ConfessMarriedEventIds : ConfessUnmarriedEventIds,
-            HeroRelationType.SPOUSE => MarryMissionEventIds,
+            SpecialRelationType.SWORN_BOND => SwornEventIds,
+            SpecialRelationType.BELOVED => ConfessUnmarriedEventIds,
+            SpecialRelationType.LOVER => npcHasSpouse ? ConfessMarriedEventIds : ConfessUnmarriedEventIds,
+            SpecialRelationType.SPOUSE => MarryMissionEventIds,
             _ => Array.Empty<string>(),
         };
 }

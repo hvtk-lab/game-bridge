@@ -6,14 +6,12 @@ namespace Hvtk.Social.UI.Formatting;
 
 internal static class JournalEventFormatter
 {
-    internal static string RelationKey(HeroRelationType type) => type switch
+    internal static string RelationKey(SpecialRelationType role) => role switch
     {
-        HeroRelationType.SWORN_BOND => nameof(HeroRelationType.SWORN_SIBLING),
-        HeroRelationType.ACQUAINTED => nameof(HeroRelationType.ACQUAINTANCE),
-        HeroRelationType.BROTHER or HeroRelationType.SISTER => nameof(HeroRelationType.SIBLING),
-        HeroRelationType.CHILD or HeroRelationType.CHILDREN or HeroRelationType.FATHER or HeroRelationType.MOTHER
-            => nameof(HeroRelationType.PARENT),
-        _ => type.ToString()
+        SpecialRelationType.SWORN_BOND => "SWORN_SIBLING",
+        SpecialRelationType.BROTHER or SpecialRelationType.SISTER => "SIBLING",
+        SpecialRelationType.CHILD or SpecialRelationType.FATHER or SpecialRelationType.MOTHER => "PARENT",
+        _ => role.ToString()
     };
 
     public static string? FormatReasonLabel(string? primaryReasonCode, Func<string, string?> tryText)
@@ -104,9 +102,9 @@ internal static class JournalEventFormatter
         if (key is "outcome" or "winner" or "stage" && tryText($"detailValue.{key}.{rawValue}") is { } valueText)
             return valueText;
 
-        if (key == "stage" && Enum.TryParse<HeroRelationType>(rawValue, ignoreCase: false, out var relation))
+        if (key == "stage" && Enum.TryParse<SpecialRelationType>(rawValue, ignoreCase: false, out var role))
         {
-            var relationKey = RelationKey(relation);
+            var relationKey = RelationKey(role);
             if (tryText(relationKey) is { } relationText)
                 return relationText;
         }

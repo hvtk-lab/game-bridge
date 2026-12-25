@@ -2,12 +2,13 @@ namespace Hvtk.Bridge.Wire;
 
 public sealed record RelationMetrics(int Favor = 0, int Respect = 0, int Gratitude = 0, int Approval = 0);
 
-public enum HeroRelationType
-{
-    STRANGER, ACQUAINTANCE, FRIEND, CLOSE_FRIEND, SWORN_SIBLING, LOVER, SPOUSE, PARENT, CHILD, SIBLING, RIVAL, SWORN_BOND, HOSTILE, ACQUAINTED, BROTHER, SISTER, CHILDREN, FATHER, MOTHER
-}
-
-public sealed record SocialRelationship(HeroRef HeroA, HeroRef HeroB, HeroRelationType RelationType, RelationMetrics Metrics, string? RelationLevel = null);
+public sealed record SocialRelationship(
+    HeroRef HeroA,
+    HeroRef HeroB,
+    RelationMetrics Metrics,
+    SpecialRelationType? SpecialRole = null,
+    RelationStage? RelationStage = null,
+    RelationLevel? RelationLevel = null);
 
 public sealed record SocialReason(string Code, IReadOnlyDictionary<string, string>? Params = null)
 {

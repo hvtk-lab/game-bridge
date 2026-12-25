@@ -34,17 +34,17 @@ internal static class PlayerBondEventInterop
 
     public static bool TryTrigger(
         string npcId,
-        HeroRelationType relationType,
+        SpecialRelationType relation,
         bool npcHasSpouse,
         Action<string>? log = null)
     {
-        var eventIds = PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse);
-        return EnqueueEvents(npcId, relationType, npcHasSpouse, eventIds, log);
+        var eventIds = PlayerBondEventCatalog.SelectEventIds(relation, npcHasSpouse);
+        return EnqueueEvents(npcId, relation, npcHasSpouse, eventIds, log);
     }
 
     private static bool EnqueueEvents(
         string npcId,
-        HeroRelationType relationType,
+        SpecialRelationType relation,
         bool npcHasSpouse,
         IReadOnlyList<string> eventIds,
         Action<string>? log)
@@ -55,14 +55,14 @@ internal static class PlayerBondEventInterop
         if (!CanTrigger())
         {
             log?.Invoke(
-                $"PlayerBondEventInterop.TryTrigger({npcId}, {relationType}) blocked: {DescribeGates()}");
+                $"PlayerBondEventInterop.TryTrigger({npcId}, {relation}) blocked: {DescribeGates()}");
             return false;
         }
 
         var table = EventTable;
         if (table == null)
         {
-            log?.Invoke($"PlayerBondEventInterop.TryTrigger({npcId}, {relationType}) deferred: event table unavailable.");
+            log?.Invoke($"PlayerBondEventInterop.TryTrigger({npcId}, {relation}) deferred: event table unavailable.");
             return false;
         }
 
@@ -79,7 +79,7 @@ internal static class PlayerBondEventInterop
             ev.EnqueueVanillaEvent(npcId);
 
         log?.Invoke(
-            $"PlayerBondEventInterop: triggered {relationType} for {npcId} " +
+            $"PlayerBondEventInterop: triggered {relation} for {npcId} " +
             $"(npcHasSpouse={npcHasSpouse}, events=[{string.Join(", ", eventIds)}]).");
         return true;
     }
