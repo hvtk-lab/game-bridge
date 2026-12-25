@@ -270,6 +270,71 @@ public sealed class LookupDetailFormatterTests
             Assert.Contains(catalog["HOSTILE"], hostileRendered);
             Assert.Contains(catalog["level.-2"], hostileRendered);
             Assert.Contains(catalog["level.-3"], hostileRendered);
+
+            foreach (var level in new[] { -6, -5, -4, 6, 7 })
+            {
+                Assert.False(string.IsNullOrWhiteSpace(catalog[$"level.{level}"]));
+                var tierLine = LookupDetailFormatter.FormatLevelTier(level, text);
+                Assert.Contains(catalog[$"level.{level}"], tierLine);
+                Assert.Contains(level.ToString(culture), tierLine);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("BITTER_ENEMIES", -4, "Bitter Enemies")]
+    [InlineData("MORTAL_ENEMIES", -5, "Mortal Enemies")]
+    [InlineData("BLOOD_FEUD", -6, "Blood Feud")]
+    [InlineData("KINDRED", 6, "Kindred")]
+    [InlineData("LIFEBOUND", 7, "Lifebound")]
+    public void RenderDetailUsesExtendedContractLevelsWithoutClamping(
+        string relationLevel, int expectedTier, string expectedLabel)
+    {
+        var catalog = LoadLocale("en");
+        var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
+        var relation = RelationFrom(catalog);
+        var target = new HeroRef("hero_target", "Huang Zu");
+        var relationType = expectedTier < 0 ? HeroRelationType.HOSTILE : HeroRelationType.SWORN_BOND;
+
+        var rendered = LookupDetailFormatter.RenderDetail(
+            target,
+            PlayerId,
+            isCrush: false,
+            new SocialJournal
+            {
+                Relationships = new[]
+                {
+                    new SocialRelationship(
+                        new HeroRef(PlayerId, "Player"),
+                        target,
+                        relationType,
+                        new RelationMetrics(Favor: expectedTier < 0 ? -950 : 1800),
+                        RelationLevel: relationLevel),
+                },
+            },
+            status: null,
+            nativeMetrics: null,
+            _ => null,
+            relation,
+            text,
+            e => e.Description);
+
+        Assert.Contains($"Relationship level: {expectedLabel} ({expectedTier})", rendered);
+
+        if (expectedTier < 0)
+        {
+            var npcLine = LookupDetailFormatter.FormatNpcConnectionLine(
+                new SocialRelationship(
+                    target,
+                    new HeroRef("hero_sunce", "Sun Ce"),
+                    HeroRelationType.HOSTILE,
+                    new RelationMetrics(Favor: -950),
+                    RelationLevel: relationLevel),
+                target.HeroId,
+                _ => null,
+                relation,
+                text);
+            Assert.Contains($"{expectedLabel} ({expectedTier})", npcLine);
         }
     }
 
