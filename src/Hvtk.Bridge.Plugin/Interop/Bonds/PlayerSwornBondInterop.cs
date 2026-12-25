@@ -3,6 +3,7 @@ using HarmonyLib;
 using Hvtk.Bridge.Game.Interop.World;
 
 using NativeConversation = GPMDEKDINCE;
+using NativeEventAction = OBFFLBPEDED;
 using NativeGameEvent = KGBFGEDMIEI;
 using GameEventKind = ICOAFCDEMMP;
 using HeroRecord = COAEICEFHJA;
@@ -40,6 +41,7 @@ internal static class PlayerSwornBondInterop
             NativeConversationBindings.DispatchSwornEvent.Patch(harmony, callbacks, prefix: nameof(Dispatching));
             NativeConversationBindings.ResolveConversationParticipants.Patch(harmony, callbacks, prefix: nameof(BindParticipant));
             NativeConversationBindings.ResolveConversationSpeaker.Patch(harmony, callbacks, postfix: nameof(Resolved));
+            NativeConversationBindings.WriteInteractionRelation.Patch(harmony, callbacks, prefix: nameof(BindingRelationTarget));
             hooksReady = true;
             logger.LogInfo("Player sworn bond ceremony hooks installed.");
         }
@@ -109,6 +111,22 @@ internal static class PlayerSwornBondInterop
                 participants.Add(ids[index]);
         __0.SetParticipants(participants);
         log?.LogInfo($"Sworn ceremony bound participant 0 to {ceremony.NpcId}.");
+    }
+
+    private static void BindingRelationTarget(NativeGameEvent __0, ref string? __1)
+    {
+        if (pending is not { Dispatched: true } ceremony || __0 == null ||
+            __0.ActionKind() != NativeEventAction.RelationUp)
+            return;
+
+        if (__0.SourceKind() == GameEventKind.Dialog && __0.SourceId() == PlayerBondEventCatalog.SwornCeremonyConversationId ||
+            __0.SourceKind() == GameEventKind.Mission && __0.SourceId() == PlayerBondEventCatalog.SwornCeremonyMissionId)
+        {
+            var original = __1;
+            if (original != ceremony.NpcId)
+                __1 = ceremony.NpcId;
+            log?.LogInfo($"Sworn ceremony RelationUp event={__0.EventId()} source={__0.SourceKind()}:{__0.SourceId()} target={original ?? "<null>"}->{__1}.");
+        }
     }
 
     private static void Resolved(ConversationCtrl __instance, bool __0, ref HeroRecord? __result)
