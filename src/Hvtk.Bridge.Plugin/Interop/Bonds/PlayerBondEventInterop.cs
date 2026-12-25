@@ -16,6 +16,13 @@ internal static class PlayerBondEventInterop
         && !VanillaEventRunning
         && VanillaEventQueueCount == 0;
 
+    // Dialogue/ceremony outcomes (e.g. RelationUp 1903005, confession, wedding) run on the
+    // interaction event queue, so settlement checks must wait for both queues to drain.
+    public static bool CanSettle() =>
+        CanTrigger()
+        && !InteractionEventRunning
+        && InteractionEventQueueCount == 0;
+
     private static string DescribeGates()
     {
         var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;

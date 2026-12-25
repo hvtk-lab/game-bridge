@@ -56,8 +56,8 @@ internal static class PlayerSwornBondInterop
         if (pending is { } ceremony)
         {
             // Vanilla can leave the ceremony without calling CloseCurUI on its original controller.
-            // After resolving the oath speaker, wait for dialogue and the vanilla event queue to settle.
-            if (ceremony.CommandId != commandId || !PlayerBondEventInterop.CanTrigger())
+            // Wait for dialogue, the vanilla queue, and the interaction queue (RelationUp 1903005) to drain.
+            if (ceremony.CommandId != commandId || !PlayerBondEventInterop.CanSettle())
                 return false;
 
             pending = null;
