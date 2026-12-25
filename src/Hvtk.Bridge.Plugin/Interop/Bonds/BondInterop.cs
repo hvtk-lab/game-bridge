@@ -630,13 +630,13 @@ internal sealed class BondInterop
         return null;
     }
 
-    // The player observation is atomic: displayed type text, stage,
-    // displayed level, the four counters and the representative score are
-    // all read inside this block or the observation is omitted entirely.
-    // The type comes from the native type resolver's display text mapped
-    // strictly in NativeRelationCodes; unrecognized text (for example an
-    // unmapped localization) omits the observation with a diagnostic
-    // carrying the raw text, never a guessed or default type. The legacy
+    // The player observation is atomic: stage, displayed level, the four
+    // counters and the representative score are all read inside this block
+    // or the observation is omitted entirely. The contract type is derived
+    // numerically in NativeRelationCodes (locale-independent, matching
+    // COAEICEFHJA.DDADPOEFEJI() precedence); unknown stages or unresolved
+    // kinship omit the observation rather than guessing. The localized
+    // display text is read best-effort for diagnostics only. The legacy
     // derived player relation is deliberately not reused here.
     private NativePlayerRelationship? CapturePlayerRelationship(
         HeroRecord hero,
@@ -649,20 +649,24 @@ internal sealed class BondInterop
             return null;
         try
         {
-            var displayedType = hero.DisplayedRelationType();
-            var mapped = NativeRelationCodes.TryMapDisplayedType(displayedType, out var type);
+            var read = HeroInterop.Read(hero, playerId);
+            var stageCode = hero.RelationStageCode();
+            var representativeScore = hero.RepresentativeScore(playerId);
+            var levelCode = hero.PlayerRelationLevel();
+            var mapped = NativeRelationCodes.TryResolvePlayerType(
+                stageCode, representativeScore, read, specialRelations, playerId, out var type);
+            var displayedType = TryReadDisplayedType(hero);
             diagnostics.ObservePlayer(hero, ownerId, playerId, displayedType, mapped ? type : null,
                 legacyType, specialRelations);
             if (!mapped)
                 return null;
-            var read = HeroInterop.Read(hero, playerId);
             var metrics = new NativePlayerMetrics(read.Favor, read.Respect, read.Gratitude, read.Approval);
             return new NativePlayerRelationship(
                 type,
-                NativeRelationCodes.MapStage(hero.RelationStageCode()),
-                NativeRelationCodes.MapPlayerLevel(type, hero.PlayerRelationLevel()),
+                NativeRelationCodes.MapStage(stageCode),
+                NativeRelationCodes.MapPlayerLevel(type, levelCode),
                 metrics,
-                hero.RepresentativeScore(playerId));
+                representativeScore);
         }
         catch (Exception ex)
         {
@@ -672,6 +676,12 @@ internal sealed class BondInterop
                 $"{ex.GetType().Name}: {ex.Message}");
             return null;
         }
+    }
+
+    private static string? TryReadDisplayedType(HeroRecord hero)
+    {
+        try { return hero.DisplayedRelationType(); }
+        catch { return null; }
     }
 
     private static IReadOnlyDictionary<string, NativeRelationLevel>? CaptureOutgoingLevels(

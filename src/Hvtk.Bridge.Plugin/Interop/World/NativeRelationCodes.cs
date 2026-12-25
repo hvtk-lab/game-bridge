@@ -3,16 +3,19 @@ using Hvtk.Bridge.Wire;
 namespace Hvtk.Bridge.Game.Interop.World;
 
 /// <summary>
-/// Translates build-specific native codes and display text into contract
-/// vocabulary. This is the only place numeric native codes are interpreted;
-/// Core/Wire stays build-independent. Raw codes from the surveyed build
-/// (Unity 2021.3.43f1c1, metadata v31): stage enum codes 0–17 and
-/// directional level codes −6…5. Unmapped values are preserved as unknown
-/// codes, never clamped. Re-verify on every new game build; see
-/// docs/native/binding-map.md.
+/// Translates build-specific numeric native codes into contract vocabulary.
+/// This is the only place numeric native codes are interpreted; Core/Wire
+/// stays build-independent. Raw codes from the surveyed build (Unity
+/// 2021.3.43f1c1, metadata v31): stage enum codes 0–17 and directional level
+/// codes −6…5 (plus player sworn levels 6–7). Unmapped values are preserved
+/// as unknown codes, never clamped. Player relation types are resolved from
+/// numeric stage, representative score, metrics and normalized family roles —
+/// never from localized display text. Re-verify on every new game build;
+/// see docs/native/binding-map.md.
 /// </summary>
 internal static class NativeRelationCodes
 {
+    internal const int HostileRepresentativeScoreExclusiveUpperBound = -50;
     private static readonly RelationStage[] StagesByCode =
     {
         RelationStage.NONE,                  // 0
@@ -77,62 +80,69 @@ internal static class NativeRelationCodes
             ? NativeRelationStage.Known(StagesByCode[code])
             : NativeRelationStage.Unknown(code);
 
-    // The native type resolver returns localized display text. Only exact
-    // contract names and display literals evidenced in the surveyed build's
-    // metadata map to a contract type; anything else is unmapped so the
-    // caller omits the observation and logs the raw text for live mapping.
-    private static readonly Dictionary<string, HeroRelationType> DisplayedTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["STRANGER"] = HeroRelationType.STRANGER,
-        ["ACQUAINTED"] = HeroRelationType.ACQUAINTED,
-        ["FRIEND"] = HeroRelationType.FRIEND,
-        // Verified display labels from COAEICEFHJA.DDADPOEFEJI() + English.json.
-        // Stage and level carry the exact progression separately.
-        ["Unacquainted"] = HeroRelationType.STRANGER,
-        ["Good Friend"] = HeroRelationType.FRIEND,
-        ["Best Friend"] = HeroRelationType.FRIEND,
-        ["Confidant"] = HeroRelationType.FRIEND,
-        ["Sworn"] = HeroRelationType.SWORN_BOND,
-        ["Kindred"] = HeroRelationType.SWORN_BOND,
-        ["Lifebound"] = HeroRelationType.SWORN_BOND,
-        ["Beloved"] = HeroRelationType.LOVER,
-        ["Soulmate"] = HeroRelationType.SPOUSE,
-        ["Devoted"] = HeroRelationType.SPOUSE,
-        ["At Odds"] = HeroRelationType.HOSTILE,
-        ["Grudge"] = HeroRelationType.HOSTILE,
-        ["Antagonistic"] = HeroRelationType.HOSTILE,
-        ["Bitter Enemies"] = HeroRelationType.HOSTILE,
-        ["Mortal Enemies"] = HeroRelationType.HOSTILE,
-        ["Blood Feud"] = HeroRelationType.HOSTILE,
-        ["SWORN_BOND"] = HeroRelationType.SWORN_BOND,
-        ["BROTHER"] = HeroRelationType.BROTHER,
-        ["SISTER"] = HeroRelationType.SISTER,
-        ["CHILDREN"] = HeroRelationType.CHILDREN,
-        ["FATHER"] = HeroRelationType.FATHER,
-        ["MOTHER"] = HeroRelationType.MOTHER,
-        ["LOVER"] = HeroRelationType.LOVER,
-        ["SPOUSE"] = HeroRelationType.SPOUSE,
-        ["HOSTILE"] = HeroRelationType.HOSTILE,
-        ["My friend"] = HeroRelationType.FRIEND,
-        ["My Brother"] = HeroRelationType.BROTHER,
-        ["My Sister"] = HeroRelationType.SISTER,
-        ["My Father"] = HeroRelationType.FATHER,
-        ["My Mother"] = HeroRelationType.MOTHER,
-        ["My Child"] = HeroRelationType.CHILDREN,
-        ["My Sworn Brother"] = HeroRelationType.SWORN_BOND,
-        ["My Sworn Sister"] = HeroRelationType.SWORN_BOND,
-        ["My Wife"] = HeroRelationType.SPOUSE,
-    };
-
     /// <summary>
-    /// Maps native displayed relation-type text to contract vocabulary.
-    /// Returns false for empty or unrecognized text; never guesses.
+    /// Resolves the contract player-pair relation type from locale-independent
+    /// numeric native data, matching <c>COAEICEFHJA.DDADPOEFEJI()</c> order:
+    /// representative score &lt; −50 maps to <see cref="HeroRelationType.HOSTILE"/>
+    /// before switching on stage enum code 0–17. Kinship stages (15–17) require
+    /// an exact family role in <paramref name="specialRelations"/>. Returns
+    /// <c>false</c> for unknown stage codes or unresolved kinship; never guesses.
     /// </summary>
-    public static bool TryMapDisplayedType(string? displayed, out HeroRelationType type)
+    public static bool TryResolvePlayerType(
+        int stageCode,
+        int representativeScore,
+        RelationMetrics metrics,
+        IReadOnlyDictionary<string, SpecialRelationType>? specialRelations,
+        string playerId,
+        out HeroRelationType type)
     {
-        type = default;
-        if (string.IsNullOrWhiteSpace(displayed))
-            return false;
-        return DisplayedTypes.TryGetValue(displayed.Trim(), out type);
+        if (representativeScore < HostileRepresentativeScoreExclusiveUpperBound)
+        {
+            type = HeroRelationType.HOSTILE;
+            return true;
+        }
+
+        switch (stageCode)
+        {
+            case 0:
+                var sum = (long)metrics.Favor + metrics.Respect + metrics.Gratitude + metrics.Approval;
+                type = sum > 0 ? HeroRelationType.ACQUAINTED : HeroRelationType.STRANGER;
+                return true;
+            case >= 1 and <= 6:
+                type = HeroRelationType.FRIEND;
+                return true;
+            case >= 7 and <= 9:
+                type = HeroRelationType.SWORN_BOND;
+                return true;
+            case 10 or 14:
+                type = HeroRelationType.LOVER;
+                return true;
+            case >= 11 and <= 13:
+                type = HeroRelationType.SPOUSE;
+                return true;
+            case >= 15 and <= 17:
+                if (specialRelations != null && specialRelations.TryGetValue(playerId, out var role))
+                {
+                    var mapped = role switch
+                    {
+                        SpecialRelationType.FATHER => HeroRelationType.FATHER,
+                        SpecialRelationType.MOTHER => HeroRelationType.MOTHER,
+                        SpecialRelationType.CHILD => HeroRelationType.CHILDREN,
+                        SpecialRelationType.BROTHER => HeroRelationType.BROTHER,
+                        SpecialRelationType.SISTER => HeroRelationType.SISTER,
+                        _ => (HeroRelationType?)null,
+                    };
+                    if (mapped != null)
+                    {
+                        type = mapped.Value;
+                        return true;
+                    }
+                }
+                type = default;
+                return false;
+            default:
+                type = default;
+                return false;
+        }
     }
 }

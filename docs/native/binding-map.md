@@ -38,7 +38,7 @@ the code wins and this file gets fixed in the same PR.
 | `HeroRecord.RelationStageCode()` | property `EIFHBOLCBLH` (stage enum `NICEEFBKNMH`, codes 0–17) | Player-pair stage read; unmapped codes preserved as unknown |
 | `HeroRecord.PlayerRelationLevel()` | method `DDJGFAPIKFN()` (no-arg overload) | Displayed level toward the player; Officer List renders it parenthesized next to the type text, resolved from the representative score |
 | `HeroRecord.RepresentativeScore(other)` | method `KKOJJNOMPCC(otherId)` | Representative score toward a hero (level entry + special memberships through a fixed value table; negative for hostile pairs). Displayed directly by the Officer List as the row total; not the sum of the four counters |
-| `HeroRecord.DisplayedRelationType()` | method `DDADPOEFEJI()` | Localized progression label. Current strict mapping omits unknown labels. A label alone cannot identify a family role or the native relation kind. |
+| `HeroRecord.DisplayedRelationType()` | method `DDADPOEFEJI()` | Localized progression label (diagnostics only; contract type is resolved numerically from representative score, stage code, metrics and normalized family roles). |
 
 See [player profile trace](investigations/player-profile.md) for the call sites and verification limits.
 
@@ -94,11 +94,16 @@ wire) without suppressing the others:
   scenario metadata (`Hero.json`), not runtime truth: malformed fields are
   logged, a missing baseline (generated/custom heroes) makes the whole map
   unavailable, and in-save family changes are not reflected.
-- `playerRelationship` — the atomic read (native displayed type text mapped
-  strictly — never the legacy derived relation — stage property, displayed
-  level, four counters read inside the same try block, representative
-  score), omitted on the player row or when any part fails or the type
-  text is unrecognized; stage/level travel as `NativeRelationStage` /
+- `playerRelationship` — the atomic read (stage property, displayed level,
+  four counters, representative score read inside the same try block).
+  The contract type is resolved numerically in `NativeRelationCodes`
+  (locale-independent, matching `COAEICEFHJA.DDADPOEFEJI()` precedence:
+  `representativeScore < -50` → `HOSTILE`, then stage code 0–17; kinship
+  stages 15–17 require an exact family role in `specialRelations`), never
+  from localized display text or the legacy derived relation. The display
+  label is captured best-effort for diagnostics only. Omitted on the
+  player row, when any numeric part fails, or when the stage/kinship is
+  unresolved; stage/level travel as `NativeRelationStage` /
   `NativeRelationLevel` wrappers with exactly one representation each.
   A failing hero is skipped by `SnapshotCapturer` with a diagnostic and
   never stalls the roster; legacy snapshot fields reuse the verified read

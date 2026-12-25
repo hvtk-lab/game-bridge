@@ -76,9 +76,9 @@ internal static class NativeHeroBindings
     // resolves the displayed level toward the player (the list renders it
     // parenthesized next to the type text), the string overload returns
     // the representative score displayed as the row total, and the type
-    // resolver returns the displayed relation-type text for the player
-    // pair. The display text is localized; mapping it to contract
-    // vocabulary lives in NativeRelationCodes and omits on unknown text.
+    // resolver returns the localized progression label (diagnostics only —
+    // contract type inference uses numeric stage, representative score,
+    // metrics and normalized family roles in NativeRelationCodes).
     public static int PlayerRelationLevel(this HeroRecord hero) => hero.DDJGFAPIKFN();
     public static string DisplayedRelationType(this HeroRecord hero) => hero.DDADPOEFEJI();
 

@@ -317,12 +317,13 @@ public sealed class WireTests
     }
 
     [Theory]
-    [InlineData("Kindred", 8, RelationStage.GOOD_BROTHER, 6, RelationLevel.KINDRED)]
-    [InlineData("Lifebound", 9, RelationStage.BEST_BROTHER, 7, RelationLevel.LIFEBOUND)]
+    [InlineData(8, RelationStage.GOOD_BROTHER, 6, RelationLevel.KINDRED)]
+    [InlineData(9, RelationStage.BEST_BROTHER, 7, RelationLevel.LIFEBOUND)]
     public void MapsAdvancedLevelsOnlyForPlayerSwornObservations(
-        string label, int stageCode, RelationStage stage, int levelCode, RelationLevel expected)
+        int stageCode, RelationStage stage, int levelCode, RelationLevel expected)
     {
-        Assert.True(NativeRelationCodes.TryMapDisplayedType(label, out var type));
+        Assert.True(NativeRelationCodes.TryResolvePlayerType(
+            stageCode, 1800, new RelationMetrics(Favor: 1800), null, "player", out var type));
         Assert.Equal(HeroRelationType.SWORN_BOND, type);
         Assert.Equal(stage, NativeRelationCodes.MapStage(stageCode).Stage);
         Assert.Equal(expected, NativeRelationCodes.MapPlayerLevel(type, levelCode).Level);
@@ -345,43 +346,74 @@ public sealed class WireTests
     }
 
     [Theory]
-    [InlineData("STRANGER", HeroRelationType.STRANGER)]
-    [InlineData("stranger", HeroRelationType.STRANGER)]
-    [InlineData("My Sworn Brother", HeroRelationType.SWORN_BOND)]
-    [InlineData("My Wife", HeroRelationType.SPOUSE)]
-    [InlineData("My friend", HeroRelationType.FRIEND)]
-    [InlineData("Best Friend", HeroRelationType.FRIEND)]
-    [InlineData("Unacquainted", HeroRelationType.STRANGER)]
-    [InlineData("Good Friend", HeroRelationType.FRIEND)]
-    [InlineData("Confidant", HeroRelationType.FRIEND)]
-    [InlineData("Sworn", HeroRelationType.SWORN_BOND)]
-    [InlineData("Kindred", HeroRelationType.SWORN_BOND)]
-    [InlineData("Beloved", HeroRelationType.LOVER)]
-    [InlineData("Soulmate", HeroRelationType.SPOUSE)]
-    [InlineData("Devoted", HeroRelationType.SPOUSE)]
-    [InlineData("At Odds", HeroRelationType.HOSTILE)]
-    [InlineData("Grudge", HeroRelationType.HOSTILE)]
-    [InlineData("Antagonistic", HeroRelationType.HOSTILE)]
-    [InlineData("Bitter Enemies", HeroRelationType.HOSTILE)]
-    [InlineData("Mortal Enemies", HeroRelationType.HOSTILE)]
-    [InlineData("Blood Feud", HeroRelationType.HOSTILE)]
-    public void MapsDisplayedRelationTypes(string displayed, HeroRelationType expected)
+    [InlineData(0, 0, 0, 0, 0, 0, HeroRelationType.STRANGER)]
+    [InlineData(0, 0, -10, 5, 0, 0, HeroRelationType.STRANGER)]
+    [InlineData(0, -50, 0, 0, 0, 0, HeroRelationType.STRANGER)]
+    [InlineData(0, 0, 0, 1, 0, 0, HeroRelationType.ACQUAINTED)]
+    [InlineData(0, 10, -20, 30, 0, 0, HeroRelationType.ACQUAINTED)]
+    [InlineData(1, 100, 100, 0, 0, 0, HeroRelationType.FRIEND)]
+    [InlineData(2, 100, 100, 0, 0, 0, HeroRelationType.FRIEND)]
+    [InlineData(3, 300, 300, 0, 0, 0, HeroRelationType.FRIEND)]
+    [InlineData(4, 300, 300, 0, 0, 0, HeroRelationType.FRIEND)]
+    [InlineData(5, 600, 600, 0, 0, 0, HeroRelationType.FRIEND)]
+    [InlineData(6, 600, 600, 0, 0, 0, HeroRelationType.FRIEND)]
+    [InlineData(7, 1200, 700, 0, 0, 0, HeroRelationType.SWORN_BOND)]
+    [InlineData(8, 1600, 1000, 0, 0, 0, HeroRelationType.SWORN_BOND)]
+    [InlineData(9, 2500, 1800, 0, 0, 0, HeroRelationType.SWORN_BOND)]
+    [InlineData(10, 1000, 1000, 0, 0, 0, HeroRelationType.LOVER)]
+    [InlineData(11, 1500, 1500, 0, 0, 0, HeroRelationType.SPOUSE)]
+    [InlineData(12, 2000, 2000, 0, 0, 0, HeroRelationType.SPOUSE)]
+    [InlineData(13, 2500, 2500, 0, 0, 0, HeroRelationType.SPOUSE)]
+    [InlineData(14, 900, 900, 0, 0, 0, HeroRelationType.LOVER)]
+    [InlineData(0, -51, 500, 0, 0, 0, HeroRelationType.HOSTILE)]
+    [InlineData(7, -51, 500, 0, 0, 0, HeroRelationType.HOSTILE)]
+    [InlineData(11, -150, 0, 0, 0, 0, HeroRelationType.HOSTILE)]
+    [InlineData(15, -901, 0, 0, 0, 0, HeroRelationType.HOSTILE)]
+    public void ResolvesPlayerRelationTypesNumerically(
+        int stageCode, int representativeScore, int favor, int respect, int gratitude, int approval,
+        HeroRelationType expected)
     {
-        Assert.True(NativeRelationCodes.TryMapDisplayedType(displayed, out var type));
+        var metrics = new RelationMetrics(favor, respect, gratitude, approval);
+        Assert.True(NativeRelationCodes.TryResolvePlayerType(
+            stageCode, representativeScore, metrics, null, "player", out var type));
         Assert.Equal(expected, type);
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("My good friend")]
-    [InlineData("Relative")]
-    [InlineData("Kin")]
-    [InlineData("Life-Kin")]
-    [InlineData("Some localized label")]
-    public void RejectsUnmappedDisplayedRelationTypes(string displayed)
+    [InlineData(15, SpecialRelationType.FATHER, HeroRelationType.FATHER)]
+    [InlineData(16, SpecialRelationType.MOTHER, HeroRelationType.MOTHER)]
+    [InlineData(17, SpecialRelationType.CHILD, HeroRelationType.CHILDREN)]
+    [InlineData(15, SpecialRelationType.BROTHER, HeroRelationType.BROTHER)]
+    [InlineData(16, SpecialRelationType.SISTER, HeroRelationType.SISTER)]
+    public void ResolvesKinshipStagesFromSpecialRelations(
+        int stageCode, SpecialRelationType role, HeroRelationType expected)
     {
-        Assert.False(NativeRelationCodes.TryMapDisplayedType(displayed, out _));
+        var special = new Dictionary<string, SpecialRelationType> { ["player"] = role };
+        Assert.True(NativeRelationCodes.TryResolvePlayerType(
+            stageCode, 100, new RelationMetrics(), special, "player", out var type));
+        Assert.Equal(expected, type);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(18)]
+    [InlineData(99)]
+    public void RejectsUnknownPlayerStageCodes(int stageCode)
+    {
+        Assert.False(NativeRelationCodes.TryResolvePlayerType(
+            stageCode, 0, new RelationMetrics(), null, "player", out _));
+    }
+
+    [Fact]
+    public void RejectsKinshipStagesWithoutMatchingFamilyRole()
+    {
+        var metrics = new RelationMetrics();
+        Assert.False(NativeRelationCodes.TryResolvePlayerType(15, 0, metrics, null, "player", out _));
+        Assert.False(NativeRelationCodes.TryResolvePlayerType(
+            16, 0, metrics, new Dictionary<string, SpecialRelationType>(), "player", out _));
+        Assert.False(NativeRelationCodes.TryResolvePlayerType(
+            17, 0, metrics, new Dictionary<string, SpecialRelationType> { ["player"] = SpecialRelationType.SPOUSE },
+            "player", out _));
     }
 
     [Theory]
