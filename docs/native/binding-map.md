@@ -27,7 +27,7 @@ the code wins and this file gets fixed in the same PR.
 | `HeroRecord.RelationKind(other, ref score)` | method `AEGOGDEFHJD(otherId, ref score)` | Same native name, ref-score overload |
 | `HeroRecord.RelationStageProperty()` | property `EIFHBOLCBLH` | Read the native player progression stage |
 | `HeroRecord.Respect/Gratitude/Approval()` | fields `CKPOBNJJCOL`, `FFNKNEOPCEI`, `LEGJPLMMDKJ` | Player metrics |
-| `AddRespect/AddGratitude/AddApproval/AddFavor` | `DMKBMLDFPNF`, `DIDALFKPLKP`, `BNFCIGPNOKO`, `NNFFLLGBNGB(0f, delta, false)` | Native mutators |
+| `AddRespect/AddGratitude/AddApproval/AddFavor` | `DMKBMLDFPNF`, `DIDALFKPLKP`, `BNFCIGPNOKO`, `NNFFLLGBNGB(0f, delta, adjust)` | Native mutators (`HeroInterop.Apply` passes `adjust: true`; default overload stays `false`) |
 | `RespectCap/GratitudeCap/ApprovalCap` | `CPFAOBKGLLE`, `CPHPMAMKDME`, `CLOKFCKEGLD` | Positive profile limits from the three native getters |
 | `SocialEffectsPercent` | `EGEGPBDFLEL` | UI percentage, independent of the signed adjustment method |
 | `HasFavorCapBonus` | `NDCPPOJGCEL` | Profile branch checks flag at offset 0x21c |

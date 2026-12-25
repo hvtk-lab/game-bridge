@@ -16,11 +16,11 @@ effects from gameplay events.
 - Mutations never execute on the HTTP thread. Requests queue onto
   `DevToolsQueue` (Core, pure C#) and the world lifecycle coordinator applies
   them inside its game-frame hook, reading counters before and after.
-- Production metric commands are untouched: they keep passing `adjust=false`
-  to the native setters with production Favor compensation. Devtools probes
-  call only the requested non-zero native setters directly (no Favor
-  compensation) so cross-metric side effects of Respect/Gratitude/Approval
-  and `adjust=true` can be measured cleanly.
+- Both production metric commands and devtools probes invoke only the
+  requested non-zero native setters directly via `HeroInterop.ApplyDirect`
+  (no `residualFavor` compensation). Production commands pass `adjust=true`
+  so native scaling and stage checks run; devtools probes let the caller
+  choose `adjust=false` or `adjust=true` explicitly to compare behavior.
 - Timed-out probes (`504`) mark their queued request cancelled so the game
   thread skips it instead of applying a late mutation on a later frame.
 - The wire shapes live in `Hvtk.Bridge.Core/Wire/DevToolsWire.cs`, outside the
