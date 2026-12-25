@@ -174,31 +174,14 @@ internal sealed class HeroInterop
     public static RelationMetrics Read(HeroRecord npc, string playerId) =>
         new(npc.Favor(playerId), npc.Respect(), npc.Gratitude(), npc.Approval());
 
+    // DevTools probes on Steam build 27142855 confirmed the four native
+    // setters are independent (no cross-metric Favor side effect) and that
+    // adjust=true applies Social Effects scaling and runs the native stage
+    // check/banner. Production commands now pass adjust=true directly
+    // without the obsolete residualFavor compensation.
     public static void Apply(HeroRecord npc, string playerId, RelationMetrics delta) =>
-        Apply(npc, playerId, delta, adjust: false);
+        ApplyDirect(npc, delta, adjust: true);
 
-    // The native setters take an adjust flag the game itself passes both
-    // ways depending on the call site; it affects adjustment and the
-    // stage check. Production commands keep the historical false and
-    // compensate Favor when secondary counters move it.
-    public static void Apply(HeroRecord npc, string playerId, RelationMetrics delta, bool adjust)
-    {
-        var originalFavor = npc.Favor(playerId);
-        if (delta.Respect != 0)
-            npc.AddRespect(delta.Respect, adjust);
-        if (delta.Gratitude != 0)
-            npc.AddGratitude(delta.Gratitude, adjust);
-        if (delta.Approval != 0)
-            npc.AddApproval(delta.Approval, adjust);
-
-        var residualFavor = delta.Favor - (npc.Favor(playerId) - originalFavor);
-        if (residualFavor != 0)
-            npc.AddFavor(residualFavor, adjust);
-    }
-
-    // Devtools probe path: invoke only the requested non-zero native
-    // setters directly without Favor compensation so cross-metric side
-    // effects of Respect/Gratitude/Approval can be observed cleanly.
     public static void ApplyDirect(HeroRecord npc, RelationMetrics delta, bool adjust)
     {
         if (delta.Favor != 0)

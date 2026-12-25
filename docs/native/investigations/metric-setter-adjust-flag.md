@@ -55,15 +55,19 @@ through the DevTools Command Playground (`-p:DevTools=true`) on Steam build
 | `false` | `Favor +50` ×10 (`0→510`, `+51` each) | `0→510` | `0→0` | `0→1` | `Unacquainted→Acquainted` (stuck at `Acquainted(1)` despite `Total 510 > 300`) |
 | `true` | `Favor +50` ×6 (`0→354`, `+59` each) | `0→354` | `0→1` | `0→2` | `Unacquainted→Acquainted→Friend` (promoted on `295→354` with native banner) |
 
-## Implications & open questions
+## Implications & follow-up
 
-- **Production behavior stays `adjust=false` for now:** This investigation
-  documents the difference without altering production gameplay writes.
-- **Confirmed gap in current production metric commands:** Because
-  production passes `adjust=false`, server-driven metric gains can exceed
-  `300 / 700 / 1000` while leaving the NPC stuck at the prior stage until a
-  native interaction triggers `adjust=true`.
-- **Follow-up before switching production:** Verify whether switching
-  production metric commands to `adjust=true` interacts safely with the
-  sworn ceremony (`+100 Favor` server bonus vs native ceremony gain) and
-  negative metric adjustments.
+- **Production behavior updated (`adjust=true`, no `residualFavor`):** Based
+  on the evidence above, production `HeroInterop.Apply` now invokes
+  `ApplyDirect(npc, delta, adjust: true)` so native Social Effects scaling
+  and friendship stage checks/banners run instead of leaving NPCs stuck at
+  prior stages.
+- **Open follow-up (sworn ceremony bonus & stage):** On a subsequent test
+  with Ma Midi (`WJ10498`, baseline `Favor=472, stage=5`), accepting a
+  server `SWORN` proposal (which sent `AdjustRelationMetrics(+100)` with
+  `adjust=false` followed by `[1612805, 1916305, 1920205]`) ended at
+  `Favor=597` (`+125`) and remained `stage=5` (`Best Friend`) even after a
+  follow-up `Favor +1 (adjust=true)` probe. Trace Swift Bonds Quick Sworn
+  (`900005qk7mr`, same three event IDs) on the same baseline to isolate the
+  native ceremony's own favor bonus and `stage=7` writer before changing
+  server-side `SWORN_ACCEPT_FAVOR`.
