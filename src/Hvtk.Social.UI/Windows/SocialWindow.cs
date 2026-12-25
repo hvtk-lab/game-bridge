@@ -21,7 +21,6 @@ internal sealed class SocialWindow
     private readonly Func<CancellationToken, Task<PlayerCrushes>> readCrushes;
     private readonly Func<string, bool, CancellationToken, Task<PlayerCrushStatus>> setCrush;
     private readonly string[] playerCircleIds;
-    private readonly Func<string, RelationMetrics?> readNativeMetrics;
     private readonly Func<string, string?> findCityName;
     private readonly Func<BridgeConnectionState> readConnectionState;
     private readonly IReadOnlyDictionary<string, string> names;
@@ -64,7 +63,6 @@ internal sealed class SocialWindow
         Func<string?, string[]?, CancellationToken, Task<SocialJournal>> read,
         Func<CancellationToken, Task<PlayerCrushes>> readCrushes,
         Func<string, bool, CancellationToken, Task<PlayerCrushStatus>> setCrush,
-        Func<string, RelationMetrics?> readNativeMetrics,
         Func<string, string?> findCityName,
         Func<BridgeConnectionState> readConnectionState,
         SocialLanguage language,
@@ -83,7 +81,6 @@ internal sealed class SocialWindow
         this.read = read;
         this.readCrushes = readCrushes;
         this.setCrush = setCrush;
-        this.readNativeMetrics = readNativeMetrics;
         this.findCityName = findCityName;
         LoadCrushes();
         Show();
@@ -432,14 +429,12 @@ internal sealed class SocialWindow
             return;
         }
 
-        var metrics = selected.HeroId == playerId ? null : readNativeMetrics(selected.HeroId);
         content.text = LookupDetailFormatter.RenderDetail(
             selected,
             playerId,
             IsSelectedCrush(),
             data,
             status,
-            metrics,
             FindName,
             language.Relation,
             language.Text,
