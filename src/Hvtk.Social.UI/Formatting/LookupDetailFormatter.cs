@@ -17,7 +17,7 @@ internal static class LookupDetailFormatter
         for (var i = 0; i < relationships.Count; i++)
         {
             var rel = relationships[i];
-            if (rel.RelationType == HeroRelationType.STRANGER)
+            if (rel.SpecialRole == null && LevelOf(rel) == 0)
                 continue;
             if (!Involves(rel, selectedHeroId))
                 continue;
@@ -61,20 +61,20 @@ internal static class LookupDetailFormatter
 
     private static int LevelOf(SocialRelationship relationship) => relationship.RelationLevel switch
     {
-        "BLOOD_FEUD" => -6,
-        "MORTAL_ENEMIES" => -5,
-        "BITTER_ENEMIES" => -4,
-        "ANTAGONISTIC" => -3,
-        "GRUDGE" => -2,
-        "AT_ODDS" => -1,
-        "UNACQUAINTED" => 0,
-        "ACQUAINTED" => 1,
-        "FRIEND" => 2,
-        "GOOD_FRIEND" => 3,
-        "BEST_FRIEND" => 4,
-        "BONDED" => 5,
-        "KINDRED" => 6,
-        "LIFEBOUND" => 7,
+        RelationLevel.BLOOD_FEUD => -6,
+        RelationLevel.MORTAL_ENEMIES => -5,
+        RelationLevel.BITTER_ENEMIES => -4,
+        RelationLevel.ANTAGONISTIC => -3,
+        RelationLevel.GRUDGE => -2,
+        RelationLevel.AT_ODDS => -1,
+        RelationLevel.UNACQUAINTED => 0,
+        RelationLevel.ACQUAINTED => 1,
+        RelationLevel.FRIEND => 2,
+        RelationLevel.GOOD_FRIEND => 3,
+        RelationLevel.BEST_FRIEND => 4,
+        RelationLevel.BONDED => 5,
+        RelationLevel.KINDRED => 6,
+        RelationLevel.LIFEBOUND => 7,
         _ => PointsToLevel(TotalScore(relationship.Metrics)),
     };
 
@@ -82,13 +82,17 @@ internal static class LookupDetailFormatter
         SocialRelationship relationship,
         string selectedHeroId,
         Func<string, string?> findName,
-        Func<HeroRelationType, string> relationLabel,
+        Func<SpecialRelationType, string> roleLabel,
         Func<string, object[], string> text)
     {
         var partnerName = ResolvePartnerName(relationship, selectedHeroId, findName);
-        var relation = relationLabel(relationship.RelationType);
         var score = TotalScore(relationship.Metrics);
         var level = LevelOf(relationship);
+        var relation = relationship.SpecialRole is { } role
+            ? roleLabel(role)
+            : level < 0
+                ? text("HOSTILE", Array.Empty<object>())
+                : text($"level.{Math.Clamp(level, -6, 7)}", Array.Empty<object>());
         if (level < 0)
         {
             var tierName = text($"level.{Math.Clamp(level, -6, 7)}", Array.Empty<object>());
@@ -104,7 +108,7 @@ internal static class LookupDetailFormatter
         SocialJournal? data,
         string? status,
         Func<string, string?> findName,
-        Func<HeroRelationType, string> relationLabel,
+        Func<SpecialRelationType, string> roleLabel,
         Func<string, object[], string> text,
         Func<SocialEvent, string> eventLine)
     {
@@ -133,7 +137,7 @@ internal static class LookupDetailFormatter
                         npcConnections[i],
                         selected.HeroId,
                         findName,
-                        relationLabel,
+                        roleLabel,
                         text));
                 }
                 var remaining = npcConnections.Count - shown;

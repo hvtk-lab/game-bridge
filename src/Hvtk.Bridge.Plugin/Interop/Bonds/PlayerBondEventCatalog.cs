@@ -41,29 +41,32 @@ public static class PlayerBondEventCatalog
         "1888805", "1897805", "1901005",
     };
 
-    public static HeroRelationType Normalize(HeroRelationType relationType) =>
-        relationType == HeroRelationType.SWORN_BOND ? HeroRelationType.SWORN_SIBLING : relationType;
-
     // Native stage enum (NICEEFBKNMH) member set on the NPC hero when a
-    // player bond is persisted directly, mirroring the clean native
-    // controls (wife stage = Couple). Null keeps the current stage.
-    public static string? StageNameFor(HeroRelationType relationType) =>
-        Normalize(relationType) switch
+    // player bond is persisted directly, mirroring the clean native controls:
+    // SWORN_BOND -> Brother (7), BELOVED -> GirlFriend (10),
+    // SPOUSE -> Couple (11), LOVER -> Lover (14).
+    public static string? StageNameFor(BondType relation) =>
+        relation switch
         {
-            HeroRelationType.SWORN_SIBLING => "Brother",
-            HeroRelationType.SPOUSE => "Couple",
-            HeroRelationType.LOVER => "Lover",
+            BondType.SWORN_BOND => "Brother",
+            BondType.BELOVED => "GirlFriend",
+            BondType.SPOUSE => "Couple",
+            BondType.LOVER => "Lover",
             _ => null,
         };
 
+    // BELOVED always routes to unmarried confession (1172008 / GirlFriend).
+    // LOVER keeps the npcHasSpouse split while server confession still emits
+    // LOVER for both paths (until Slice 3C separates unmarried BELOVED).
     public static IReadOnlyList<string> SelectEventIds(
-        HeroRelationType relationType,
+        BondType relation,
         bool npcHasSpouse) =>
-        Normalize(relationType) switch
+        relation switch
         {
-            HeroRelationType.SWORN_SIBLING => SwornEventIds,
-            HeroRelationType.LOVER => npcHasSpouse ? ConfessMarriedEventIds : ConfessUnmarriedEventIds,
-            HeroRelationType.SPOUSE => MarryMissionEventIds,
+            BondType.SWORN_BOND => SwornEventIds,
+            BondType.BELOVED => ConfessUnmarriedEventIds,
+            BondType.LOVER => npcHasSpouse ? ConfessMarriedEventIds : ConfessUnmarriedEventIds,
+            BondType.SPOUSE => MarryMissionEventIds,
             _ => Array.Empty<string>(),
         };
 }

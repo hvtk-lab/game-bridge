@@ -18,9 +18,9 @@ internal static class PlayerRomanceBondInterop
 {
     private const int WeddingTimeoutDays = 30;
 
-    private sealed record Attempt(string OptionId, HeroRelationType Relation);
+    private sealed record Attempt(string OptionId, BondType Relation);
 
-    private sealed record Ceremony(string CommandId, string NpcId, HeroRelationType Relation, int StartDay,
+    private sealed record Ceremony(string CommandId, string NpcId, BondType Relation, int StartDay,
         NativeOptionTable Options, NativeOption Option)
     {
         public bool WeddingDispatched { get; set; }
@@ -52,7 +52,7 @@ internal static class PlayerRomanceBondInterop
         }
     }
 
-    public static bool Apply(string commandId, string npcId, HeroRelationType relationType,
+    public static bool Apply(string commandId, string npcId, BondType relation,
         bool npcHasSpouse, int gameDay,
         Func<bool> hasNativeBond, Action<string>? log)
     {
@@ -63,16 +63,16 @@ internal static class PlayerRomanceBondInterop
 
             if (!hasNativeBond())
             {
-                if (relationType == HeroRelationType.SPOUSE && gameDay - ceremony.StartDay < WeddingTimeoutDays
+                if (relation == BondType.SPOUSE && gameDay - ceremony.StartDay < WeddingTimeoutDays
                     && HasWeddingParticipant(ceremony.NpcId))
                     return false;
 
                 Reset();
-                throw new InvalidOperationException($"Native {relationType} outcome was not observed for {npcId}.");
+                throw new InvalidOperationException($"Native {relation} outcome was not observed for {npcId}.");
             }
 
             Reset();
-            log?.Invoke($"Native {relationType} outcome verified for {npcId} ({commandId}).");
+            log?.Invoke($"Native {relation} outcome verified for {npcId} ({commandId}).");
             return true;
         }
 
@@ -89,14 +89,14 @@ internal static class PlayerRomanceBondInterop
             return false;
 
         var events = new List<NativeGameEvent>();
-        foreach (var id in PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse))
+        foreach (var id in PlayerBondEventCatalog.SelectEventIds(relation, npcHasSpouse))
         {
             if (!table.TryGetValue(id, out var outcome) || outcome == null)
                 throw new InvalidOperationException($"Vanilla romance GameEvent '{id}' was not found.");
             events.Add(outcome);
         }
 
-        if (relationType == HeroRelationType.SPOUSE && HasWeddingParticipant())
+        if (relation == BondType.SPOUSE && HasWeddingParticipant())
             throw new InvalidOperationException("A native wedding already has a participant.");
 
         // Option resolves the source key through the interaction-option table.
@@ -107,20 +107,20 @@ internal static class PlayerRomanceBondInterop
         participants.Add(npcId);
         var option = CreateOption(optionId, participants);
         options.Add(optionId, option);
-        pending = new Ceremony(commandId, npcId, relationType, gameDay, options, option);
+        pending = new Ceremony(commandId, npcId, relation, gameDay, options, option);
 
         try
         {
-            active = new Attempt(optionId, relationType);
+            active = new Attempt(optionId, relation);
             var resolved = NativeConversationBindings.ResolveParticipants(NativeEventKind.Option, optionId, true);
             if (resolved == null || resolved.Count != 1 || resolved[0] != npcId)
-                throw new InvalidOperationException($"Native {relationType} participant was not resolved to {npcId}.");
+                throw new InvalidOperationException($"Native {relation} participant was not resolved to {npcId}.");
 
             foreach (var outcome in events)
                 outcome.QueueOutcome(NativeEventKind.Option, optionId);
 
             var ids = string.Join(", ", events.Select(outcome => $"{outcome.EventId()}/{outcome.ActionKind()}"));
-            log?.Invoke($"Native {relationType} participant resolved to {resolved[0]} and queued [{ids}] ({commandId}).");
+            log?.Invoke($"Native {relation} participant resolved to {resolved[0]} and queued [{ids}] ({commandId}).");
         }
         catch
         {
@@ -155,7 +155,7 @@ internal static class PlayerRomanceBondInterop
 
     private static void ResolvedParticipants(NativeConversation __0, ref NativeParticipants? __result)
     {
-        if (active?.Relation == HeroRelationType.SPOUSE &&
+        if (active?.Relation == BondType.SPOUSE &&
             __0?.ConversationId() == PlayerBondEventCatalog.WeddingConversationId)
             __result = BindWeddingParticipant(__0, __result);
     }
@@ -163,7 +163,7 @@ internal static class PlayerRomanceBondInterop
     private static void ResolveOpeningReply(ConversationCtrl __instance, bool __0, ref HeroRecord? __result)
     {
         // Only the opening reply uses the interaction partner in the wedding script.
-        if (!__0 && pending is { Relation: HeroRelationType.SPOUSE, WeddingDispatched: true } ceremony &&
+        if (!__0 && pending is { Relation: BondType.SPOUSE, WeddingDispatched: true } ceremony &&
             __instance.m_conversationID == PlayerBondEventCatalog.WeddingConversationId &&
             __instance.CurrentLine() is { } line && line.SpeakerRole() == 1 && line.SpeakerIndex() == 0)
             __result = WorldInterop.FindHero(ceremony.NpcId) ?? __result;
@@ -172,7 +172,7 @@ internal static class PlayerRomanceBondInterop
     private static bool IsTracked(NativeGameEvent? evt) =>
         active is { } attempt && evt != null &&
         (evt.SourceId() == attempt.OptionId ||
-         attempt.Relation == HeroRelationType.SPOUSE &&
+         attempt.Relation == BondType.SPOUSE &&
          (evt.SourceKind() == NativeEventKind.Mission &&
           PlayerBondEventCatalog.RomanceMissionIds.Contains(evt.SourceId()) ||
           evt.SourceKind() == NativeEventKind.Dialog &&
@@ -193,7 +193,7 @@ internal static class PlayerRomanceBondInterop
 
     private static void ObserveDispatch(NativeGameEvent evt)
     {
-        if (pending is { Relation: HeroRelationType.SPOUSE } ceremony &&
+        if (pending is { Relation: BondType.SPOUSE } ceremony &&
             evt.SourceKind() == NativeEventKind.Option && evt.SourceId() == ceremony.Option.OptionId() &&
             evt.ActionKind() == NativeEventAction.UpdateMissionState &&
             evt.TargetMissionId() == PlayerBondEventCatalog.WeddingHoldMissionId && evt.TargetMissionState() == 2)
@@ -202,7 +202,7 @@ internal static class PlayerRomanceBondInterop
 
     private static string? BindConfessionTarget(NativeGameEvent evt, string? resolvedNpc)
     {
-        if (pending is { Relation: HeroRelationType.LOVER } ceremony &&
+        if (pending is { Relation: BondType.BELOVED or BondType.LOVER } ceremony &&
             evt.SourceKind() == NativeEventKind.Option && evt.SourceId() == ceremony.Option.OptionId() &&
             evt.ActionKind() == NativeEventAction.RelationUp &&
             (PlayerBondEventCatalog.ConfessUnmarriedEventIds.Contains(evt.EventId()) ||

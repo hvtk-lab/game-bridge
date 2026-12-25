@@ -35,7 +35,7 @@ internal sealed record HookHealthSummary(
 }
 
 internal sealed record BondBindingHealth(
-    HeroRelationType RelationType,
+    string BindingName,
     DiscoveryMode Mode,
     string? StateProperty,
     string? StateType,

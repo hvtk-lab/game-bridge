@@ -20,15 +20,15 @@ public sealed class LookupDetailFormatterTests
     private static Func<string, object[], string> TextFrom(IReadOnlyDictionary<string, string> catalog, CultureInfo culture) =>
         (key, args) => string.Format(culture, catalog[key], args);
 
-    private static Func<HeroRelationType, string> RelationFrom(IReadOnlyDictionary<string, string> catalog) =>
-        type =>
+    private static Func<SpecialRelationType, string> RoleFrom(IReadOnlyDictionary<string, string> catalog) =>
+        role =>
         {
-            var key = type == HeroRelationType.CHILD ? nameof(HeroRelationType.PARENT) : type.ToString();
+            var key = JournalEventFormatter.RelationKey(role);
             return catalog.GetValueOrDefault(key, key);
         };
 
     [Fact]
-    public void FilterAndResolvePartnerNamesExcludePlayerAndStrangerDefensively()
+    public void FilterAndResolvePartnerNamesExcludePlayerAndUnacquaintedDefensively()
     {
         var selected = "hero_diaochan";
         var relationships = new[]
@@ -36,28 +36,28 @@ public sealed class LookupDetailFormatterTests
             new SocialRelationship(
                 new HeroRef(PlayerId, "Cao Cao"),
                 new HeroRef(selected, "Diao Chan"),
-                HeroRelationType.ACQUAINTANCE,
-                new RelationMetrics(Favor: 120)),
+                new RelationMetrics(Favor: 120),
+                RelationLevel: RelationLevel.ACQUAINTED),
             new SocialRelationship(
                 new HeroRef(selected, "Diao Chan"),
                 new HeroRef("hero_lubu", ""),
-                HeroRelationType.SPOUSE,
-                new RelationMetrics(Favor: 400, Respect: 300, Gratitude: 100, Approval: 100)),
+                new RelationMetrics(Favor: 400, Respect: 300, Gratitude: 100, Approval: 100),
+                SpecialRole: SpecialRelationType.SPOUSE),
             new SocialRelationship(
                 new HeroRef("hero_wangyun", "Wang Yun Fallback"),
                 new HeroRef(selected, "Diao Chan"),
-                HeroRelationType.PARENT,
-                new RelationMetrics(Favor: 300, Respect: 200)),
+                new RelationMetrics(Favor: 300, Respect: 200),
+                SpecialRole: SpecialRelationType.FATHER),
             new SocialRelationship(
                 new HeroRef("hero_stranger", "Stranger"),
                 new HeroRef(selected, "Diao Chan"),
-                HeroRelationType.STRANGER,
-                new RelationMetrics(Favor: 10)),
+                new RelationMetrics(Favor: 10),
+                RelationLevel: RelationLevel.UNACQUAINTED),
             new SocialRelationship(
                 new HeroRef("hero_unknown_name", ""),
                 new HeroRef(selected, "Diao Chan"),
-                HeroRelationType.FRIEND,
-                new RelationMetrics(Favor: 350)),
+                new RelationMetrics(Favor: 350),
+                RelationLevel: RelationLevel.FRIEND),
         };
 
         var npcConnections = LookupDetailFormatter.FilterNpcConnections(relationships, PlayerId, selected);
@@ -79,7 +79,7 @@ public sealed class LookupDetailFormatterTests
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
-        var relation = RelationFrom(catalog);
+        var role = RoleFrom(catalog);
         var selected = new HeroRef("hero_diaochan", "Diao Chan");
         var journal = new SocialJournal
         {
@@ -89,18 +89,18 @@ public sealed class LookupDetailFormatterTests
                 new SocialRelationship(
                     new HeroRef(PlayerId, "Cao Cao"),
                     new HeroRef("hero_diaochan", "Diao Chan"),
-                    HeroRelationType.FRIEND,
-                    new RelationMetrics(Favor: 350)),
+                    new RelationMetrics(Favor: 350),
+                    RelationLevel: RelationLevel.FRIEND),
                 new SocialRelationship(
                     new HeroRef("hero_diaochan", "Diao Chan"),
                     new HeroRef("hero_lubu", "Lu Bu"),
-                    HeroRelationType.SPOUSE,
-                    new RelationMetrics(Favor: 400, Respect: 300, Gratitude: 100, Approval: 100)),
+                    new RelationMetrics(Favor: 400, Respect: 300, Gratitude: 100, Approval: 100),
+                    SpecialRole: SpecialRelationType.SPOUSE),
                 new SocialRelationship(
                     new HeroRef("hero_diaochan", "Diao Chan"),
                     new HeroRef("hero_guanyu", "Guan Yu"),
-                    HeroRelationType.FRIEND,
-                    new RelationMetrics(Favor: 200, Respect: 150)),
+                    new RelationMetrics(Favor: 200, Respect: 150),
+                    RelationLevel: RelationLevel.FRIEND),
             },
             RecentEvents = new[]
             {
@@ -116,7 +116,7 @@ public sealed class LookupDetailFormatterTests
             journal,
             status: null,
             _ => null,
-            relation,
+            role,
             text,
             e => $"{e.Date.Month:00}/{e.Date.Day:00}/{e.Date.Year} · {e.Description}");
 
@@ -133,7 +133,7 @@ public sealed class LookupDetailFormatterTests
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
-        var relation = RelationFrom(catalog);
+        var role = RoleFrom(catalog);
 
         var selfRendered = LookupDetailFormatter.RenderDetail(
             new HeroRef(PlayerId, "Cao Cao"),
@@ -142,7 +142,7 @@ public sealed class LookupDetailFormatterTests
             new SocialJournal(),
             status: null,
             _ => null,
-            relation,
+            role,
             text,
             e => e.Description);
 
@@ -155,8 +155,8 @@ public sealed class LookupDetailFormatterTests
             .Select(i => new SocialRelationship(
                 new HeroRef("hero_diaochan", "Diao Chan"),
                 new HeroRef($"npc_{i}", $"Officer {i}"),
-                HeroRelationType.FRIEND,
-                new RelationMetrics(Favor: 300 + i)))
+                new RelationMetrics(Favor: 300 + i),
+                RelationLevel: RelationLevel.FRIEND))
             .ToArray();
 
         var cappedRendered = LookupDetailFormatter.RenderDetail(
@@ -166,7 +166,7 @@ public sealed class LookupDetailFormatterTests
             new SocialJournal { Relationships = manyConnections },
             status: null,
             _ => null,
-            relation,
+            role,
             text,
             e => e.Description);
 
@@ -180,7 +180,7 @@ public sealed class LookupDetailFormatterTests
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
-        var relation = RelationFrom(catalog);
+        var role = RoleFrom(catalog);
 
         var loadingRendered = LookupDetailFormatter.RenderDetail(
             new HeroRef("hero_diaochan", "Diao Chan"),
@@ -189,7 +189,7 @@ public sealed class LookupDetailFormatterTests
             data: null,
             status: catalog["loading"],
             _ => null,
-            relation,
+            role,
             text,
             e => e.Description);
 
@@ -211,7 +211,7 @@ public sealed class LookupDetailFormatterTests
 
             var culture = CultureInfo.GetCultureInfo(code);
             var text = TextFrom(catalog, culture);
-            var relation = RelationFrom(catalog);
+            var role = RoleFrom(catalog);
 
             var rendered = LookupDetailFormatter.RenderDetail(
                 new HeroRef("hero_diaochan", "Diao Chan"),
@@ -223,20 +223,20 @@ public sealed class LookupDetailFormatterTests
                         .Select(i => new SocialRelationship(
                             new HeroRef("hero_diaochan", "Diao Chan"),
                             new HeroRef($"npc_{i}", $"NPC {i}"),
-                            HeroRelationType.FRIEND,
-                            new RelationMetrics(Favor: 300)))
+                            new RelationMetrics(Favor: 300),
+                            RelationLevel: RelationLevel.FRIEND))
                         .ToArray(),
                 },
                 status: null,
                 _ => null,
-                relation,
+                role,
                 text,
                 e => e.Description);
 
             Assert.DoesNotContain(catalog["lookup.withPlayer"], rendered);
             Assert.Contains(catalog["lookup.npcConnections"], rendered);
             Assert.Contains(string.Format(culture, catalog["lookup.moreNpcConnections"], 1), rendered);
-            Assert.False(string.IsNullOrWhiteSpace(relation(HeroRelationType.HOSTILE)));
+            Assert.False(string.IsNullOrWhiteSpace(role(SpecialRelationType.BELOVED)));
 
             var hostileRendered = LookupDetailFormatter.RenderDetail(
                 new HeroRef("hero_caocao_npc", "Cao Cao"),
@@ -249,20 +249,18 @@ public sealed class LookupDetailFormatterTests
                         new SocialRelationship(
                             new HeroRef("hero_caocao_npc", "Cao Cao"),
                             new HeroRef("hero_dongzhuo", "Dong Zhuo"),
-                            HeroRelationType.HOSTILE,
                             new RelationMetrics(Favor: -310),
-                            RelationLevel: "ANTAGONISTIC"),
+                            RelationLevel: RelationLevel.ANTAGONISTIC),
                         new SocialRelationship(
                             new HeroRef("hero_caocao_npc", "Cao Cao"),
                             new HeroRef("hero_huangzu", "Huang Zu"),
-                            HeroRelationType.HOSTILE,
                             new RelationMetrics(Favor: -950),
-                            RelationLevel: "BLOOD_FEUD"),
+                            RelationLevel: RelationLevel.BLOOD_FEUD),
                     },
                 },
                 status: null,
                 _ => null,
-                relation,
+                role,
                 text,
                 e => e.Description);
             Assert.Contains(catalog["HOSTILE"], hostileRendered);
@@ -275,27 +273,26 @@ public sealed class LookupDetailFormatterTests
     }
 
     [Theory]
-    [InlineData("BITTER_ENEMIES", -4, "Bitter Enemies")]
-    [InlineData("MORTAL_ENEMIES", -5, "Mortal Enemies")]
-    [InlineData("BLOOD_FEUD", -6, "Blood Feud")]
+    [InlineData(RelationLevel.BITTER_ENEMIES, -4, "Bitter Enemies")]
+    [InlineData(RelationLevel.MORTAL_ENEMIES, -5, "Mortal Enemies")]
+    [InlineData(RelationLevel.BLOOD_FEUD, -6, "Blood Feud")]
     public void FormatNpcConnectionLineUsesExtendedNegativeLevelsWithoutClamping(
-        string relationLevel, int expectedTier, string expectedLabel)
+        RelationLevel relationLevel, int expectedTier, string expectedLabel)
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
-        var relation = RelationFrom(catalog);
+        var role = RoleFrom(catalog);
         var target = new HeroRef("hero_target", "Huang Zu");
 
         var npcLine = LookupDetailFormatter.FormatNpcConnectionLine(
             new SocialRelationship(
                 target,
                 new HeroRef("hero_sunce", "Sun Ce"),
-                HeroRelationType.HOSTILE,
                 new RelationMetrics(Favor: -950),
                 RelationLevel: relationLevel),
             target.HeroId,
             _ => null,
-            relation,
+            role,
             text);
         Assert.Contains($"{expectedLabel} ({expectedTier})", npcLine);
     }
@@ -327,7 +324,7 @@ public sealed class LookupDetailFormatterTests
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
-        var relation = RelationFrom(catalog);
+        var role = RoleFrom(catalog);
 
         var caoCao = new HeroRef("hero_caocao_npc", "Cao Cao");
         var caoJournal = new SocialJournal
@@ -337,21 +334,18 @@ public sealed class LookupDetailFormatterTests
                 new SocialRelationship(
                     new HeroRef(PlayerId, "Player"),
                     caoCao,
-                    HeroRelationType.HOSTILE,
                     new RelationMetrics(Favor: -193),
-                    RelationLevel: "GRUDGE"),
+                    RelationLevel: RelationLevel.GRUDGE),
                 new SocialRelationship(
                     caoCao,
                     new HeroRef("hero_dongzhuo", "Dong Zhuo"),
-                    HeroRelationType.HOSTILE,
                     new RelationMetrics(Favor: -310),
-                    RelationLevel: "ANTAGONISTIC"),
+                    RelationLevel: RelationLevel.ANTAGONISTIC),
                 new SocialRelationship(
                     caoCao,
                     new HeroRef("hero_xiahoudun", "Xiahou Dun"),
-                    HeroRelationType.STRANGER,
-                    new RelationMetrics(Favor: -40),
-                    RelationLevel: "AT_ODDS"),
+                    new RelationMetrics(Favor: 0),
+                    RelationLevel: RelationLevel.UNACQUAINTED),
             },
         };
 
@@ -362,7 +356,7 @@ public sealed class LookupDetailFormatterTests
             caoJournal,
             status: null,
             _ => null,
-            relation,
+            role,
             text,
             e => e.Description);
 

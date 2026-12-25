@@ -98,13 +98,13 @@ internal sealed class SocialDiagnostics
     }
 
     public void ObservePlayer(HeroRecord hero, string owner, string player, string? label,
-        HeroRelationType? mapped, HeroRelationType legacy,
+        bool stageKnown,
         IReadOnlyDictionary<string, SpecialRelationType>? special)
     {
         if (log == null && trace == null)
             return;
         var text = (label ?? "<null>").Replace('\r', ' ').Replace('\n', ' ').Trim();
-        var sample = samples.Record(text, mapped.HasValue) || watch.Contains(owner);
+        var sample = samples.Record(text, stageKnown) || watch.Contains(owner);
         if (!sample && trace == null)
             return;
         var role = special == null ? "unavailable" :
@@ -115,7 +115,7 @@ internal sealed class SocialDiagnostics
             return $"{hero.RelationKind(player, ref score)} kindScore={score}";
         });
         var observation =
-            $"label='{text}' mapped={mapped?.ToString() ?? "unmapped"} legacyBridgeType={legacy} special={role} " +
+            $"label='{text}' stageKnown={stageKnown} special={role} " +
             $"kind={kind} stage={Probe(() => hero.RelationStageCode())} level={Probe(() => hero.PlayerRelationLevel())} " +
             $"repr={Probe(() => hero.RepresentativeScore(player))} metrics={Probe(() => HeroInterop.Read(hero, player))}";
         trace?.Record($"{owner}/player/{player}", observation);

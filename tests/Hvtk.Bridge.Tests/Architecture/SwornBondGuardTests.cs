@@ -32,7 +32,7 @@ public class SwornBondGuardTests
         Assert.Contains("IsNativePlayerLover(string id)", hero, StringComparison.Ordinal);
         Assert.Contains("IsNativePlayerSpouse(npcId)", world, StringComparison.Ordinal);
         Assert.Contains("IsNativePlayerLover(npcId)", world, StringComparison.Ordinal);
-        Assert.Contains("Blocked SWORN_SIBLING for", world, StringComparison.Ordinal);
+        Assert.Contains("Blocked SWORN_BOND for", world, StringComparison.Ordinal);
     }
 
     [Fact]

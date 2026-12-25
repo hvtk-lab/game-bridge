@@ -4,7 +4,6 @@ using Hvtk.Bridge.Game.Interop.Runtime;
 
 using HeroRecord = COAEICEFHJA;
 using HeroKind = GCGMAMKECGM;
-using NativeRelationKind = NOEGKGAGHIA;
 using GameEventKind = ICOAFCDEMMP;
 
 namespace Hvtk.Bridge.Game.Interop.World;
@@ -23,11 +22,9 @@ internal sealed class HeroInterop
     public static string? Faction(HeroRecord hero) =>
         EmptyAsNull(hero.State()?.StateFactionId()) ?? EmptyAsNull(hero.PrimaryFactionId()) ?? EmptyAsNull(hero.SecondaryFactionId());
 
-    public static bool IsInPlayerCircle(HeroSnapshot hero, string? playerFaction) =>
+    public static bool IsInPlayerCircle(HeroSnapshot hero, string? playerFaction, string playerId) =>
         (playerFaction != null && hero.FactionId == playerFaction) ||
-        hero.PlayerRelation is HeroRelationType.SPOUSE or HeroRelationType.LOVER or HeroRelationType.SWORN_BOND
-            or HeroRelationType.FATHER or HeroRelationType.MOTHER or HeroRelationType.CHILDREN
-            or HeroRelationType.BROTHER or HeroRelationType.SISTER ||
+        hero.NativeSocial?.SpecialRelations?.ContainsKey(playerId) == true ||
         Condition(hero.HeroId, "4/家将/3/0/0/") || Condition(hero.HeroId, "4/配偶之外的亲属/3/0/0/");
 
     public string Name(HeroRecord hero) =>
@@ -49,23 +46,6 @@ internal sealed class HeroInterop
             return null;
 
         var baseline = metadata.Heroes.GetValueOrDefault(id);
-        var relations = bonds.Read(hero, baseline);
-        var playerRelation = relations.GetValueOrDefault(playerId, HeroRelationType.STRANGER);
-        if (id != playerId)
-        {
-            if (IsNativePlayerSpouse(id))
-                playerRelation = HeroRelationType.SPOUSE;
-            else if (Condition(id, "4/义兄弟/3/0/0/") ||
-                (playerRelation != HeroRelationType.SPOUSE && IsNativePlayerBrother(hero, playerId)))
-                playerRelation = HeroRelationType.SWORN_BOND;
-            else if (IsNativePlayerLover(id))
-                playerRelation = HeroRelationType.LOVER;
-            else if (playerRelation == HeroRelationType.STRANGER && hero.IsHostileTo(playerId))
-                playerRelation = HeroRelationType.HOSTILE;
-            if (playerRelation != HeroRelationType.STRANGER)
-                relations[playerId] = playerRelation;
-        }
-
         var city = EmptyAsNull(hero.CurrentCityId()) ?? EmptyAsNull(hero.State()?.StateCityId());
         var traits = new List<string>();
         var nativeTraits = hero.Traits();
@@ -73,7 +53,7 @@ internal sealed class HeroInterop
             for (var i = 0; i < nativeTraits.Count; i++)
                 if (nativeTraits[i] is { } trait)
                     traits.Add(trait.TraitKindName());
-        var nativeSocial = bonds.CaptureSocial(hero, baseline, playerId, playerRelation,
+        var nativeSocial = bonds.CaptureSocial(hero, baseline, playerId,
             nativeTraits == null ? null : traits);
         var playerMetrics = LegacyPlayerMetrics.Resolve(id, playerId, nativeSocial, hero, Read);
         var birth = BirthYear(hero);
@@ -85,14 +65,12 @@ internal sealed class HeroInterop
             CityId = city,
             ProvinceId = city == null ? null : metadata.Provinces.GetValueOrDefault(city),
             NativePlayerMetrics = playerMetrics,
-            PlayerRelation = playerRelation,
             Gender = baseline?.Gender ?? (Condition(id, "3/NPC性别/=/女/3/0/0/") ? HeroGender.FEMALE : HeroGender.UNKNOWN),
             Age = birth.HasValue ? Math.Max(0, hero.Age(false)) : null,
             Traits = traits,
             Stats = baseline?.Stats ?? new HeroStats(Leadership: Math.Max(0, hero.Leadership())),
             IsCivil = hero.Kind() == HeroKind.Adviser || baseline?.IsCivil == true,
             Merit = Math.Max(0, hero.Merit(false)),
-            NativeRelations = relations,
             HistoricalAffinity = baseline?.HistoricalAffinity ?? new Dictionary<string, int>(),
             NativeSocial = nativeSocial,
         };
@@ -109,8 +87,6 @@ internal sealed class HeroInterop
         var referenced = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var hero in heroes)
         {
-            foreach (var partner in hero.NativeRelations.Keys)
-                referenced.Add(partner);
             if (hero.NativeSocial is { } social)
             {
                 if (social.OutgoingLevels != null)
@@ -134,27 +110,11 @@ internal sealed class HeroInterop
         return names;
     }
 
-    // Legacy fields stay for older consumers only. Prefer the verified
-    // atomic read; the fallback read fills the legacy field alone and its
-    // zeros on failure must never be mistaken for an observation (the
-    // omitted/wire playerRelationship is the failure signal).
     internal static bool IsNativePlayerSpouse(string id) =>
         Condition(id, "4/正室/3/0/0/") || Condition(id, "4/侧室/3/0/0/");
 
     internal static bool IsNativePlayerLover(string id) =>
         Condition(id, "4/恋人/3/0/0/") || Condition(id, "4/情人/3/0/0/");
-
-    private static bool IsNativePlayerBrother(HeroRecord hero, string playerId)
-    {
-        var value = 0;
-        if (hero.RelationKind(playerId, ref value) == NativeRelationKind.Brothership)
-            return true;
-
-        var player = WorldInterop.Player?.Native;
-        value = 0;
-        return player?.NativeId() == playerId &&
-            player.RelationKind(hero.NativeId(), ref value) == NativeRelationKind.Brothership;
-    }
 
     internal int? BirthYear(HeroRecord hero)
     {
