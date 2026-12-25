@@ -464,9 +464,16 @@ internal sealed class BondInterop
 
     public Dictionary<string, HeroRelationType> Read(HeroRecord hero, HeroMetadata? baseline)
     {
-        var relations = baseline == null
-            ? new Dictionary<string, HeroRelationType>(StringComparer.Ordinal)
-            : new Dictionary<string, HeroRelationType>(baseline.Relations, StringComparer.Ordinal);
+        var relations = new Dictionary<string, HeroRelationType>(StringComparer.Ordinal);
+        if (baseline != null)
+        {
+            // Keep static baseline kinship, but read SPOUSE/LOVER exclusively from
+            // runtime storage so deceased historical spouses (e.g. Sun Jian WJ10038)
+            // never block romance proposals.
+            foreach (var entry in baseline.Relations)
+                if (entry.Value is not (HeroRelationType.SPOUSE or HeroRelationType.LOVER))
+                    relations[entry.Key] = entry.Value;
+        }
         Add(sworn, HeroRelationType.SWORN_BOND);
         AddSpouses();
         AddHostileLevels();
