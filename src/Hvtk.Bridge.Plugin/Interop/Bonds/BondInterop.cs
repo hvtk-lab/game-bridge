@@ -470,7 +470,7 @@ internal sealed class BondInterop
     {
         var ownerId = hero.NativeId();
         var outgoingLevels = CaptureOutgoingLevels(hero, ownerId);
-        var specialRelations = CaptureSpecialRelations(hero, baseline, ownerId);
+        var specialRelations = CaptureSpecialRelations(hero, baseline, ownerId, playerId);
         diagnostics.ObserveStorage(hero, ownerId, specialRelations);
         diagnostics.ObserveProfile(hero, ownerId, playerId, traits);
         var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId, specialRelations);
@@ -492,20 +492,69 @@ internal sealed class BondInterop
     private IReadOnlyDictionary<string, SpecialRelationType>? CaptureSpecialRelations(
         HeroRecord hero,
         HeroMetadata? baseline,
-        string ownerId)
+        string ownerId,
+        string playerId)
     {
+        var romanticBonds = CaptureDictIds(() => hero.State()?.SpouseBonds());
+        var spouses = CaptureSpouseIds(hero);
+        var belovedPartners = CaptureBelovedPartners(hero, ownerId, playerId, romanticBonds, spouses);
         var inputs = new SpecialRelationsNormalizer.Inputs(
             ownerId,
             baseline?.FamilyRoles,
             CaptureDictIds(() => hero.State()?.SwornBonds()),
-            CaptureDictIds(() => hero.State()?.SpouseBonds()),
-            CaptureSpouseIds(hero));
+            romanticBonds,
+            spouses,
+            belovedPartners);
         if (SpecialRelationsNormalizer.TryNormalize(inputs, out var resolved, out var issues))
             return resolved;
         foreach (var diagnostic in issues)
             diagnostics.Warn(
                 "BondInterop.CaptureSocial specialRelations omitted: " + diagnostic + ".");
         return null;
+    }
+
+    private static IReadOnlySet<string>? CaptureBelovedPartners(
+        HeroRecord hero,
+        string ownerId,
+        string playerId,
+        IReadOnlySet<string>? romanticBonds,
+        IReadOnlySet<string>? spouses)
+    {
+        if (romanticBonds == null || romanticBonds.Count == 0)
+            return null;
+        HashSet<string>? beloved = null;
+        if (ownerId != playerId)
+        {
+            if (romanticBonds.Contains(playerId) &&
+                spouses?.Contains(playerId) != true &&
+                IsGirlfriendStage(hero))
+            {
+                beloved = new HashSet<string>(StringComparer.Ordinal) { playerId };
+            }
+            return beloved;
+        }
+
+        foreach (var partnerId in romanticBonds)
+        {
+            if (partnerId == ownerId || spouses?.Contains(partnerId) == true)
+                continue;
+            var partner = WorldInterop.FindHero(partnerId);
+            if (partner != null && IsGirlfriendStage(partner))
+                (beloved ??= new HashSet<string>(StringComparer.Ordinal)).Add(partnerId);
+        }
+        return beloved;
+    }
+
+    private static bool IsGirlfriendStage(HeroRecord npc)
+    {
+        try
+        {
+            return NativeRelationCodes.MapStage(npc.RelationStageCode()).Stage == RelationStage.GIRLFRIEND;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     // The player observation is atomic: stage, displayed level, the four
