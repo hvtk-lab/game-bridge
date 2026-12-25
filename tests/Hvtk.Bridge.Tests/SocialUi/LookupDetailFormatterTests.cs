@@ -60,10 +60,6 @@ public sealed class LookupDetailFormatterTests
                 new RelationMetrics(Favor: 350)),
         };
 
-        var playerRel = LookupDetailFormatter.FindPlayerRelationship(relationships, PlayerId, selected);
-        Assert.NotNull(playerRel);
-        Assert.Equal(HeroRelationType.ACQUAINTANCE, playerRel.RelationType);
-
         var npcConnections = LookupDetailFormatter.FilterNpcConnections(relationships, PlayerId, selected);
         Assert.Equal(3, npcConnections.Count);
 
@@ -79,7 +75,7 @@ public sealed class LookupDetailFormatterTests
     }
 
     [Fact]
-    public void RenderDetailFormatsPlayerNpcConnectionsAndRecentEvents()
+    public void RenderDetailShowsCrushNpcConnectionsAndRecentEventsWithoutPlayerSection()
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
@@ -90,6 +86,11 @@ public sealed class LookupDetailFormatterTests
             IsCrush = true,
             Relationships = new[]
             {
+                new SocialRelationship(
+                    new HeroRef(PlayerId, "Cao Cao"),
+                    new HeroRef("hero_diaochan", "Diao Chan"),
+                    HeroRelationType.FRIEND,
+                    new RelationMetrics(Favor: 350)),
                 new SocialRelationship(
                     new HeroRef("hero_diaochan", "Diao Chan"),
                     new HeroRef("hero_lubu", "Lu Bu"),
@@ -114,15 +115,15 @@ public sealed class LookupDetailFormatterTests
             isCrush: true,
             journal,
             status: null,
-            new RelationMetrics(Favor: 10, Respect: 5, Gratitude: 0, Approval: 0),
             _ => null,
             relation,
             text,
             e => $"{e.Date.Month:00}/{e.Date.Day:00}/{e.Date.Year} · {e.Description}");
 
         Assert.Contains("Diao Chan  ·  Crush", rendered);
-        Assert.Contains("With Player\nStranger (no tracked bond yet)", rendered);
-        Assert.Contains("Total relationship score 15", rendered);
+        Assert.DoesNotContain(catalog["lookup.withPlayer"], rendered);
+        Assert.DoesNotContain("Cao Cao", rendered);
+        Assert.DoesNotContain(catalog["noMetrics"], rendered);
         Assert.Contains("Known NPC Connections\nLu Bu — Spouse (900)\nGuan Yu — Friend (350)", rendered);
         Assert.Contains("Recent events\n04/02/190 · Diao Chan and Guan Yu talked.\n03/28/190 · Diao Chan and Lu Bu married.", rendered);
     }
@@ -140,13 +141,13 @@ public sealed class LookupDetailFormatterTests
             isCrush: false,
             new SocialJournal(),
             status: null,
-            nativeMetrics: null,
             _ => null,
             relation,
             text,
             e => e.Description);
 
-        Assert.Contains("With Player\nYou (Player)", selfRendered);
+        Assert.DoesNotContain(catalog["lookup.withPlayer"], selfRendered);
+        Assert.DoesNotContain(catalog["lookup.self"], selfRendered);
         Assert.DoesNotContain(catalog["noMetrics"], selfRendered);
         Assert.Contains("Known NPC Connections\nNo known NPC connections yet.", selfRendered);
 
@@ -164,7 +165,6 @@ public sealed class LookupDetailFormatterTests
             isCrush: false,
             new SocialJournal { Relationships = manyConnections },
             status: null,
-            nativeMetrics: null,
             _ => null,
             relation,
             text,
@@ -176,7 +176,7 @@ public sealed class LookupDetailFormatterTests
     }
 
     [Fact]
-    public void RenderDetailOmitsNpcConnectionsWhileLoading()
+    public void RenderDetailShowsStatusAndOmitsNpcConnectionsWhileLoading()
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
@@ -188,13 +188,13 @@ public sealed class LookupDetailFormatterTests
             isCrush: false,
             data: null,
             status: catalog["loading"],
-            nativeMetrics: null,
             _ => null,
             relation,
             text,
             e => e.Description);
 
-        Assert.Contains("With Player\nLoading…", loadingRendered);
+        Assert.Contains("Diao Chan\n\nLoading…", loadingRendered);
+        Assert.DoesNotContain(catalog["lookup.withPlayer"], loadingRendered);
         Assert.DoesNotContain(catalog["lookup.npcConnections"], loadingRendered);
     }
 
@@ -228,13 +228,12 @@ public sealed class LookupDetailFormatterTests
                         .ToArray(),
                 },
                 status: null,
-                new RelationMetrics(Favor: 100),
                 _ => null,
                 relation,
                 text,
                 e => e.Description);
 
-            Assert.Contains(catalog["lookup.withPlayer"], rendered);
+            Assert.DoesNotContain(catalog["lookup.withPlayer"], rendered);
             Assert.Contains(catalog["lookup.npcConnections"], rendered);
             Assert.Contains(string.Format(culture, catalog["lookup.moreNpcConnections"], 1), rendered);
             Assert.False(string.IsNullOrWhiteSpace(relation(HeroRelationType.HOSTILE)));
@@ -248,36 +247,30 @@ public sealed class LookupDetailFormatterTests
                     Relationships = new[]
                     {
                         new SocialRelationship(
-                            new HeroRef(PlayerId, "Player"),
-                            new HeroRef("hero_caocao_npc", "Cao Cao"),
-                            HeroRelationType.HOSTILE,
-                            new RelationMetrics(Favor: -193),
-                            RelationLevel: "GRUDGE"),
-                        new SocialRelationship(
                             new HeroRef("hero_caocao_npc", "Cao Cao"),
                             new HeroRef("hero_dongzhuo", "Dong Zhuo"),
                             HeroRelationType.HOSTILE,
                             new RelationMetrics(Favor: -310),
                             RelationLevel: "ANTAGONISTIC"),
+                        new SocialRelationship(
+                            new HeroRef("hero_caocao_npc", "Cao Cao"),
+                            new HeroRef("hero_huangzu", "Huang Zu"),
+                            HeroRelationType.HOSTILE,
+                            new RelationMetrics(Favor: -950),
+                            RelationLevel: "BLOOD_FEUD"),
                     },
                 },
                 status: null,
-                new RelationMetrics(Favor: -193),
                 _ => null,
                 relation,
                 text,
                 e => e.Description);
             Assert.Contains(catalog["HOSTILE"], hostileRendered);
-            Assert.Contains(catalog["level.-2"], hostileRendered);
             Assert.Contains(catalog["level.-3"], hostileRendered);
+            Assert.Contains(catalog["level.-6"], hostileRendered);
 
             foreach (var level in new[] { -6, -5, -4, 6, 7 })
-            {
                 Assert.False(string.IsNullOrWhiteSpace(catalog[$"level.{level}"]));
-                var tierLine = LookupDetailFormatter.FormatLevelTier(level, text);
-                Assert.Contains(catalog[$"level.{level}"], tierLine);
-                Assert.Contains(level.ToString(culture), tierLine);
-            }
         }
     }
 
@@ -285,57 +278,26 @@ public sealed class LookupDetailFormatterTests
     [InlineData("BITTER_ENEMIES", -4, "Bitter Enemies")]
     [InlineData("MORTAL_ENEMIES", -5, "Mortal Enemies")]
     [InlineData("BLOOD_FEUD", -6, "Blood Feud")]
-    [InlineData("KINDRED", 6, "Kindred")]
-    [InlineData("LIFEBOUND", 7, "Lifebound")]
-    public void RenderDetailUsesExtendedContractLevelsWithoutClamping(
+    public void FormatNpcConnectionLineUsesExtendedNegativeLevelsWithoutClamping(
         string relationLevel, int expectedTier, string expectedLabel)
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
         var relation = RelationFrom(catalog);
         var target = new HeroRef("hero_target", "Huang Zu");
-        var relationType = expectedTier < 0 ? HeroRelationType.HOSTILE : HeroRelationType.SWORN_BOND;
 
-        var rendered = LookupDetailFormatter.RenderDetail(
-            target,
-            PlayerId,
-            isCrush: false,
-            new SocialJournal
-            {
-                Relationships = new[]
-                {
-                    new SocialRelationship(
-                        new HeroRef(PlayerId, "Player"),
-                        target,
-                        relationType,
-                        new RelationMetrics(Favor: expectedTier < 0 ? -950 : 1800),
-                        RelationLevel: relationLevel),
-                },
-            },
-            status: null,
-            nativeMetrics: null,
+        var npcLine = LookupDetailFormatter.FormatNpcConnectionLine(
+            new SocialRelationship(
+                target,
+                new HeroRef("hero_sunce", "Sun Ce"),
+                HeroRelationType.HOSTILE,
+                new RelationMetrics(Favor: -950),
+                RelationLevel: relationLevel),
+            target.HeroId,
             _ => null,
             relation,
-            text,
-            e => e.Description);
-
-        Assert.Contains($"Relationship level: {expectedLabel} ({expectedTier})", rendered);
-
-        if (expectedTier < 0)
-        {
-            var npcLine = LookupDetailFormatter.FormatNpcConnectionLine(
-                new SocialRelationship(
-                    target,
-                    new HeroRef("hero_sunce", "Sun Ce"),
-                    HeroRelationType.HOSTILE,
-                    new RelationMetrics(Favor: -950),
-                    RelationLevel: relationLevel),
-                target.HeroId,
-                _ => null,
-                relation,
-                text);
-            Assert.Contains($"{expectedLabel} ({expectedTier})", npcLine);
-        }
+            text);
+        Assert.Contains($"{expectedLabel} ({expectedTier})", npcLine);
     }
 
     [Theory]
@@ -361,7 +323,7 @@ public sealed class LookupDetailFormatterTests
     }
 
     [Fact]
-    public void RenderDetailDistinguishesHostileGrudgeFromStrangerGrudgeAndFormatsNegativeNpcConnections()
+    public void RenderDetailFormatsNegativeNpcConnectionsWithoutPlayerSection()
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
@@ -399,28 +361,14 @@ public sealed class LookupDetailFormatterTests
             isCrush: false,
             caoJournal,
             status: null,
-            new RelationMetrics(Favor: -193),
             _ => null,
             relation,
             text,
             e => e.Description);
 
-        Assert.Contains("With Player\nHostile\nRelationship level: Grudge (-2)\nTotal relationship score -193", caoRendered);
+        Assert.DoesNotContain(catalog["lookup.withPlayer"], caoRendered);
+        Assert.DoesNotContain("Grudge (-2)", caoRendered);
         Assert.Contains("Dong Zhuo — Hostile · Antagonistic (-3) (-310)", caoRendered);
-
-        var zhangYan = new HeroRef("hero_zhangyan", "Zhang Yan");
-        var zhangRendered = LookupDetailFormatter.RenderDetail(
-            zhangYan,
-            PlayerId,
-            isCrush: false,
-            new SocialJournal(),
-            status: null,
-            new RelationMetrics(Favor: -160),
-            _ => null,
-            relation,
-            text,
-            e => e.Description);
-
-        Assert.Contains("With Player\nStranger (no tracked bond yet)\nRelationship level: Grudge (-2)\nTotal relationship score -160", zhangRendered);
+        Assert.DoesNotContain("Xiahou Dun", caoRendered);
     }
 }
