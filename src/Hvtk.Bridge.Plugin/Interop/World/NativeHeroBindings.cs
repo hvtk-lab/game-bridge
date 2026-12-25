@@ -59,10 +59,14 @@ internal static class NativeHeroBindings
     public static bool LikesFriends(this HeroRecord hero) => hero.LNKGAFJKMJI(LKEDAEPOHLI.LikeFriends);
     public static bool CautiousWithFriends(this HeroRecord hero) => hero.LNKGAFJKMJI(LKEDAEPOHLI.CautiousFriends);
 
-    public static void AddRespect(this HeroRecord hero, int delta) => hero.DMKBMLDFPNF(delta, false);
-    public static void AddGratitude(this HeroRecord hero, int delta) => hero.DIDALFKPLKP(delta, false);
-    public static void AddApproval(this HeroRecord hero, int delta) => hero.BNFCIGPNOKO(delta, false);
-    public static void AddFavor(this HeroRecord hero, int delta) => hero.NNFFLLGBNGB(0f, delta, false);
+    public static void AddRespect(this HeroRecord hero, int delta) => hero.AddRespect(delta, false);
+    public static void AddRespect(this HeroRecord hero, int delta, bool adjust) => hero.DMKBMLDFPNF(delta, adjust);
+    public static void AddGratitude(this HeroRecord hero, int delta) => hero.AddGratitude(delta, false);
+    public static void AddGratitude(this HeroRecord hero, int delta, bool adjust) => hero.DIDALFKPLKP(delta, adjust);
+    public static void AddApproval(this HeroRecord hero, int delta) => hero.AddApproval(delta, false);
+    public static void AddApproval(this HeroRecord hero, int delta, bool adjust) => hero.BNFCIGPNOKO(delta, adjust);
+    public static void AddFavor(this HeroRecord hero, int delta) => hero.AddFavor(delta, false);
+    public static void AddFavor(this HeroRecord hero, int delta, bool adjust) => hero.NNFFLLGBNGB(0f, delta, adjust);
 
     private static readonly PropertyInfo? StageProperty = typeof(HeroRecord).GetProperty("EIFHBOLCBLH");
 

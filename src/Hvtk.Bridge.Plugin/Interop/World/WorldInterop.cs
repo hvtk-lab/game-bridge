@@ -174,6 +174,36 @@ internal sealed class WorldInterop
         return true;
     }
 
+    /// <summary>
+    /// Devtools-only probe (compiled in only for dev builds): applies a
+    /// metric delta directly with an explicit native adjust flag (without
+    /// production Favor compensation) and reads back counters, stage,
+    /// displayed level/type, and profile limits. Returns null when the hero
+    /// is unavailable.
+    /// </summary>
+    public MetricAdjustResult? ApplyDevToolsMetrics(string partner, string player, MetricAdjustRequest request)
+    {
+        var npc = FindHero(partner);
+        if (npc?.State() == null)
+            return null;
+        var traceCommand = new AdjustRelationMetrics("devtools", new HeroPair(player, partner), request.Delta);
+        bonds.TraceMetrics(npc, player, traceCommand, "before");
+        var beforeState = HeroInterop.ReadProbeSnapshot(npc, player);
+        HeroInterop.ApplyDirect(npc, request.Delta, request.Adjust);
+        var afterState = HeroInterop.ReadProbeSnapshot(npc, player);
+        var limits = HeroInterop.ReadProfileLimits(npc);
+        bonds.TraceMetrics(npc, player, traceCommand, "after");
+        return new MetricAdjustResult(
+            partner,
+            request.Adjust,
+            request.Delta,
+            beforeState.Metrics,
+            afterState.Metrics,
+            beforeState,
+            afterState,
+            limits);
+    }
+
     public bool ApplyBond(
         string commandId,
         string firstId,

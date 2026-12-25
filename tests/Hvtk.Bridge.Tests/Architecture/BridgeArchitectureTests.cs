@@ -16,6 +16,7 @@ public class BridgeArchitectureTests
     private const string Capture = Game + ".Capture";
     private const string Commands = Game + ".Commands";
     private const string Lifecycle = Game + ".Lifecycle";
+    private const string DevTools = Game + ".DevTools";
     private const string Interop = Game + ".Interop";
     private const string InteropBonds = Interop + ".Bonds";
     private const string InteropWorld = Interop + ".World";
@@ -41,8 +42,9 @@ public class BridgeArchitectureTests
         [Wire] = [],
         [Sidecar] = [Wire],
         [Sync] = [Wire, Sidecar],
-        [Game] = [Capture, InteropWorld, Lifecycle, Sidecar, Sync, Wire],
+        [Game] = [Capture, DevTools, InteropWorld, Lifecycle, Sidecar, Sync, Wire],
         [Lifecycle] = [Capture, Commands, InteropBonds, InteropRuntime, InteropWorld, Sync, Wire],
+        [DevTools] = [Sync, Wire],
         [Capture] = [InteropRuntime, InteropWorld, Wire],
         [Commands] = [InteropBonds, InteropWorld, Wire],
         [InteropBonds] = [Wire, InteropRuntime, InteropWorld],
@@ -68,7 +70,7 @@ public class BridgeArchitectureTests
     public void AllProductionSourcesRespectTheirBoundaries(bool debug)
     {
         var options = new CSharpParseOptions(LanguageVersion.CSharp10,
-            preprocessorSymbols: debug ? ["NET6_0", "DEBUG", "TRACE"] : ["NET6_0", "TRACE"]);
+            preprocessorSymbols: debug ? ["NET6_0", "DEBUG", "TRACE", "HVTK_DEVTOOLS"] : ["NET6_0", "TRACE", "HVTK_DEVTOOLS"]);
         var scanned = new List<string>();
         var errors = new List<string>();
         foreach (var project in Projects)
@@ -179,7 +181,7 @@ public class BridgeArchitectureTests
     {
         if (Under(path, "Hvtk"))
             return path;
-        if (Under(layer, Game) && path.Split('.')[0] is "Capture" or "Commands" or "Lifecycle" or "Interop")
+        if (Under(layer, Game) && path.Split('.')[0] is "Capture" or "Commands" or "Lifecycle" or "DevTools" or "Interop")
             return Game + "." + path;
         if (Under(layer, "Hvtk.Bridge") && path.Split('.')[0] is "Game" or "Wire" or "Sync" or "Sidecar")
             return "Hvtk.Bridge." + path;

@@ -174,19 +174,69 @@ internal sealed class HeroInterop
     public static RelationMetrics Read(HeroRecord npc, string playerId) =>
         new(npc.Favor(playerId), npc.Respect(), npc.Gratitude(), npc.Approval());
 
-    public static void Apply(HeroRecord npc, string playerId, RelationMetrics delta)
+    public static void Apply(HeroRecord npc, string playerId, RelationMetrics delta) =>
+        Apply(npc, playerId, delta, adjust: false);
+
+    // The native setters take an adjust flag the game itself passes both
+    // ways depending on the call site; it affects adjustment and the
+    // stage check. Production commands keep the historical false and
+    // compensate Favor when secondary counters move it.
+    public static void Apply(HeroRecord npc, string playerId, RelationMetrics delta, bool adjust)
     {
         var originalFavor = npc.Favor(playerId);
         if (delta.Respect != 0)
-            npc.AddRespect(delta.Respect);
+            npc.AddRespect(delta.Respect, adjust);
         if (delta.Gratitude != 0)
-            npc.AddGratitude(delta.Gratitude);
+            npc.AddGratitude(delta.Gratitude, adjust);
         if (delta.Approval != 0)
-            npc.AddApproval(delta.Approval);
+            npc.AddApproval(delta.Approval, adjust);
 
         var residualFavor = delta.Favor - (npc.Favor(playerId) - originalFavor);
         if (residualFavor != 0)
-            npc.AddFavor(residualFavor);
+            npc.AddFavor(residualFavor, adjust);
+    }
+
+    // Devtools probe path: invoke only the requested non-zero native
+    // setters directly without Favor compensation so cross-metric side
+    // effects of Respect/Gratitude/Approval can be observed cleanly.
+    public static void ApplyDirect(HeroRecord npc, RelationMetrics delta, bool adjust)
+    {
+        if (delta.Favor != 0)
+            npc.AddFavor(delta.Favor, adjust);
+        if (delta.Respect != 0)
+            npc.AddRespect(delta.Respect, adjust);
+        if (delta.Gratitude != 0)
+            npc.AddGratitude(delta.Gratitude, adjust);
+        if (delta.Approval != 0)
+            npc.AddApproval(delta.Approval, adjust);
+    }
+
+    public static MetricProbeSnapshot ReadProbeSnapshot(HeroRecord npc, string playerId)
+    {
+        var metrics = Read(npc, playerId);
+        int? stageCode = null;
+        int? playerLevel = null;
+        string? displayedType = null;
+        try { stageCode = npc.RelationStageCode(); } catch { /* unavailable */ }
+        try { playerLevel = npc.PlayerRelationLevel(); } catch { /* unavailable */ }
+        try { displayedType = EmptyAsNull(npc.DisplayedRelationType()); } catch { /* unavailable */ }
+        return new MetricProbeSnapshot(metrics, stageCode, playerLevel, displayedType);
+    }
+
+    public static DevToolsProfileLimits? ReadProfileLimits(HeroRecord npc)
+    {
+        try
+        {
+            return new DevToolsProfileLimits(
+                npc.RespectCap(),
+                npc.GratitudeCap(),
+                npc.ApprovalCap(),
+                npc.SocialEffectsPercent());
+        }
+        catch
+        {
+            return null;
+        }
     }
 }
 

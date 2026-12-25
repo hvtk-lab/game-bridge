@@ -11,7 +11,7 @@ public sealed class SidecarEnvironmentTests : IDisposable
     public SidecarEnvironmentTests()
     {
         Directory.CreateDirectory(directory);
-        foreach (var name in new[] { SidecarEnvironment.PortVariable, SidecarEnvironment.LauncherPathVariable, SidecarEnvironment.DatabasePathVariable })
+        foreach (var name in new[] { SidecarEnvironment.PortVariable, SidecarEnvironment.DevToolsPortVariable, SidecarEnvironment.LauncherPathVariable, SidecarEnvironment.DatabasePathVariable })
         {
             saved[name] = Environment.GetEnvironmentVariable(name);
             Environment.SetEnvironmentVariable(name, null);
@@ -46,6 +46,23 @@ public sealed class SidecarEnvironmentTests : IDisposable
         Assert.Equal(21000, env.Port);
         Assert.Equal("C:/from/file.bat", env.LauncherPath);
         Assert.Equal("C:/from/file.db", env.DatabasePath);
+    }
+
+    [Fact]
+    public void DevToolsPortDefaultsAndResolvesFromFileAndEnvironment()
+    {
+        var missing = SidecarEnvironment.Load(Path.Combine(directory, "missing.env"));
+        Assert.Equal(SidecarEnvironment.DefaultDevToolsPort, missing.DevToolsPort);
+
+        var file = Path.Combine(directory, "hvtk.env");
+        File.WriteAllText(file, "HVTK_DEVTOOLS_PORT=19000\n");
+        Assert.Equal(19000, SidecarEnvironment.Load(file).DevToolsPort);
+
+        Environment.SetEnvironmentVariable(SidecarEnvironment.DevToolsPortVariable, "19001");
+        Assert.Equal(19001, SidecarEnvironment.Load(file).DevToolsPort);
+
+        Environment.SetEnvironmentVariable(SidecarEnvironment.DevToolsPortVariable, "99999");
+        Assert.Equal(SidecarEnvironment.DefaultDevToolsPort, SidecarEnvironment.Load(file).DevToolsPort);
     }
 
     [Fact]
