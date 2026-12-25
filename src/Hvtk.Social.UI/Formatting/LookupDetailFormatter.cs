@@ -78,6 +78,9 @@ internal static class LookupDetailFormatter
 
     private static int LevelOf(SocialRelationship relationship) => relationship.RelationLevel switch
     {
+        "BLOOD_FEUD" => -6,
+        "MORTAL_ENEMIES" => -5,
+        "BITTER_ENEMIES" => -4,
         "ANTAGONISTIC" => -3,
         "GRUDGE" => -2,
         "AT_ODDS" => -1,
@@ -87,12 +90,14 @@ internal static class LookupDetailFormatter
         "GOOD_FRIEND" => 3,
         "BEST_FRIEND" => 4,
         "BONDED" => 5,
+        "KINDRED" => 6,
+        "LIFEBOUND" => 7,
         _ => PointsToLevel(TotalScore(relationship.Metrics)),
     };
 
     public static string FormatLevelTier(int level, Func<string, object[], string> text)
     {
-        var tierName = text($"level.{Math.Clamp(level, -3, 5)}", Array.Empty<object>());
+        var tierName = text($"level.{Math.Clamp(level, -6, 7)}", Array.Empty<object>());
         return text("lookup.relationshipLevel", new object[] { tierName, level });
     }
 
@@ -109,7 +114,7 @@ internal static class LookupDetailFormatter
         var level = LevelOf(relationship);
         if (level < 0)
         {
-            var tierName = text($"level.{Math.Clamp(level, -3, 5)}", Array.Empty<object>());
+            var tierName = text($"level.{Math.Clamp(level, -6, 7)}", Array.Empty<object>());
             return text("lookup.npcConnectionTier", new object[] { partnerName, relation, tierName, level, score });
         }
         return text("lookup.npcConnection", new object[] { partnerName, relation, score });
