@@ -49,9 +49,9 @@ effects from gameplay events.
 
 ## Verification status
 
-Unit tests cover the queue hand-off, wire round-trip and port resolution
-(`DevToolsQueueTests`, `SidecarEnvironmentTests`). The HTTP server itself was
-exercised over real loopback HTTP with a simulated game-thread drain
-(health/roster/metrics plus the 400/404 paths). The remaining reality check
-is in-game: native setter effects, caps, and any stage progression side
-effects can only be observed against the running game.
+Unit tests cover the queue hand-off, cancellation on timeout, wire
+round-trip, and port resolution (`DevToolsQueueTests`,
+`SidecarEnvironmentTests`). End-to-end in-game verification against Steam
+build 27142855 (`Lu Jun` and `Ma Midi`, both `adjust=false` and
+`adjust=true`, plus save/reload persistence) is recorded in
+[metric-setter-adjust-flag.md](investigations/metric-setter-adjust-flag.md).
