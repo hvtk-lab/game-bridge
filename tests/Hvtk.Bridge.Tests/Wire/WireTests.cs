@@ -351,8 +351,20 @@ public sealed class WireTests
     [InlineData("My Wife", HeroRelationType.SPOUSE)]
     [InlineData("My friend", HeroRelationType.FRIEND)]
     [InlineData("Best Friend", HeroRelationType.FRIEND)]
+    [InlineData("Unacquainted", HeroRelationType.STRANGER)]
+    [InlineData("Good Friend", HeroRelationType.FRIEND)]
+    [InlineData("Confidant", HeroRelationType.FRIEND)]
     [InlineData("Sworn", HeroRelationType.SWORN_BOND)]
     [InlineData("Kindred", HeroRelationType.SWORN_BOND)]
+    [InlineData("Beloved", HeroRelationType.LOVER)]
+    [InlineData("Soulmate", HeroRelationType.SPOUSE)]
+    [InlineData("Devoted", HeroRelationType.SPOUSE)]
+    [InlineData("At Odds", HeroRelationType.HOSTILE)]
+    [InlineData("Grudge", HeroRelationType.HOSTILE)]
+    [InlineData("Antagonistic", HeroRelationType.HOSTILE)]
+    [InlineData("Bitter Enemies", HeroRelationType.HOSTILE)]
+    [InlineData("Mortal Enemies", HeroRelationType.HOSTILE)]
+    [InlineData("Blood Feud", HeroRelationType.HOSTILE)]
     public void MapsDisplayedRelationTypes(string displayed, HeroRelationType expected)
     {
         Assert.True(NativeRelationCodes.TryMapDisplayedType(displayed, out var type));
@@ -363,11 +375,9 @@ public sealed class WireTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("My good friend")]
-    [InlineData("Unacquainted")]
-    [InlineData("Good Friend")]
     [InlineData("Relative")]
-    [InlineData("Grudge")]
-    [InlineData("At Odds")]
+    [InlineData("Kin")]
+    [InlineData("Life-Kin")]
     [InlineData("Some localized label")]
     public void RejectsUnmappedDisplayedRelationTypes(string displayed)
     {
