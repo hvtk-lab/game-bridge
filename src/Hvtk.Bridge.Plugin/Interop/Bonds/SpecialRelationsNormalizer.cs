@@ -12,10 +12,11 @@ namespace Hvtk.Bridge.Game.Interop.Bonds;
 /// Resolution per partner:
 /// - a spouse-list entry wins as <c>SPOUSE</c> (a romance-dictionary entry
 ///   for the same partner is the same spouse, deduplicated);
-/// - otherwise a romance-dictionary entry is <c>LOVER</c>, but only after
-///   absence from the spouse list has been verified;
-/// - stale sworn membership beside a confirmed lover or spouse yields to
-///   the romantic role (bridge PR #55 policy);
+/// - otherwise a romance-dictionary entry is <c>BELOVED</c> when the native
+///   stage confirms unmarried courtship (<c>GIRLFRIEND</c>), or <c>LOVER</c>
+///   otherwise, only after absence from the spouse list has been verified;
+/// - stale sworn membership beside a confirmed beloved, lover or spouse
+///   yields to the romantic role (bridge PR #55 policy);
 /// - a single remaining candidate stands as-is;
 /// - anything else (for example <c>FATHER</c> and <c>BROTHER</c> from family
 ///   metadata for the same partner) is an unresolved conflict.
@@ -32,7 +33,8 @@ internal static class SpecialRelationsNormalizer
         IReadOnlyDictionary<string, IReadOnlyList<FamilyRole>>? FamilyRoles,
         IReadOnlySet<string>? SwornBonds,
         IReadOnlySet<string>? RomanticBonds,
-        IReadOnlySet<string>? Spouses);
+        IReadOnlySet<string>? Spouses,
+        IReadOnlySet<string>? BelovedPartners = null);
 
     public static bool TryNormalize(
         Inputs inputs,
@@ -88,7 +90,12 @@ internal static class SpecialRelationsNormalizer
             var isSpouse = spouses.Contains(partner);
             if (romantic.Contains(partner))
             {
-                candidates.Add(isSpouse ? SpecialRelationType.SPOUSE : SpecialRelationType.LOVER);
+                var romanticRole = isSpouse
+                    ? SpecialRelationType.SPOUSE
+                    : inputs.BelovedPartners?.Contains(partner) == true
+                        ? SpecialRelationType.BELOVED
+                        : SpecialRelationType.LOVER;
+                candidates.Add(romanticRole);
                 sources.Add("romantic");
             }
             if (isSpouse)
@@ -122,10 +129,22 @@ internal static class SpecialRelationsNormalizer
         {
             if (candidates.IsSubsetOf(new[]
                 {
-                    SpecialRelationType.SPOUSE, SpecialRelationType.LOVER, SpecialRelationType.SWORN_BOND,
+                    SpecialRelationType.SPOUSE,
+                    SpecialRelationType.BELOVED,
+                    SpecialRelationType.LOVER,
+                    SpecialRelationType.SWORN_BOND,
                 }))
             {
                 role = SpecialRelationType.SPOUSE;
+                return true;
+            }
+            return false;
+        }
+        if (candidates.Contains(SpecialRelationType.BELOVED))
+        {
+            if (candidates.IsSubsetOf(new[] { SpecialRelationType.BELOVED, SpecialRelationType.SWORN_BOND }))
+            {
+                role = SpecialRelationType.BELOVED;
                 return true;
             }
             return false;

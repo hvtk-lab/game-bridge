@@ -13,12 +13,14 @@ public sealed class SpecialRelationsNormalizerTests
         IReadOnlySet<string>? sworn = null,
         IReadOnlySet<string>? romantic = null,
         IReadOnlySet<string>? spouses = null,
+        IReadOnlySet<string>? beloved = null,
         string owner = "owner") =>
         new(owner,
             family ?? new Dictionary<string, IReadOnlyList<FamilyRole>>(),
             sworn ?? new HashSet<string>(),
             romantic ?? new HashSet<string>(),
-            spouses ?? new HashSet<string>());
+            spouses ?? new HashSet<string>(),
+            beloved);
 
     private static Dictionary<string, IReadOnlyList<FamilyRole>> Family(params (string Partner, FamilyRole Role)[] entries) =>
         entries.GroupBy(e => e.Partner)
@@ -42,6 +44,27 @@ public sealed class SpecialRelationsNormalizerTests
     {
         Assert.True(TryNormalize(Inputs(romantic: Set("lover")), out var result, out _));
         Assert.Equal(SpecialRelationType.LOVER, result!["lover"]);
+    }
+
+    [Fact]
+    public void RomanticEntryWithGirlfriendStageIsBelovedAndBeatsStaleSworn()
+    {
+        Assert.True(TryNormalize(
+            Inputs(sworn: Set("beloved"), romantic: Set("beloved", "lover"), beloved: Set("beloved")),
+            out var result, out var diagnostics));
+        Assert.Empty(diagnostics);
+        Assert.Equal(SpecialRelationType.BELOVED, result!["beloved"]);
+        Assert.Equal(SpecialRelationType.LOVER, result["lover"]);
+    }
+
+    [Fact]
+    public void SpouseStillWinsEvenIfBelovedPartnerSetContainsPartner()
+    {
+        Assert.True(TryNormalize(
+            Inputs(romantic: Set("wife"), spouses: Set("wife"), beloved: Set("wife")),
+            out var result, out var diagnostics));
+        Assert.Empty(diagnostics);
+        Assert.Equal(SpecialRelationType.SPOUSE, result!["wife"]);
     }
 
     [Fact]
