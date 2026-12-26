@@ -399,7 +399,12 @@ public sealed class LookupDetailFormatterTests
 
         Assert.Equal("Hostile · Blood Feud (-6)", LookupDetailFormatter.FormatRelationColumn(connections[0], role, text));
         Assert.Equal("Sworn sibling", LookupDetailFormatter.FormatRelationColumn(connections[1], role, text));
+        Assert.Equal("Brother", LookupDetailFormatter.FormatRelationColumn(connections[3], role, text));
         Assert.Equal("Friend", LookupDetailFormatter.FormatRelationColumn(connections[4], role, text));
+        Assert.Equal("Father", role(SpecialRelationType.FATHER));
+        Assert.Equal("Mother", role(SpecialRelationType.MOTHER));
+        Assert.Equal("Child", role(SpecialRelationType.CHILD));
+        Assert.Equal("Sister", role(SpecialRelationType.SISTER));
         Assert.Equal("-950", LookupDetailFormatter.FormatScoreColumn(connections[0].Metrics));
         Assert.Equal("+1200", LookupDetailFormatter.FormatScoreColumn(connections[1].Metrics));
         Assert.Equal("0", LookupDetailFormatter.FormatScoreColumn(connections[3].Metrics));

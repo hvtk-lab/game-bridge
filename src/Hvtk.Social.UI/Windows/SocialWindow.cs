@@ -37,6 +37,7 @@ internal sealed class SocialWindow
 
     private readonly (HeroRef Hero, bool InPlayerCircle, string SearchName)[] roster;
     private readonly Dictionary<string, HeroRef> rosterById;
+    private readonly IReadOnlySet<string> deceasedHeroIds;
     private readonly string playerId;
     private readonly Func<string?, string[]?, CancellationToken, int?, string?, Task<SocialJournal>> read;
     private readonly Func<CancellationToken, Task<PlayerCrushes>> readCrushes;
@@ -74,6 +75,7 @@ internal sealed class SocialWindow
     private Button? rightPrev;
     private Button? rightNext;
     private Text? rightPageLabel;
+    private GameObject[] connectionHeaderObjects = Array.Empty<GameObject>();
     private ConnectionRowView[] connectionRows = Array.Empty<ConnectionRowView>();
     private EventCardView[] eventCards = Array.Empty<EventCardView>();
 
@@ -113,7 +115,7 @@ internal sealed class SocialWindow
 
     private enum JournalScope { PlayerCircle, All, Officer }
     private enum LookupSubTab { Connections, Events }
-    private enum EventCategoryFilter { All, Social, Romance, Conflict, Battle }
+    private enum EventCategoryFilter { All, Social, Romance, Milestone, Conflict, Battle }
 
     private sealed class ConnectionRowView
     {
@@ -145,9 +147,11 @@ internal sealed class SocialWindow
         SocialLanguage language,
         Func<string> languageLabel,
         Action changeLanguage,
-        IReadOnlyDictionary<string, string>? referencedHeroNames = null)
+        IReadOnlyDictionary<string, string>? referencedHeroNames = null,
+        IReadOnlySet<string>? deceasedHeroIds = null)
     {
         this.playerId = playerId;
+        this.deceasedHeroIds = deceasedHeroIds ?? new HashSet<string>(StringComparer.Ordinal);
         this.language = language;
         this.languageLabel = languageLabel;
         this.changeLanguage = changeLanguage;
@@ -337,6 +341,7 @@ internal sealed class SocialWindow
         journalStatusLabel = null;
         heroButtons = Array.Empty<Button>();
         heroAccents = Array.Empty<Image>();
+        connectionHeaderObjects = Array.Empty<GameObject>();
         connectionRows = Array.Empty<ConnectionRowView>();
         eventCards = Array.Empty<EventCardView>();
 
@@ -462,7 +467,8 @@ internal sealed class SocialWindow
             BuildEventCards(rightX, subBarY + 44f, rightW, LookupEventsPerPage, 78f, 6f);
         }
 
-        detailStatusLabel = Label("", rightX + 12f, subBarY + 56f, rightW - 24f, 120f, 19, Muted, TextAnchor.UpperLeft);
+        var statusTop = lookupSubTab == LookupSubTab.Connections ? subBarY + 96f : subBarY + 56f;
+        detailStatusLabel = Label("", rightX + 12f, statusTop, rightW - 24f, 120f, 19, Muted, TextAnchor.UpperLeft);
         detailStatusLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
 
         // Right footer
@@ -481,15 +487,16 @@ internal sealed class SocialWindow
         const float colScoreW = 126f;
         var colRelationW = width - colOfficerW - colScoreW;
 
-        if (ChoiceWindow.IsInkSkin)
-            ChoiceWindow.AddSprite(window!, "popup_bg_二级tab底三宫", x, y, width, headerH, Color.white, sliced: true);
-        else
-            ChoiceWindow.AddBox(window!, x, y, width, headerH, HeaderBg);
+        Image? headerBg = ChoiceWindow.IsInkSkin
+            ? ChoiceWindow.AddSprite(window!, "popup_bg_二级tab底三宫", x, y, width, headerH, Color.white, sliced: true)
+            : ChoiceWindow.AddBox(window!, x, y, width, headerH, HeaderBg);
 
         var headerColor = ChoiceWindow.IsInkSkin ? Color.white : Gold;
-        Label(language.Text("lookup.col.officer"), x + 16f, y, colOfficerW - 24f, headerH, 17, headerColor, TextAnchor.MiddleLeft);
-        Label(language.Text("lookup.col.relation"), x + colOfficerW + 8f, y, colRelationW - 16f, headerH, 17, headerColor, TextAnchor.MiddleLeft);
-        Label(language.Text("lookup.col.score"), x + colOfficerW + colRelationW, y, colScoreW - 16f, headerH, 17, headerColor, TextAnchor.MiddleRight);
+        var colOfficer = Label(language.Text("lookup.col.officer"), x + 16f, y, colOfficerW - 24f, headerH, 17, headerColor, TextAnchor.MiddleLeft);
+        var colRelation = Label(language.Text("lookup.col.relation"), x + colOfficerW + 8f, y, colRelationW - 16f, headerH, 17, headerColor, TextAnchor.MiddleLeft);
+        var colScore = Label(language.Text("lookup.col.score"), x + colOfficerW + colRelationW, y, colScoreW - 16f, headerH, 17, headerColor, TextAnchor.MiddleRight);
+        connectionHeaderObjects = new[] { headerBg?.gameObject, colOfficer.gameObject, colRelation.gameObject, colScore.gameObject }
+            .Where(go => go != null).Cast<GameObject>().ToArray();
 
         var rowsTop = y + headerH + 6f;
         connectionRows = new ConnectionRowView[ConnectionsPerPage];
@@ -530,7 +537,7 @@ internal sealed class SocialWindow
                 journalScope == JournalScope.Officer, () => SetJournalScope(JournalScope.Officer), 17);
 
         // Category row
-        BuildEventCategoryBar(margin, bodyTop + 44f, 660f, journalCategoryFilter, SetJournalCategoryFilter);
+        BuildEventCategoryBar(margin, bodyTop + 44f, 780f, journalCategoryFilter, SetJournalCategoryFilter);
 
         // Event cards
         BuildEventCards(margin, bodyTop + 88f, contentW, JournalEventsPerPage, 84f, 6f);
@@ -552,16 +559,17 @@ internal sealed class SocialWindow
             (EventCategoryFilter.All, "filter.all"),
             (EventCategoryFilter.Social, "category.SOCIAL"),
             (EventCategoryFilter.Romance, "category.ROMANCE"),
+            (EventCategoryFilter.Milestone, "category.MILESTONE"),
             (EventCategoryFilter.Conflict, "category.CONFLICT"),
             (EventCategoryFilter.Battle, "category.BATTLE"),
         };
-        var gap = 6f;
+        var gap = 5f;
         var chipW = (width - gap * (filters.Length - 1)) / filters.Length;
         for (var i = 0; i < filters.Length; i++)
         {
             var f = filters[i].Filter;
             SegmentButton(language.Text(filters[i].Key), x + i * (chipW + gap), y, chipW, 34f,
-                active == f, () => onSelect(f), 15);
+                active == f, () => onSelect(f), 14);
         }
     }
 
@@ -647,6 +655,7 @@ internal sealed class SocialWindow
         if (selected != null && !matches.Contains(selected))
         {
             selected = null;
+            data = null;
             selectionHistory.Clear();
             if (journalScope == JournalScope.Officer)
                 journalScope = JournalScope.PlayerCircle;
@@ -745,6 +754,7 @@ internal sealed class SocialWindow
     {
         EventCategoryFilter.Social => "SOCIAL",
         EventCategoryFilter.Romance => "ROMANCE",
+        EventCategoryFilter.Milestone => "MILESTONE",
         EventCategoryFilter.Conflict => "CONFLICT",
         EventCategoryFilter.Battle => "BATTLE",
         _ => null,
@@ -885,7 +895,11 @@ internal sealed class SocialWindow
         {
             if (heroSummaryLabel != null)
                 heroSummaryLabel.text = "";
-            HideDetailContent(matches.Length == 0 ? language.Text("noOfficers") : language.Text("selectOfficer"));
+            if (connectionsTabLabel != null)
+                connectionsTabLabel.text = language.Text("lookup.tab.connections", 0);
+            if (eventsTabLabel != null)
+                eventsTabLabel.text = language.Text("lookup.tab.events", 0);
+            HideDetailContent(matches.Length == 0 ? language.Text("noOfficers") : language.Text("selectOfficer"), hideHeader: true);
             return;
         }
 
@@ -893,7 +907,7 @@ internal sealed class SocialWindow
         {
             if (heroSummaryLabel != null)
                 heroSummaryLabel.text = status;
-            HideDetailContent(status);
+            HideDetailContent(status, hideHeader: false);
             return;
         }
 
@@ -923,10 +937,11 @@ internal sealed class SocialWindow
 
     private void RenderConnections(IReadOnlyList<SocialRelationship> allNpcConnections)
     {
+        SetConnectionHeaderVisible(true);
         var filtered = LookupDetailFormatter.FilterConnections(allNpcConnections, connectionFilter);
         if (filtered.Count == 0)
         {
-            HideDetailContent(language.Text("lookup.noNpcConnections"));
+            HideDetailContent(language.Text("lookup.noNpcConnections"), hideHeader: false);
             return;
         }
 
@@ -953,13 +968,18 @@ internal sealed class SocialWindow
             var partnerId = LookupDetailFormatter.PartnerIdOf(rel, selected!.HeroId);
             var partnerName = LookupDetailFormatter.ResolvePartnerName(rel, selected.HeroId, FindName);
             var canJump = rosterById.TryGetValue(partnerId, out var jumpHero);
+            var isDeceased = !canJump && deceasedHeroIds.Contains(partnerId);
             row.JumpTarget = canJump ? jumpHero : null;
             row.RowButton.interactable = canJump;
 
             var tone = LookupDetailFormatter.ClassifyConnection(rel);
             var toneColor = ToneColor(tone);
             row.Accent.color = toneColor;
-            row.Officer.text = canJump ? partnerName : $"{partnerName} †";
+            row.Officer.text = canJump
+                ? partnerName
+                : isDeceased
+                    ? $"{partnerName} ({language.Text("lookup.status.deceased")})"
+                    : $"{partnerName} ({language.Text("lookup.status.inactive")})";
             row.Officer.color = canJump ? InkText : Muted;
             row.Relation.text = LookupDetailFormatter.FormatRelationColumn(rel, language.Relation, language.Text);
             row.Relation.color = toneColor;
@@ -1058,8 +1078,9 @@ internal sealed class SocialWindow
         return formatted.Count == 0 ? "" : string.Join("  ·  ", formatted);
     }
 
-    private void HideDetailContent(string message)
+    private void HideDetailContent(string message, bool hideHeader = false)
     {
+        SetConnectionHeaderVisible(!hideHeader);
         for (var i = 0; i < connectionRows.Length; i++)
             SetConnectionRowVisible(connectionRows[i], false);
         HideEventCards();
@@ -1076,6 +1097,12 @@ internal sealed class SocialWindow
             rightNext.interactable = false;
         if (detailHintLabel != null)
             detailHintLabel.text = "";
+    }
+
+    private void SetConnectionHeaderVisible(bool visible)
+    {
+        for (var i = 0; i < connectionHeaderObjects.Length; i++)
+            connectionHeaderObjects[i].SetActive(visible);
     }
 
     private void HideEventCards()

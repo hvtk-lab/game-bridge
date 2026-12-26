@@ -22,6 +22,7 @@ public sealed class SocialSession
     public string PlayerId { get; }
     public IReadOnlyList<(HeroRef Hero, bool InPlayerCircle)> Roster { get; internal set; } = Array.Empty<(HeroRef, bool)>();
     public IReadOnlyDictionary<string, string> ReferencedHeroNames { get; internal set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public IReadOnlySet<string> DeceasedHeroIds { get; internal set; } = new HashSet<string>(StringComparer.Ordinal);
     public BridgeConnectionState ConnectionState => connection.State;
     internal void Invalidate() => active = false;
     public bool CanPresent => active && WorldInterop.CanShowSocialUi();

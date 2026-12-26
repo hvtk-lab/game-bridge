@@ -176,5 +176,12 @@
   "category.MILESTONE": "大事",
   "category.CONFLICT": "衝突",
   "category.BATTLE": "戰事",
+  "FATHER": "父親",
+  "MOTHER": "母親",
+  "CHILD": "子女",
+  "BROTHER": "兄弟",
+  "SISTER": "姐妹",
+  "lookup.status.deceased": "已故",
+  "lookup.status.inactive": "未登場",
   "events.count": "共 {0} 條事件"
 }

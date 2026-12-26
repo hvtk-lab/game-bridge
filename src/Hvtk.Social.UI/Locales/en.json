@@ -39,6 +39,11 @@
   "SPOUSE": "Spouse",
   "PARENT": "Parent and child",
   "SIBLING": "Sibling",
+  "FATHER": "Father",
+  "MOTHER": "Mother",
+  "CHILD": "Child",
+  "BROTHER": "Brother",
+  "SISTER": "Sister",
   "HOSTILE": "Hostile",
   "RIVAL": "Rival",
   "level.-6": "Blood Feud",
@@ -176,5 +181,7 @@
   "category.MILESTONE": "Milestone",
   "category.CONFLICT": "Conflict",
   "category.BATTLE": "Battle",
+  "lookup.status.deceased": "Deceased",
+  "lookup.status.inactive": "Not in play",
   "events.count": "{0} events"
 }

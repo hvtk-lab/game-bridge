@@ -39,6 +39,11 @@
   "SPOUSE": "配偶者",
   "PARENT": "親子",
   "SIBLING": "兄弟姉妹",
+  "FATHER": "父",
+  "MOTHER": "母",
+  "CHILD": "子",
+  "BROTHER": "兄弟",
+  "SISTER": "姉妹",
   "HOSTILE": "敵対",
   "RIVAL": "好敵手",
   "level.-6": "血海の仇",
@@ -176,5 +181,7 @@
   "category.MILESTONE": "転機",
   "category.CONFLICT": "対立",
   "category.BATTLE": "合戦",
+  "lookup.status.deceased": "故人",
+  "lookup.status.inactive": "未登場",
   "events.count": "{0} 件の出来事"
 }

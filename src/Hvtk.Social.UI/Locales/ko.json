@@ -176,5 +176,12 @@
   "category.MILESTONE": "전환점",
   "category.CONFLICT": "갈등",
   "category.BATTLE": "전투",
+  "FATHER": "아버지",
+  "MOTHER": "어머니",
+  "CHILD": "자녀",
+  "BROTHER": "형제",
+  "SISTER": "자매",
+  "lookup.status.deceased": "사망",
+  "lookup.status.inactive": "미등장",
   "events.count": "{0}건의 사건"
 }
