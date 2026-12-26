@@ -46,8 +46,6 @@ internal sealed class SocialWindow
     private readonly Func<string, string?> findCityName;
     private readonly Func<BridgeConnectionState> readConnectionState;
     private readonly IReadOnlyDictionary<string, string> names;
-    private readonly Func<string> languageLabel;
-    private readonly Action changeLanguage;
 
     private SocialLanguage language;
     private object? window;
@@ -145,16 +143,12 @@ internal sealed class SocialWindow
         Func<string, string?> findCityName,
         Func<BridgeConnectionState> readConnectionState,
         SocialLanguage language,
-        Func<string> languageLabel,
-        Action changeLanguage,
         IReadOnlyDictionary<string, string>? referencedHeroNames = null,
         IReadOnlySet<string>? deceasedHeroIds = null)
     {
         this.playerId = playerId;
         this.deceasedHeroIds = deceasedHeroIds ?? new HashSet<string>(StringComparer.Ordinal);
         this.language = language;
-        this.languageLabel = languageLabel;
-        this.changeLanguage = changeLanguage;
         this.readConnectionState = readConnectionState;
         roster = heroes.Select(entry => (entry.Hero, entry.InPlayerCircle, Fold(entry.Hero.Name))).ToArray();
         SortRoster();
@@ -347,13 +341,12 @@ internal sealed class SocialWindow
 
         ChoiceWindow.Describe(window, journalTab ? language.Text("journalHeading") : language.Text("lookupHeading"));
 
-        // Top bar: Lookup | Journal | Language | Status | Refresh
+        // Top bar: Lookup | Journal | Status | Refresh
         SegmentButton(language.Text("lookup"), margin, top, 136f, 38f, !journalTab, () => SwitchTab(false), 18);
         SegmentButton(language.Text("journal"), margin + 144f, top, 136f, 38f, journalTab, () => SwitchTab(true), 18);
-        ChoiceWindow.AddButton(window, languageLabel(), margin + 296f, top, 214f, 38f, changeLanguage, 16);
         var refreshX = WindowWidth - margin - 120f;
         ChoiceWindow.AddButton(window, language.Text("refresh"), refreshX, top, 120f, 38f, Refresh, 17);
-        statusLabel = Label("", margin + 520f, top + 5f, refreshX - (margin + 532f), 28f, 16, Muted, TextAnchor.MiddleRight);
+        statusLabel = Label("", margin + 296f, top + 5f, refreshX - (margin + 308f), 28f, 16, Muted, TextAnchor.MiddleRight);
 
         if (journalTab)
             BuildJournalTab(margin, top + 48f, contentW);
