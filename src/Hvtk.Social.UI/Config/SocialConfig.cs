@@ -9,14 +9,18 @@ namespace Hvtk.Social.UI.Config;
 internal enum ShortcutModifier { None = 0, Alt = 1, Control = 2, Shift = 3 }
 
 /// <summary>
-/// Single owner of all player-facing Social mod settings: the [UI] hotkey bindings
-/// and live [Simulation] controls shown in F10 (TKManager), plus the UI language
-/// preference persisted privately (changed directly from the Social Window top bar).
+/// Single owner of all player-facing Social mod settings shown in F10 (TKManager):
+/// [Simulation] numeric tuning (6 items = 1 page), [Proposals] player-prompt gates,
+/// [Interface] modifier & milestone banners, and the hotkey auto-grouped under Hotkeys.
+/// UI language is persisted privately (changed directly from the Social Window top bar).
 /// </summary>
 internal sealed class SocialConfig : IDisposable
 {
     private const string LegacyUiConfigId = "io.github.hvtklab.hero-social-ui";
     private const string UiPrefsFileName = "hvtk-social-ui.prefs";
+    private const string SimulationSection = "Simulation";
+    private const string ProposalsSection = "Proposals";
+    private const string InterfaceSection = "Interface";
 
     private readonly ConfigFile config;
     private readonly Action<SocialSettings> applySettings;
@@ -62,10 +66,15 @@ internal sealed class SocialConfig : IDisposable
 
     public static SocialConfig Bind(ConfigFile config, Action<SocialSettings> applySettings)
     {
+        var defaults = new SocialSettings();
+
         // Read previous settings without registering obsolete keys in TKManager.
         var key = KeyCode.U;
         var mod = ShortcutModifier.Alt;
         var lang = LanguageChoice.Auto;
+        var legacyAllowSworn = defaults.AllowPlayerSwornProposals;
+        var legacyAllowRomance = defaults.AllowPlayerRomanceProposals;
+        var legacyShowBanners = defaults.ShowNpcMilestoneNotifications;
         var prefsPath = Path.Combine(Paths.ConfigPath, UiPrefsFileName);
         foreach (var path in new[] { Path.Combine(Paths.ConfigPath, LegacyUiConfigId + ".cfg"), config.ConfigFilePath, prefsPath })
         {
@@ -73,11 +82,26 @@ internal sealed class SocialConfig : IDisposable
             var previous = new ConfigFile(path, false) { SaveOnConfigSet = false };
             key = previous.Bind("UI", "SocialShortcut", key).Value;
             key = previous.Bind("UI", "SocialHotkey", key).Value;
-            mod = ReadModifier(previous, mod);
+            mod = ReadModifier(previous, "UI", mod);
             lang = previous.Bind("UI", "Language", lang).Value;
+            if (path == config.ConfigFilePath)
+            {
+                legacyAllowSworn = previous.Bind(SimulationSection, "AllowPlayerSwornProposals", legacyAllowSworn).Value;
+                legacyAllowRomance = previous.Bind(SimulationSection, "AllowPlayerRomanceProposals", legacyAllowRomance).Value;
+                legacyShowBanners = previous.Bind(SimulationSection, "ShowNpcMilestoneNotifications", legacyShowBanners).Value;
+            }
         }
         if (key == KeyCode.J && mod == ShortcutModifier.Alt)
             key = KeyCode.U;
+
+        // Check which target keys already exist before Bind() creates them so one-time
+        // section migration preserves each entry's true DefaultValue.
+        var cfgPath = config.ConfigFilePath;
+        var hasHotkey = HasCfgEntry(cfgPath, InterfaceSection, "SocialHotkey");
+        var hasModifier = HasCfgEntry(cfgPath, InterfaceSection, "SocialModifier");
+        var hasAllowSworn = HasCfgEntry(cfgPath, ProposalsSection, "AllowPlayerSwornProposals");
+        var hasAllowRomance = HasCfgEntry(cfgPath, ProposalsSection, "AllowPlayerRomanceProposals");
+        var hasShowBanners = HasCfgEntry(cfgPath, InterfaceSection, "ShowNpcMilestoneNotifications");
 
         // Persist UI language privately so F10 does not display a redundant read-only enum card;
         // players switch language directly from the Social Window top bar.
@@ -88,40 +112,74 @@ internal sealed class SocialConfig : IDisposable
         var text = new SocialLanguage(resolvedLang);
         string Desc(string configKey) => text.Text($"config.{configKey}");
 
-        var shortcut = config.Bind("UI", "SocialHotkey", key, new ConfigDescription(Desc("SocialHotkey"), null, "live"));
-        var modifier = config.Bind("UI", "SocialModifier", (int)mod,
-            new ConfigDescription(Desc("SocialModifier"), new AcceptableValueRange<int>(0, 3), "live"));
-
         ConfigEntry<int> BindSimulation(string name, int initial, int min, int max) =>
-            config.Bind("Simulation", name, initial,
+            config.Bind(SimulationSection, name, initial,
                 new ConfigDescription(Desc(name), new AcceptableValueRange<int>(min, max), "live"));
 
-        ConfigEntry<bool> BindSimulationToggle(string name, bool initial) =>
-            config.Bind("Simulation", name, initial, new ConfigDescription(Desc(name), null, "live"));
+        ConfigEntry<bool> BindToggle(string section, string name, bool initial) =>
+            config.Bind(section, name, initial, new ConfigDescription(Desc(name), null, "live"));
 
-        var defaults = new SocialSettings();
+        // Bind in F10 tab display order: Simulation (6 numeric items = 1 full page),
+        // Proposals (2 player-prompt toggles), Interface (modifier + milestone banners),
+        // and Hotkeys (TKManager auto-groups all KeyCode entries last).
+        var interactions = BindSimulation("InteractionsPerHeroPerYear", defaults.InteractionsPerHeroPerYear, 6, 30);
+        var interval = BindSimulation("SocialIntervalDays", defaults.SocialIntervalDays, 3, 30);
+        var sworn = BindSimulation("MaxSwornSiblings", defaults.MaxSwornSiblings, 1, 10);
+        var gap = BindSimulation("MaxRomanceAgeGap", defaults.MaxRomanceAgeGap, 5, 50);
+        var decay = BindSimulation("AnnualDecayRatePercent", defaults.AnnualDecayRatePercent, 0, 20);
+        var conflict = BindSimulation("ConflictLevel", 2, 0, 3);
+
+        var allowSworn = BindToggle(ProposalsSection, "AllowPlayerSwornProposals", defaults.AllowPlayerSwornProposals);
+        var allowRomance = BindToggle(ProposalsSection, "AllowPlayerRomanceProposals", defaults.AllowPlayerRomanceProposals);
+
+        var modifier = config.Bind(InterfaceSection, "SocialModifier", (int)ShortcutModifier.Alt,
+            new ConfigDescription(Desc("SocialModifier"), new AcceptableValueRange<int>(0, 3), "live"));
+        var showBanners = BindToggle(InterfaceSection, "ShowNpcMilestoneNotifications", defaults.ShowNpcMilestoneNotifications);
+        var shortcut = config.Bind(InterfaceSection, "SocialHotkey", KeyCode.U,
+            new ConfigDescription(Desc("SocialHotkey"), null, "live"));
+
+        if (!hasHotkey && key != KeyCode.U) shortcut.Value = key;
+        if (!hasModifier && mod != ShortcutModifier.Alt) modifier.Value = (int)mod;
+        if (!hasAllowSworn && legacyAllowSworn != defaults.AllowPlayerSwornProposals) allowSworn.Value = legacyAllowSworn;
+        if (!hasAllowRomance && legacyAllowRomance != defaults.AllowPlayerRomanceProposals) allowRomance.Value = legacyAllowRomance;
+        if (!hasShowBanners && legacyShowBanners != defaults.ShowNpcMilestoneNotifications) showBanners.Value = legacyShowBanners;
+
         var bound = new SocialConfig(config, applySettings, shortcut, modifier, language,
-            BindSimulation("InteractionsPerHeroPerYear", defaults.InteractionsPerHeroPerYear, 6, 30),
-            BindSimulation("SocialIntervalDays", defaults.SocialIntervalDays, 3, 30),
-            BindSimulation("MaxSwornSiblings", defaults.MaxSwornSiblings, 1, 10),
-            BindSimulation("MaxRomanceAgeGap", defaults.MaxRomanceAgeGap, 5, 50),
-            BindSimulation("AnnualDecayRatePercent", defaults.AnnualDecayRatePercent, 0, 20),
-            BindSimulation("ConflictLevel", 2, 0, 3),
-            BindSimulationToggle("AllowPlayerSwornProposals", defaults.AllowPlayerSwornProposals),
-            BindSimulationToggle("AllowPlayerRomanceProposals", defaults.AllowPlayerRomanceProposals),
-            BindSimulationToggle("ShowNpcMilestoneNotifications", defaults.ShowNpcMilestoneNotifications));
+            interactions, interval, sworn, gap, decay, conflict,
+            allowSworn, allowRomance, showBanners);
         bound.Apply();
         return bound;
     }
 
-    private static ShortcutModifier ReadModifier(ConfigFile source, ShortcutModifier fallback)
+    private static ShortcutModifier ReadModifier(ConfigFile source, string section, ShortcutModifier fallback)
     {
-        var raw = source.Bind("UI", "SocialModifier", fallback.ToString()).Value?.Trim();
+        var raw = source.Bind(section, "SocialModifier", fallback.ToString()).Value?.Trim();
         if (string.IsNullOrEmpty(raw))
             return fallback;
         if (int.TryParse(raw, out var numeric) && numeric is >= 0 and <= 3)
             return (ShortcutModifier)numeric;
         return Enum.TryParse<ShortcutModifier>(raw, ignoreCase: true, out var parsed) ? parsed : fallback;
+    }
+
+    private static bool HasCfgEntry(string path, string section, string key)
+    {
+        if (!File.Exists(path)) return false;
+        var currentSection = "";
+        foreach (var rawLine in File.ReadLines(path))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0 || line[0] == '#') continue;
+            if (line[0] == '[' && line[^1] == ']')
+            {
+                currentSection = line[1..^1].Trim();
+                continue;
+            }
+            var eq = line.IndexOf('=');
+            if (eq > 0 && string.Equals(currentSection, section, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(line[..eq].Trim(), key, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     public void Dispose()
@@ -134,7 +192,9 @@ internal sealed class SocialConfig : IDisposable
 
     private void OnSettingChanged(object? sender, SettingChangedEventArgs args)
     {
-        if (args.ChangedSetting.Definition.Section == "Simulation")
+        var section = args.ChangedSetting.Definition.Section;
+        var key = args.ChangedSetting.Definition.Key;
+        if (section is SimulationSection or ProposalsSection || key == "ShowNpcMilestoneNotifications")
             Apply();
     }
 
