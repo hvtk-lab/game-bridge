@@ -110,6 +110,24 @@ internal sealed class HeroInterop
         return names;
     }
 
+    /// <summary>
+    /// Hero IDs in the native world roster explicitly marked deceased (<c>DODGGDOMKIB.Death</c>).
+    /// Keeps prisoners, unborn/unfound heroes, and transient snapshot failures distinct from death.
+    /// </summary>
+    public IReadOnlyList<string>? DeceasedHeroIds()
+    {
+        if (!WorldInterop.HasRoster)
+            return null;
+        var deceased = new List<string>();
+        foreach (var id in WorldInterop.RosterIds())
+        {
+            if (WorldInterop.FindHero(id)?.State()?.IsDead() == true)
+                deceased.Add(id);
+        }
+        deceased.Sort(StringComparer.Ordinal);
+        return deceased;
+    }
+
     internal static bool IsNativePlayerSpouse(string id) =>
         Condition(id, "4/正室/3/0/0/") || Condition(id, "4/侧室/3/0/0/");
 

@@ -81,6 +81,8 @@ internal sealed class SocialLanguage
                 return localizedCity;
             if (key == "mode" && catalog.TryGetValue($"mode.{value.Value}", out var mode))
                 return mode;
+            if (key == "level" && catalog.TryGetValue($"level.{value.Value}", out var levelLabel))
+                return levelLabel;
             return value.FallbackName ?? value.Value ?? value.HeroId ?? value.CityId ?? value.FactionId ?? "";
         });
     }
