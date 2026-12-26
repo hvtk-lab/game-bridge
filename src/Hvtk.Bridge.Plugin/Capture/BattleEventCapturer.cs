@@ -45,21 +45,10 @@ internal sealed class BattleEventCapturer
         if (!reportedBattles.Add((battle.Pointer, date)))
             yield break;
 
-        BattleSide? winningSide = null;
-        for (var i = 0; i < sides.Count; i++)
-        {
-            if (sides[i].Won)
-            {
-                winningSide = sides[i];
-                break;
-            }
-        }
         yield return new BattleEnded(
             Date: date,
             CityId: battle.CityId,
             CityName: battle.CityName,
-            Won: winningSide != null,
-            ParticipantIds: winningSide?.ParticipantIds ?? Array.Empty<string>(),
             BattleName: battle.BattleName,
             Sides: sides);
     }

@@ -16,10 +16,8 @@ public sealed record BattleEnded(
     GameDate Date,
     string? CityId,
     string CityName,
-    bool Won = false,
-    IReadOnlyList<string>? ParticipantIds = null,
-    string? BattleName = null,
-    IReadOnlyList<BattleSide>? Sides = null) : BridgeEvent;
+    string? BattleName,
+    IReadOnlyList<BattleSide> Sides) : BridgeEvent;
 public sealed record PlayerDecision(string CommandId, int ChoiceIndex, GameDate? Date = null) : BridgeEvent;
 public sealed record EventBatch(string CampaignKey, IReadOnlyList<BridgeEvent> Events, long? SessionEpoch = null, long? BatchSequence = null, int SchemaVersion = 1);
 public sealed record EventAck(int ProcessedEvents, int QueuedCommands, bool Accepted = true);
