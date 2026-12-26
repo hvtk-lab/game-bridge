@@ -207,5 +207,12 @@
   "config.ConflictLevel": "Conflict frequency: 0 Off, 1 Low, 2 Normal, 3 High.",
   "config.AllowPlayerSwornProposals": "Player sworn proposals: Allow NPCs to propose sworn brotherhood to you (NPC-to-NPC stays on).",
   "config.AllowPlayerRomanceProposals": "Player romance prompts: Allow NPC confessions, marriage, and love-rival prompts (NPC-to-NPC stays on).",
-  "config.ShowNpcMilestoneNotifications": "NPC milestone banners: Show pop-up alerts when NPCs swear oaths or marry (always logged in Journal)."
+  "config.ShowNpcMilestoneNotifications": "NPC milestone banners: Show pop-up alerts when NPCs swear oaths or marry (always logged in Journal).",
+  "journal.battle_summary": "{battle}: {winner} defeated {loser}.",
+  "journal.battle_summary.vs_bandits": "{battle}: {winner} defeated bandits.",
+  "journal.battle_summary.lost_to_bandits": "{battle}: {loser} was defeated by bandits.",
+  "detail.victors": "Victors: {0}",
+  "detail.defeated": "Defeated: {0}",
+  "detail.victors_troops": "Victors ({0}): {1}",
+  "detail.defeated_troops": "Defeated ({0}): {1}"
 }

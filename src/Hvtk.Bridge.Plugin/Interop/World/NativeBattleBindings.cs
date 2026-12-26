@@ -14,4 +14,12 @@ internal static class NativeBattleBindings
         battle.OPOIPLDFIGC;
 
     public static NativeCity City(this NativeBattle battle) => battle.OMPCBHNDCGN;
+
+    public static string? BattleName(this NativeBattle battle) => battle.DJCAONNAOAG;
+
+    public static Il2CppStringArray? SideFactions(this NativeBattle battle) => battle.MALCGFIEDGL;
+
+    public static Il2CppStructArray<int>? InitialTroops(this NativeBattle battle) => battle.NNHNNPFJPMO;
+
+    public static Il2CppStructArray<int>? RemainingTroops(this NativeBattle battle) => battle.CMHBAAEHCPF;
 }

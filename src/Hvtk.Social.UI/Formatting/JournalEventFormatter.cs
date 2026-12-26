@@ -76,9 +76,13 @@ internal static class JournalEventFormatter
         SocialReason item,
         Func<string, string?> tryText,
         Func<string, object[], string> formatText,
-        Func<string, string?>? cityName)
+        Func<string, string?>? cityName,
+        Func<string, string?>? heroName = null)
     {
         var key = item.Code.ToLowerInvariant();
+        if (key is "victors" or "defeated")
+            return FormatBattleSideDetail(key, item, tryText, formatText, heroName);
+
         if (!item.Params.TryGetValue("value", out var rawValue))
         {
             var label = FormatReasonLabel(item.Code, tryText) ?? item.Code;
@@ -90,6 +94,52 @@ internal static class JournalEventFormatter
         return detailPattern != null
             ? formatText($"detail.{key}", new object[] { value })
             : $"{key}={rawValue}";
+    }
+
+    private static string FormatBattleSideDetail(
+        string key,
+        SocialReason item,
+        Func<string, string?> tryText,
+        Func<string, object[], string> formatText,
+        Func<string, string?>? heroName)
+    {
+        string? names = null;
+        if (item.Params.TryGetValue("ids", out var rawIds) && !string.IsNullOrWhiteSpace(rawIds) && heroName != null)
+        {
+            var ids = rawIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (ids.Length > 0)
+            {
+                var resolved = new string[ids.Length];
+                for (var i = 0; i < ids.Length; i++)
+                    resolved[i] = heroName(ids[i]) ?? ids[i];
+                names = string.Join(", ", resolved);
+            }
+        }
+        if (string.IsNullOrWhiteSpace(names))
+            item.Params.TryGetValue("value", out names);
+        names ??= "";
+
+        string? troopsText = null;
+        if (item.Params.TryGetValue("troops", out var rawTroops) && !string.IsNullOrWhiteSpace(rawTroops))
+        {
+            var arrowIdx = rawTroops.IndexOf("->", StringComparison.Ordinal);
+            if (arrowIdx > 0 &&
+                int.TryParse(rawTroops[..arrowIdx], NumberStyles.Integer, CultureInfo.InvariantCulture, out var init) &&
+                int.TryParse(rawTroops[(arrowIdx + 2)..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var rem))
+            {
+                troopsText = $"{init.ToString("N0", CultureInfo.InvariantCulture)} → {rem.ToString("N0", CultureInfo.InvariantCulture)}";
+            }
+            else
+            {
+                troopsText = rawTroops;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(troopsText) && tryText($"detail.{key}_troops") != null)
+            return formatText($"detail.{key}_troops", new object[] { troopsText, names });
+        if (tryText($"detail.{key}") != null)
+            return formatText($"detail.{key}", new object[] { names });
+        return string.IsNullOrWhiteSpace(troopsText) ? $"{key}: {names}" : $"{key} ({troopsText}): {names}";
     }
 
     private static string ResolveDetailValue(string key, string rawValue, Func<string, string?> tryText)

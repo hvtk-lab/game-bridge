@@ -33,12 +33,6 @@ internal static class GameVersionInterop
         var missing = new List<string>();
         var frameReady = Patch(NativeVersionHookBindings.FrameUpdate, nameof(FramePostfix));
         var battleHooks = 0;
-        if (Patch(NativeVersionHookBindings.EndWar, nameof(EndWarPrefix), prefix: true))
-            battleHooks++;
-        if (Patch(NativeVersionHookBindings.BattleFieldEnd, nameof(BattleEndPostfix)))
-            battleHooks++;
-        if (Patch(NativeVersionHookBindings.BattleFieldRoundEnd, nameof(BattleEndPostfix)))
-            battleHooks++;
         if (Patch(NativeVersionHookBindings.MapBattleEnd, nameof(MapBattleEndPrefix), prefix: true))
             battleHooks++;
         var loadReady = Patch(NativeSaveBindings.LoadSlot, nameof(LoadPostfix));
@@ -54,7 +48,7 @@ internal static class GameVersionInterop
             frameReady,
             loadReady,
             battleHooks,
-            4,
+            1,
             missing.AsReadOnly());
 
         if (LastHookHealth.AllHooksReady)
@@ -97,8 +91,6 @@ internal static class GameVersionInterop
         SwornBondSaveInterop.FinishLoad(__result);
         loaded?.Invoke(__result);
     }
-    private static void EndWarPrefix(int __0) => Report(Wa_Controller.m_warInfo, __0);
-    private static void BattleEndPostfix(NativeBattle __0, int __1) => Report(__0, __1);
     private static void MapBattleEndPrefix(NativeBattle __instance, int __0) => Report(__instance, __0);
 
     private static void Report(NativeBattle? battle, int winner) =>

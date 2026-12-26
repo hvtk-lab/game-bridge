@@ -15,9 +15,9 @@ internal sealed class SocialWindow
     private const float WindowHeight = 850f;
     private const int HeroesPerPage = 12;
     private const int ConnectionsPerPage = 11;
-    private const int LookupEventsPerPage = 6;
-    private const int JournalEventsPerPage = 6;
+    private const int MaxEventCards = 6;
     private const int EventFetchLimit = 200;
+    private const float EventCardGap = 6f;
 
     private static readonly Color InkText = new(0.92f, 0.90f, 0.85f, 1f);
     private static readonly Color Muted = new(0.68f, 0.67f, 0.63f, 1f);
@@ -80,6 +80,9 @@ internal sealed class SocialWindow
     private GameObject[] connectionLegendObjects = Array.Empty<GameObject>();
     private ConnectionRowView[] connectionRows = Array.Empty<ConnectionRowView>();
     private EventCardView[] eventCards = Array.Empty<EventCardView>();
+    private float eventViewportHeight;
+    private float eventBodyWidth;
+    private float eventListTopAnchorY;
 
     // Journal controls
     private Button? journalPrev;
@@ -475,7 +478,7 @@ internal sealed class SocialWindow
         else
         {
             BuildEventCategoryBar(filterX, subBarY, filterW, lookupEventFilter, SetLookupEventFilter);
-            BuildEventCards(rightX, subBarY + 44f, rightW, LookupEventsPerPage, 78f, 6f);
+            BuildEventCards(rightX, subBarY + 44f, rightW, MaxEventCards, footerY - (subBarY + 44f) - 10f);
         }
 
         var statusTop = lookupSubTab == LookupSubTab.Connections ? subBarY + 96f : subBarY + 56f;
@@ -612,7 +615,7 @@ internal sealed class SocialWindow
         BuildEventCategoryBar(margin, bodyTop + 44f, 780f, journalCategoryFilter, SetJournalCategoryFilter);
 
         // Event cards
-        BuildEventCards(margin, bodyTop + 88f, contentW, JournalEventsPerPage, 84f, 6f);
+        BuildEventCards(margin, bodyTop + 88f, contentW, MaxEventCards, footerY - (bodyTop + 88f) - 10f);
 
         journalStatusLabel = Label("", margin + 12f, bodyTop + 100f, contentW - 24f, 120f, 19, Muted, TextAnchor.UpperLeft);
         journalStatusLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -645,18 +648,29 @@ internal sealed class SocialWindow
         }
     }
 
-    private void BuildEventCards(float x, float y, float width, int count, float cardH, float gap)
+    private void BuildEventCards(float x, float y, float width, int count, float viewportH)
     {
+        eventViewportHeight = Math.Max(140f, viewportH);
+        eventBodyWidth = Math.Max(200f, width - 24f);
         eventCards = new EventCardView[count];
+        const float defaultH = 76f;
         for (var i = 0; i < count; i++)
         {
-            var cardY = y + i * (cardH + gap);
-            var bg = ChoiceWindow.AddBox(window!, x, cardY, width, cardH, i % 2 == 0 ? RowA : RowB);
-            var accent = ChoiceWindow.AddBox(window!, x, cardY, 4f, cardH, Sky);
-            var header = Label("", x + 14f, cardY + 5f, width - 24f, 24f, 15, Gold, TextAnchor.MiddleLeft);
-            var body = Label("", x + 14f, cardY + 29f, width - 24f, cardH - 33f, 16, InkText, TextAnchor.UpperLeft);
+            var cardY = y + i * (defaultH + EventCardGap);
+            var bg = ChoiceWindow.AddBox(window!, x, cardY, width, defaultH, i % 2 == 0 ? RowA : RowB);
+            if (i == 0)
+            {
+                var rt = bg.rectTransform;
+                eventListTopAnchorY = rt.anchoredPosition.y + rt.sizeDelta.y * (1f - rt.pivot.y);
+            }
+            var accent = ChoiceWindow.AddBox(window!, x, cardY, 4f, defaultH, Sky);
+            var header = Label("", x + 14f, cardY + 5f, width - 24f, 22f, 15, Gold, TextAnchor.MiddleLeft);
+            var body = Label("", x + 14f, cardY + 28f, width - 24f, defaultH - 32f, 15, InkText, TextAnchor.UpperLeft);
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
             body.verticalOverflow = VerticalWrapMode.Truncate;
+            body.resizeTextForBestFit = true;
+            body.resizeTextMinSize = 12;
+            body.resizeTextMaxSize = 15;
             eventCards[i] = new EventCardView
             {
                 Background = bg,
@@ -1026,7 +1040,7 @@ internal sealed class SocialWindow
         if (lookupSubTab == LookupSubTab.Connections)
             RenderConnections(allConnections);
         else
-            RenderEventList(events, LookupEventsPerPage, ref detailPage, rightPrev!, rightNext!, rightPageLabel!, detailHintLabel!, detailStatusLabel!);
+            RenderEventList(events, ref detailPage, rightPrev!, rightNext!, rightPageLabel!, detailHintLabel!, detailStatusLabel!);
     }
 
     private void RenderConnections(IReadOnlyList<SocialRelationship> allConnections)
@@ -1114,12 +1128,11 @@ internal sealed class SocialWindow
             return;
         }
         var events = data?.RecentEvents ?? Array.Empty<SocialEvent>();
-        RenderEventList(events, JournalEventsPerPage, ref journalPage, journalPrev!, journalNext!, journalPageLabel!, journalCountLabel!, journalStatusLabel!);
+        RenderEventList(events, ref journalPage, journalPrev!, journalNext!, journalPageLabel!, journalCountLabel!, journalStatusLabel!);
     }
 
     private void RenderEventList(
         IReadOnlyList<SocialEvent> events,
-        int perPage,
         ref int currentPage,
         Button prevBtn,
         Button nextBtn,
@@ -1140,24 +1153,66 @@ internal sealed class SocialWindow
         }
 
         emptyLabel.gameObject.SetActive(false);
-        var pages = Math.Max(1, (events.Count + perPage - 1) / perPage);
+
+        // Pre-format body texts and compute dynamic height per event so compact 2-line cards stay tight
+        // while multi-line battle cards expand cleanly without clipping.
+        var bodies = new string[events.Count];
+        var heights = new float[events.Count];
+        for (var i = 0; i < events.Count; i++)
+        {
+            var entry = events[i];
+            var renderedDesc = language.Render(entry.LocalizedDescription, FindName, entry.Description, findCityName);
+            var details = FormatDetailsSuffix(entry);
+            var bodyText = string.IsNullOrEmpty(details) ? renderedDesc : $"{renderedDesc}\n{details}";
+            bodies[i] = bodyText;
+            heights[i] = EstimateEventCardHeight(bodyText, eventBodyWidth);
+        }
+
+        var pageStarts = new List<int> { 0 };
+        var used = 0f;
+        var countOnPage = 0;
+        for (var i = 0; i < events.Count; i++)
+        {
+            var needed = heights[i] + (countOnPage > 0 ? EventCardGap : 0f);
+            if (countOnPage > 0 && (countOnPage >= eventCards.Length || used + needed > eventViewportHeight))
+            {
+                pageStarts.Add(i);
+                used = heights[i];
+                countOnPage = 1;
+            }
+            else
+            {
+                used += needed;
+                countOnPage++;
+            }
+        }
+
+        var pages = Math.Max(1, pageStarts.Count);
         currentPage = Math.Clamp(currentPage, 0, pages - 1);
         pageText.text = language.Text("page", currentPage + 1, pages);
         prevBtn.interactable = currentPage > 0;
         nextBtn.interactable = currentPage + 1 < pages;
         countText.text = language.Text("events.count", events.Count);
 
+        var startIdx = pageStarts[currentPage];
+        var endIdx = currentPage + 1 < pageStarts.Count ? pageStarts[currentPage + 1] : events.Count;
+        var yOffset = 0f;
+
         for (var i = 0; i < eventCards.Length; i++)
         {
             var card = eventCards[i];
-            var idx = currentPage * perPage + i;
-            if (idx >= events.Count)
+            var idx = startIdx + i;
+            if (idx >= endIdx)
             {
                 SetEventCardVisible(card, false);
                 continue;
             }
+
             var entry = events[idx];
+            var cardH = heights[idx];
             SetEventCardVisible(card, true);
+            PositionEventCard(card, yOffset, cardH);
+            yOffset += cardH + EventCardGap;
 
             var accent = CategoryColor(entry.Category);
             card.Accent.color = accent;
@@ -1169,11 +1224,36 @@ internal sealed class SocialWindow
                 ? $"{dateText}  ·  {reason}"
                 : $"{dateText}  ·  {catLabel}";
             card.Header.color = accent;
-
-            var renderedDesc = language.Render(entry.LocalizedDescription, FindName, entry.Description, findCityName);
-            var details = FormatDetailsSuffix(entry);
-            card.Body.text = string.IsNullOrEmpty(details) ? renderedDesc : $"{renderedDesc}\n{details}";
+            card.Body.text = bodies[idx];
         }
+    }
+
+    private static float EstimateEventCardHeight(string bodyText, float bodyWidth)
+    {
+        var charsPerLine = Math.Max(32, (int)(bodyWidth / 7.6f));
+        var lines = 0;
+        var rawLines = bodyText.Split('\n');
+        for (var i = 0; i < rawLines.Length; i++)
+        {
+            var len = rawLines[i].Length;
+            lines += Math.Max(1, (len + charsPerLine - 1) / charsPerLine);
+        }
+        return lines <= 2 ? 76f : Math.Clamp(36f + lines * 21f, 76f, 160f);
+    }
+
+    private void PositionEventCard(EventCardView card, float topOffset, float cardH)
+    {
+        SetRectTopAndHeight(card.Background.rectTransform, topOffset, cardH, eventListTopAnchorY);
+        SetRectTopAndHeight(card.Accent.rectTransform, topOffset, cardH, eventListTopAnchorY);
+        SetRectTopAndHeight(card.Header.rectTransform, topOffset + 5f, 22f, eventListTopAnchorY);
+        SetRectTopAndHeight(card.Body.rectTransform, topOffset + 28f, cardH - 33f, eventListTopAnchorY);
+    }
+
+    private static void SetRectTopAndHeight(RectTransform rt, float topFromOrigin, float height, float originTopAnchorY)
+    {
+        rt.sizeDelta = new Vector2(rt.sizeDelta.x, height);
+        var y = originTopAnchorY - topFromOrigin - height * (1f - rt.pivot.y);
+        rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, y);
     }
 
     private string FormatDetailsSuffix(SocialEvent entry)
@@ -1181,13 +1261,17 @@ internal sealed class SocialWindow
         if (entry.ReasonDetails.Count == 0)
             return "";
         var formatted = new List<string>(entry.ReasonDetails.Count);
+        var multiLine = false;
         for (var i = 0; i < entry.ReasonDetails.Count; i++)
         {
             var detail = entry.ReasonDetails[i];
-            if (!string.IsNullOrWhiteSpace(detail?.Code))
-                formatted.Add(JournalEventFormatter.FormatReasonDetail(detail, language.TryText, language.Text, findCityName));
+            if (string.IsNullOrWhiteSpace(detail?.Code))
+                continue;
+            if (detail.Code is "VICTORS" or "DEFEATED")
+                multiLine = true;
+            formatted.Add(JournalEventFormatter.FormatReasonDetail(detail, language.TryText, language.Text, findCityName, FindName));
         }
-        return formatted.Count == 0 ? "" : string.Join("  ·  ", formatted);
+        return formatted.Count == 0 ? "" : string.Join(multiLine ? "\n" : "  ·  ", formatted);
     }
 
     private void HideDetailContent(string message, bool hideHeader = false)

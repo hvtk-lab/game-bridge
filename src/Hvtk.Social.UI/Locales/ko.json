@@ -207,5 +207,12 @@
   "config.ConflictLevel": "갈등 빈도: 0 끄기, 1 낮음, 2 보통, 3 높음.",
   "config.AllowPlayerSwornProposals": "플레이어 의형제 제안: 무장이 플레이어에게 의형제를 제안합니다(무장 간 결의는 유지).",
   "config.AllowPlayerRomanceProposals": "플레이어 연애 제안: 고백, 청혼, 연적 알림을 허용합니다(무장 간 연애는 유지).",
-  "config.ShowNpcMilestoneNotifications": "무장 전환점 배너 알림: 무장의 결의·혼인 시 알림을 표시합니다(일지에는 항상 기록)."
+  "config.ShowNpcMilestoneNotifications": "무장 전환점 배너 알림: 무장의 결의·혼인 시 알림을 표시합니다(일지에는 항상 기록).",
+  "journal.battle_summary": "{battle}: {winner} 세력이 {loser} 세력을 격파했다.",
+  "journal.battle_summary.vs_bandits": "{battle}: {winner} 세력이 도적떼를 격퇴했다.",
+  "journal.battle_summary.lost_to_bandits": "{battle}: {loser} 세력이 도적떼에게 패했다.",
+  "detail.victors": "승자: {0}",
+  "detail.defeated": "패자: {0}",
+  "detail.victors_troops": "승자 ({0}): {1}",
+  "detail.defeated_troops": "패자 ({0}): {1}"
 }
