@@ -38,6 +38,10 @@ internal sealed class BattleEventCapturer
         if (uniqueParticipants.Count < 2)
             yield break;
 
+        // Skip zero-combat withdrawals/retreats where neither side had any troop change.
+        if (IsZeroCombat(sides))
+            yield break;
+
         if (!reportedBattles.Add((battle.Pointer, date)))
             yield break;
 
@@ -58,5 +62,20 @@ internal sealed class BattleEventCapturer
             ParticipantIds: winningSide?.ParticipantIds ?? Array.Empty<string>(),
             BattleName: battle.BattleName,
             Sides: sides);
+    }
+
+    private static bool IsZeroCombat(IReadOnlyList<BattleSide> sides)
+    {
+        var checkedAny = false;
+        for (var i = 0; i < sides.Count; i++)
+        {
+            var side = sides[i];
+            if (side.InitialTroops == null || side.RemainingTroops == null)
+                return false;
+            checkedAny = true;
+            if (side.InitialTroops != side.RemainingTroops)
+                return false;
+        }
+        return checkedAny;
     }
 }

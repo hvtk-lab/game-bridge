@@ -91,7 +91,12 @@ internal static class GameVersionInterop
         SwornBondSaveInterop.FinishLoad(__result);
         loaded?.Invoke(__result);
     }
-    private static void MapBattleEndPrefix(NativeBattle __instance, int __0) => Report(__instance, __0);
+    // BHKOIALJDMG (__1 == true) signals an aborted/cancelled war (e.g. empty team / withdrawal without combat).
+    private static void MapBattleEndPrefix(NativeBattle __instance, int __0, bool __1)
+    {
+        if (!__1)
+            Report(__instance, __0);
+    }
 
     private static void Report(NativeBattle? battle, int winner) =>
         report?.Invoke(battle == null ? null : new BattleInterop(battle), winner);
