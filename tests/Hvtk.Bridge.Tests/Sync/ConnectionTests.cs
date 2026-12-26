@@ -21,7 +21,7 @@ public sealed class ConnectionTests
         var first = new DayTick(Date, Array.Empty<HeroSnapshot>());
         Assert.True(session.Enqueue(first));
         for (var i = 0; i < 31; i++)
-            Assert.True(session.Enqueue(new BattleEnded(Date, null, $"Battle {i}", true, new[] { "a", "b" })));
+            Assert.True(session.Enqueue(new BattleEnded(Date, null, $"Battle {i}", null, new[] { new BattleSide(null, true, new[] { "a", "b" }) })));
         Assert.False(session.Enqueue(new DayTick(Date with { Day = 16 }, Array.Empty<HeroSnapshot>())));
         Assert.True(session.Enqueue(new PlayerDecision("choice", 0)));
         var events = session.DrainEvents();

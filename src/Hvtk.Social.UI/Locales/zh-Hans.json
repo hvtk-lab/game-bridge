@@ -207,5 +207,12 @@
   "config.ConflictLevel": "冲突发生频率：0 关闭、1 较低、2 正常、3 较高。",
   "config.AllowPlayerSwornProposals": "向玩家发起结义：允许武将向你提议结义（关闭后不影响武将之间结义）。",
   "config.AllowPlayerRomanceProposals": "向玩家发起情缘：允许表白、求婚与情敌事件提示（关闭后不影响武将之间恋爱成婚）。",
-  "config.ShowNpcMilestoneNotifications": "武将大事弹窗提示：武将结义或成婚时显示弹窗（关闭后仍会记录在日志中）。"
+  "config.ShowNpcMilestoneNotifications": "武将大事弹窗提示：武将结义或成婚时显示弹窗（关闭后仍会记录在日志中）。",
+  "journal.battle_summary": "{battle}：{winner}势力击败了{loser}势力。",
+  "journal.battle_summary.vs_bandits": "{battle}：{winner}势力击败了贼军。",
+  "journal.battle_summary.lost_to_bandits": "{battle}：{loser}势力败于贼军。",
+  "detail.victors": "胜方：{0}",
+  "detail.defeated": "败方：{0}",
+  "detail.victors_troops": "胜方（{0}）：{1}",
+  "detail.defeated_troops": "败方（{0}）：{1}"
 }

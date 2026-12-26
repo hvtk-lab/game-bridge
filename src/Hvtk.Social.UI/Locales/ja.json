@@ -207,5 +207,12 @@
   "config.ConflictLevel": "対立の発生頻度：0 オフ、1 低、2 標準、3 高。",
   "config.AllowPlayerSwornProposals": "プレイヤーへの義兄弟提案：武将からあなたへの義兄弟の誘いを許可（武将同士は継続）。",
   "config.AllowPlayerRomanceProposals": "プレイヤーへの恋愛イベント：告白・求婚・恋敵の選択を許可（武将同士の恋愛は継続）。",
-  "config.ShowNpcMilestoneNotifications": "武将転機の通知バナー：武将の義兄弟・婚姻時に通知を表示（日誌には常に記録）。"
+  "config.ShowNpcMilestoneNotifications": "武将転機の通知バナー：武将の義兄弟・婚姻時に通知を表示（日誌には常に記録）。",
+  "journal.battle_summary": "{battle}：{winner}勢力が{loser}勢力を破った。",
+  "journal.battle_summary.vs_bandits": "{battle}：{winner}勢力が賊軍を撃退した。",
+  "journal.battle_summary.lost_to_bandits": "{battle}：{loser}勢力が賊軍に敗れた。",
+  "detail.victors": "勝者：{0}",
+  "detail.defeated": "敗者：{0}",
+  "detail.victors_troops": "勝者（{0}）：{1}",
+  "detail.defeated_troops": "敗者（{0}）：{1}"
 }

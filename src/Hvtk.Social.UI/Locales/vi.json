@@ -207,5 +207,12 @@
   "config.ConflictLevel": "Tần suất xung đột: 0 Tắt, 1 Thấp, 2 Bình thường, 3 Cao.",
   "config.AllowPlayerSwornProposals": "Lời mời kết nghĩa tới bạn: Cho phép tướng đề nghị kết nghĩa với bạn (NPC với nhau vẫn chạy).",
   "config.AllowPlayerRomanceProposals": "Tình duyên gửi tới bạn: Cho phép lời tỏ tình, cầu hôn và tình địch (NPC với nhau vẫn chạy).",
-  "config.ShowNpcMilestoneNotifications": "Thông báo dấu mốc NPC: Hiện banner khi NPC kết nghĩa hoặc thành hôn (luôn lưu trong Nhật ký)."
+  "config.ShowNpcMilestoneNotifications": "Thông báo dấu mốc NPC: Hiện banner khi NPC kết nghĩa hoặc thành hôn (luôn lưu trong Nhật ký).",
+  "journal.battle_summary": "{battle}: Phe {winner} đánh bại phe {loser}.",
+  "journal.battle_summary.vs_bandits": "{battle}: Phe {winner} đánh bại quân thảo khấu.",
+  "journal.battle_summary.lost_to_bandits": "{battle}: Phe {loser} thất bại trước quân thảo khấu.",
+  "detail.victors": "Phe thắng: {0}",
+  "detail.defeated": "Phe bại: {0}",
+  "detail.victors_troops": "Phe thắng ({0}): {1}",
+  "detail.defeated_troops": "Phe bại ({0}): {1}"
 }

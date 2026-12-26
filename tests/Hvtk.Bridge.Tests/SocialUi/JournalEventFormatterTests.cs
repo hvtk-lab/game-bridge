@@ -114,6 +114,34 @@ public sealed class JournalEventFormatterTests
     }
 
     [Fact]
+    public void BattleSideDetailsResolveLocalizedHeroNamesAndFormatTroops()
+    {
+        var en = LoadLocale("en");
+        var tryText = TryFrom(en);
+        var formatText = FormatFrom(en, CultureInfo.GetCultureInfo("en"));
+        var victors = new SocialReason("VICTORS", new Dictionary<string, string>
+        {
+            ["ids"] = "WJ10377,WJ10171",
+            ["value"] = "Fallback A, Fallback B",
+            ["troops"] = "29104->22053",
+        });
+        var defeated = new SocialReason("DEFEATED", new Dictionary<string, string>
+        {
+            ["ids"] = "WJ10060",
+            ["value"] = "Cao Cao",
+        });
+
+        var renderedVictors = JournalEventFormatter.FormatReasonDetail(
+            victors, tryText, formatText, null,
+            id => id switch { "WJ10377" => "Gongsun Zan", "WJ10171" => "Zhao Yun", _ => null });
+        var renderedDefeated = JournalEventFormatter.FormatReasonDetail(
+            defeated, tryText, formatText, null, _ => null);
+
+        Assert.Equal("Victors (29,104 → 22,053): Gongsun Zan, Zhao Yun", renderedVictors);
+        Assert.Equal("Defeated: WJ10060", renderedDefeated);
+    }
+
+    [Fact]
     public void AllSixLocalesHaveEveryReasonAndDetailKeyWithoutJournalPrefixCollisions()
     {
         var locales = new[] { "en", "vi", "ja", "ko", "zh-Hans", "zh-Hant" };
