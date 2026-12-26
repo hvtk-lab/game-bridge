@@ -39,7 +39,7 @@ public sealed class Plugin : BasePlugin
     {
         sidecar.Load(Log);
         bridge.Load(Log);
-        socialConfig = SocialConfig.Bind(Config, bridge.SetSocialSettings);
+        socialConfig = SocialConfig.Bind(Config, bridge.SetSocialSettings, OnLanguageSettingChanged);
 
         var update = AccessTools.Method(typeof(EventSystem), "Update", Type.EmptyTypes);
         if (update == null)
@@ -127,7 +127,7 @@ public sealed class Plugin : BasePlugin
                 ResolveLanguage();
                 window = new SocialWindow(active.Roster, active.PlayerId, active.ReadJournal, active.ReadCrushes,
                     active.SetCrush, active.FindCityName, () => active.ConnectionState,
-                    language, LanguageLabel, CycleLanguage, active.ReferencedHeroNames, active.DeceasedHeroIds);
+                    language, active.ReferencedHeroNames, active.DeceasedHeroIds);
             }
             lastError = null;
         }
@@ -167,26 +167,20 @@ public sealed class Plugin : BasePlugin
         }
     }
 
+    private void OnLanguageSettingChanged(LanguageChoice _)
+    {
+        ResolveLanguage();
+        window?.ChangeLanguage(language);
+    }
+
     private void ResolveLanguage()
     {
-        var selected = socialConfig.Language.Value == LanguageChoice.Auto ? SocialLanguage.GameLanguage() : socialConfig.Language.Value;
+        var selected = socialConfig.Language == LanguageChoice.Auto ? SocialLanguage.GameLanguage() : socialConfig.Language;
         if (language != null && selected == currentLanguage)
             return;
         currentLanguage = selected;
         language = new SocialLanguage(selected);
-        Log.LogInfo($"Social UI language: {language.Code} ({socialConfig.Language.Value})");
-    }
-
-    private string LanguageLabel() => socialConfig.Language.Value == LanguageChoice.Auto
-        ? $"{language.Text("auto")} · {SocialLanguage.ChoiceLabel(currentLanguage)}"
-        : SocialLanguage.ChoiceLabel(currentLanguage);
-
-    private void CycleLanguage()
-    {
-        var choices = Enum.GetValues<LanguageChoice>();
-        socialConfig.Language.Value = choices[(Array.IndexOf(choices, socialConfig.Language.Value) + 1) % choices.Length];
-        ResolveLanguage();
-        window?.ChangeLanguage(language);
+        Log.LogInfo($"Social UI language: {language.Code} ({socialConfig.Language})");
     }
 
     private void CloseWindows()

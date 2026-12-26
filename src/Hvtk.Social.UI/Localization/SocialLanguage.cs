@@ -52,17 +52,6 @@ internal sealed class SocialLanguage
         _ => LanguageChoice.English,
     };
 
-    public static string ChoiceLabel(LanguageChoice choice) => choice switch
-    {
-        LanguageChoice.English => "English",
-        LanguageChoice.SimplifiedChinese => "简体中文",
-        LanguageChoice.TraditionalChinese => "繁體中文",
-        LanguageChoice.Japanese => "日本語",
-        LanguageChoice.Korean => "한국어",
-        LanguageChoice.Vietnamese => "Tiếng Việt",
-        _ => throw new ArgumentOutOfRangeException(nameof(choice)),
-    };
-
     public string Render(
         LocalizedText? text, Func<string, string?> heroName, string fallback, Func<string, string?>? cityName = null)
     {
