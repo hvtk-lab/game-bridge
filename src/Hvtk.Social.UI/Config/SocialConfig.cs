@@ -25,12 +25,15 @@ internal sealed class SocialConfig : IDisposable
     private readonly ConfigEntry<int> gap;
     private readonly ConfigEntry<int> decay;
     private readonly ConfigEntry<int> conflict;
+    private readonly ConfigEntry<bool> allowPlayerSwornProposals;
+    private readonly ConfigEntry<bool> allowPlayerRomanceProposals;
     private bool disposed;
 
     private SocialConfig(ConfigFile config, Action<SocialSettings> applySettings,
         ConfigEntry<KeyCode> shortcut, ConfigEntry<ShortcutModifier> modifier, ConfigEntry<LanguageChoice> language,
         ConfigEntry<int> interactions, ConfigEntry<int> interval, ConfigEntry<int> sworn,
-        ConfigEntry<int> gap, ConfigEntry<int> decay, ConfigEntry<int> conflict)
+        ConfigEntry<int> gap, ConfigEntry<int> decay, ConfigEntry<int> conflict,
+        ConfigEntry<bool> allowPlayerSwornProposals, ConfigEntry<bool> allowPlayerRomanceProposals)
     {
         this.config = config;
         this.applySettings = applySettings;
@@ -43,6 +46,8 @@ internal sealed class SocialConfig : IDisposable
         this.gap = gap;
         this.decay = decay;
         this.conflict = conflict;
+        this.allowPlayerSwornProposals = allowPlayerSwornProposals;
+        this.allowPlayerRomanceProposals = allowPlayerRomanceProposals;
         config.SettingChanged += OnSettingChanged;
     }
 
@@ -76,6 +81,9 @@ internal sealed class SocialConfig : IDisposable
             config.Bind("Simulation", name, initial,
                 new ConfigDescription(description, new AcceptableValueRange<int>(min, max), "live"));
 
+        ConfigEntry<bool> BindSimulationToggle(string name, bool initial, string description) =>
+            config.Bind("Simulation", name, initial, new ConfigDescription(description, null, "live"));
+
         var defaults = new SocialSettings();
         var bound = new SocialConfig(config, applySettings, shortcut, modifier, language,
             BindSimulation("InteractionsPerHeroPerYear", defaults.InteractionsPerHeroPerYear, 6, 30,
@@ -88,7 +96,11 @@ internal sealed class SocialConfig : IDisposable
                 "Maximum age gap in years for romance and marriage."),
             BindSimulation("AnnualDecayRatePercent", defaults.AnnualDecayRatePercent, 0, 20,
                 "Annual affinity decay after a year of inactivity. Set to 0 to disable."),
-            BindSimulation("ConflictLevel", 2, 1, 3, "Argument frequency: 1 low, 2 normal, 3 high."));
+            BindSimulation("ConflictLevel", 2, 1, 3, "Argument frequency: 1 low, 2 normal, 3 high."),
+            BindSimulationToggle("AllowPlayerSwornProposals", defaults.AllowPlayerSwornProposals,
+                "Allow NPCs to propose sworn brotherhood to the player. Turn off to block player sworn prompts while keeping NPC-to-NPC oaths active."),
+            BindSimulationToggle("AllowPlayerRomanceProposals", defaults.AllowPlayerRomanceProposals,
+                "Allow NPCs to send confession, marriage, and love-rival prompts to the player. Turn off to block player romance prompts while keeping NPC-to-NPC romance active."));
         bound.Apply();
         return bound;
     }
@@ -109,5 +121,6 @@ internal sealed class SocialConfig : IDisposable
 
     private void Apply() => applySettings(new SocialSettings(
         interactions.Value, interval.Value, sworn.Value, gap.Value, decay.Value,
-        conflict.Value switch { 1 => "LOW", 3 => "HIGH", _ => "NORMAL" }));
+        conflict.Value switch { 1 => "LOW", 3 => "HIGH", _ => "NORMAL" },
+        allowPlayerSwornProposals.Value, allowPlayerRomanceProposals.Value));
 }

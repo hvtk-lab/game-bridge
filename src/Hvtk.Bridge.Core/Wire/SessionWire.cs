@@ -12,4 +12,6 @@ public sealed record SocialSettings(
     int MaxSwornSiblings = 3,
     int MaxRomanceAgeGap = 15,
     int AnnualDecayRatePercent = 5,
-    string ConflictLevel = "NORMAL");
+    string ConflictLevel = "NORMAL",
+    bool AllowPlayerSwornProposals = true,
+    bool AllowPlayerRomanceProposals = true);
