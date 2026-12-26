@@ -127,7 +127,7 @@ public sealed class Plugin : BasePlugin
                 ResolveLanguage();
                 window = new SocialWindow(active.Roster, active.PlayerId, active.ReadJournal, active.ReadCrushes,
                     active.SetCrush, active.FindCityName, () => active.ConnectionState,
-                    language, LanguageLabel, CycleLanguage);
+                    language, LanguageLabel, CycleLanguage, active.ReferencedHeroNames);
             }
             lastError = null;
         }

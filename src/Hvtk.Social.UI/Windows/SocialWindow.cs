@@ -67,7 +67,8 @@ internal sealed class SocialWindow
         Func<BridgeConnectionState> readConnectionState,
         SocialLanguage language,
         Func<string> languageLabel,
-        Action changeLanguage)
+        Action changeLanguage,
+        IReadOnlyDictionary<string, string>? referencedHeroNames = null)
     {
         this.playerId = playerId;
         this.language = language;
@@ -76,7 +77,13 @@ internal sealed class SocialWindow
         this.readConnectionState = readConnectionState;
         roster = heroes.Select(entry => (entry.Hero, entry.InPlayerCircle, Fold(entry.Hero.Name))).ToArray();
         SortRoster();
-        names = roster.ToDictionary(entry => entry.Hero.HeroId, entry => entry.Hero.Name, StringComparer.Ordinal);
+        var nameMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (referencedHeroNames != null)
+            foreach (var entry in referencedHeroNames)
+                nameMap[entry.Key] = entry.Value;
+        foreach (var entry in roster)
+            nameMap[entry.Hero.HeroId] = entry.Hero.Name;
+        names = nameMap;
         playerCircleIds = roster.Where(entry => entry.InPlayerCircle).Select(entry => entry.Hero.HeroId).Append(playerId).ToArray();
         this.read = read;
         this.readCrushes = readCrushes;
