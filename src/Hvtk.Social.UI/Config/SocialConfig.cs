@@ -6,19 +6,21 @@ using UnityEngine;
 
 namespace Hvtk.Social.UI.Config;
 
-internal enum ShortcutModifier { None, Alt, Control, Shift }
+internal enum ShortcutModifier { None = 0, Alt = 1, Control = 2, Shift = 3 }
 
 /// <summary>
-/// Single owner of all player-facing Social mod settings: the [UI] bindings shown
-/// in the config file plus the live [Simulation] sliders forwarded to the bridge.
-/// Bridges no longer touch BepInEx config themselves.
+/// Single owner of all player-facing Social mod settings: the [UI] hotkey bindings
+/// and live [Simulation] controls shown in F10 (TKManager), plus the UI language
+/// preference persisted privately (changed directly from the Social Window top bar).
 /// </summary>
 internal sealed class SocialConfig : IDisposable
 {
     private const string LegacyUiConfigId = "io.github.hvtklab.hero-social-ui";
+    private const string UiPrefsFileName = "hvtk-social-ui.prefs";
 
     private readonly ConfigFile config;
     private readonly Action<SocialSettings> applySettings;
+    private readonly ConfigEntry<int> modifier;
     private readonly ConfigEntry<int> interactions;
     private readonly ConfigEntry<int> interval;
     private readonly ConfigEntry<int> sworn;
@@ -27,18 +29,20 @@ internal sealed class SocialConfig : IDisposable
     private readonly ConfigEntry<int> conflict;
     private readonly ConfigEntry<bool> allowPlayerSwornProposals;
     private readonly ConfigEntry<bool> allowPlayerRomanceProposals;
+    private readonly ConfigEntry<bool> showNpcMilestoneNotifications;
     private bool disposed;
 
     private SocialConfig(ConfigFile config, Action<SocialSettings> applySettings,
-        ConfigEntry<KeyCode> shortcut, ConfigEntry<ShortcutModifier> modifier, ConfigEntry<LanguageChoice> language,
+        ConfigEntry<KeyCode> shortcut, ConfigEntry<int> modifier, ConfigEntry<LanguageChoice> language,
         ConfigEntry<int> interactions, ConfigEntry<int> interval, ConfigEntry<int> sworn,
         ConfigEntry<int> gap, ConfigEntry<int> decay, ConfigEntry<int> conflict,
-        ConfigEntry<bool> allowPlayerSwornProposals, ConfigEntry<bool> allowPlayerRomanceProposals)
+        ConfigEntry<bool> allowPlayerSwornProposals, ConfigEntry<bool> allowPlayerRomanceProposals,
+        ConfigEntry<bool> showNpcMilestoneNotifications)
     {
         this.config = config;
         this.applySettings = applySettings;
         Shortcut = shortcut;
-        Modifier = modifier;
+        this.modifier = modifier;
         Language = language;
         this.interactions = interactions;
         this.interval = interval;
@@ -48,61 +52,76 @@ internal sealed class SocialConfig : IDisposable
         this.conflict = conflict;
         this.allowPlayerSwornProposals = allowPlayerSwornProposals;
         this.allowPlayerRomanceProposals = allowPlayerRomanceProposals;
+        this.showNpcMilestoneNotifications = showNpcMilestoneNotifications;
         config.SettingChanged += OnSettingChanged;
     }
 
     public ConfigEntry<KeyCode> Shortcut { get; }
-    public ConfigEntry<ShortcutModifier> Modifier { get; }
+    public ShortcutModifier Modifier => (ShortcutModifier)Math.Clamp(modifier.Value, 0, 3);
     public ConfigEntry<LanguageChoice> Language { get; }
 
     public static SocialConfig Bind(ConfigFile config, Action<SocialSettings> applySettings)
     {
-        // Read previous settings without registering an obsolete second key in TKManager.
+        // Read previous settings without registering obsolete keys in TKManager.
         var key = KeyCode.U;
         var mod = ShortcutModifier.Alt;
         var lang = LanguageChoice.Auto;
-        foreach (var path in new[] { Path.Combine(Paths.ConfigPath, LegacyUiConfigId + ".cfg"), config.ConfigFilePath })
+        var prefsPath = Path.Combine(Paths.ConfigPath, UiPrefsFileName);
+        foreach (var path in new[] { Path.Combine(Paths.ConfigPath, LegacyUiConfigId + ".cfg"), config.ConfigFilePath, prefsPath })
         {
             if (!File.Exists(path)) continue;
             var previous = new ConfigFile(path, false) { SaveOnConfigSet = false };
             key = previous.Bind("UI", "SocialShortcut", key).Value;
             key = previous.Bind("UI", "SocialHotkey", key).Value;
-            mod = previous.Bind("UI", "SocialModifier", mod).Value;
+            mod = ReadModifier(previous, mod);
             lang = previous.Bind("UI", "Language", lang).Value;
         }
         if (key == KeyCode.J && mod == ShortcutModifier.Alt)
             key = KeyCode.U;
 
-        var shortcut = config.Bind("UI", "SocialHotkey", key, "Main key for the social window. None disables the shortcut.");
-        var modifier = config.Bind("UI", "SocialModifier", mod, "Modifier for the social window. None uses the main key alone.");
-        var language = config.Bind("UI", "Language", lang, "Auto follows the game's language. Select Vietnamese for the ToMeoCam translation.");
+        // Persist UI language privately so F10 does not display a redundant read-only enum card;
+        // players switch language directly from the Social Window top bar.
+        var prefs = new ConfigFile(prefsPath, true);
+        var language = prefs.Bind("UI", "Language", lang, "Saved Social Window display language.");
 
-        ConfigEntry<int> BindSimulation(string name, int initial, int min, int max, string description) =>
+        var resolvedLang = lang == LanguageChoice.Auto ? SocialLanguage.GameLanguage() : lang;
+        var text = new SocialLanguage(resolvedLang);
+        string Desc(string configKey) => text.Text($"config.{configKey}");
+
+        var shortcut = config.Bind("UI", "SocialHotkey", key, new ConfigDescription(Desc("SocialHotkey"), null, "live"));
+        var modifier = config.Bind("UI", "SocialModifier", (int)mod,
+            new ConfigDescription(Desc("SocialModifier"), new AcceptableValueRange<int>(0, 3), "live"));
+
+        ConfigEntry<int> BindSimulation(string name, int initial, int min, int max) =>
             config.Bind("Simulation", name, initial,
-                new ConfigDescription(description, new AcceptableValueRange<int>(min, max), "live"));
+                new ConfigDescription(Desc(name), new AcceptableValueRange<int>(min, max), "live"));
 
-        ConfigEntry<bool> BindSimulationToggle(string name, bool initial, string description) =>
-            config.Bind("Simulation", name, initial, new ConfigDescription(description, null, "live"));
+        ConfigEntry<bool> BindSimulationToggle(string name, bool initial) =>
+            config.Bind("Simulation", name, initial, new ConfigDescription(Desc(name), null, "live"));
 
         var defaults = new SocialSettings();
         var bound = new SocialConfig(config, applySettings, shortcut, modifier, language,
-            BindSimulation("InteractionsPerHeroPerYear", defaults.InteractionsPerHeroPerYear, 6, 30,
-                "Target number of social interactions per hero each year."),
-            BindSimulation("SocialIntervalDays", defaults.SocialIntervalDays, 3, 30,
-                "Days between social rounds."),
-            BindSimulation("MaxSwornSiblings", defaults.MaxSwornSiblings, 1, 10,
-                "Maximum sworn siblings per NPC."),
-            BindSimulation("MaxRomanceAgeGap", defaults.MaxRomanceAgeGap, 5, 50,
-                "Maximum age gap in years for romance and marriage."),
-            BindSimulation("AnnualDecayRatePercent", defaults.AnnualDecayRatePercent, 0, 20,
-                "Annual affinity decay after a year of inactivity. Set to 0 to disable."),
-            BindSimulation("ConflictLevel", 2, 1, 3, "Argument frequency: 1 low, 2 normal, 3 high."),
-            BindSimulationToggle("AllowPlayerSwornProposals", defaults.AllowPlayerSwornProposals,
-                "Allow NPCs to propose sworn brotherhood to the player. Turn off to block player sworn prompts while keeping NPC-to-NPC oaths active."),
-            BindSimulationToggle("AllowPlayerRomanceProposals", defaults.AllowPlayerRomanceProposals,
-                "Allow NPCs to send confession, marriage, and love-rival prompts to the player. Turn off to block player romance prompts while keeping NPC-to-NPC romance active."));
+            BindSimulation("InteractionsPerHeroPerYear", defaults.InteractionsPerHeroPerYear, 6, 30),
+            BindSimulation("SocialIntervalDays", defaults.SocialIntervalDays, 3, 30),
+            BindSimulation("MaxSwornSiblings", defaults.MaxSwornSiblings, 1, 10),
+            BindSimulation("MaxRomanceAgeGap", defaults.MaxRomanceAgeGap, 5, 50),
+            BindSimulation("AnnualDecayRatePercent", defaults.AnnualDecayRatePercent, 0, 20),
+            BindSimulation("ConflictLevel", 2, 0, 3),
+            BindSimulationToggle("AllowPlayerSwornProposals", defaults.AllowPlayerSwornProposals),
+            BindSimulationToggle("AllowPlayerRomanceProposals", defaults.AllowPlayerRomanceProposals),
+            BindSimulationToggle("ShowNpcMilestoneNotifications", defaults.ShowNpcMilestoneNotifications));
         bound.Apply();
         return bound;
+    }
+
+    private static ShortcutModifier ReadModifier(ConfigFile source, ShortcutModifier fallback)
+    {
+        var raw = source.Bind("UI", "SocialModifier", fallback.ToString()).Value?.Trim();
+        if (string.IsNullOrEmpty(raw))
+            return fallback;
+        if (int.TryParse(raw, out var numeric) && numeric is >= 0 and <= 3)
+            return (ShortcutModifier)numeric;
+        return Enum.TryParse<ShortcutModifier>(raw, ignoreCase: true, out var parsed) ? parsed : fallback;
     }
 
     public void Dispose()
@@ -121,6 +140,6 @@ internal sealed class SocialConfig : IDisposable
 
     private void Apply() => applySettings(new SocialSettings(
         interactions.Value, interval.Value, sworn.Value, gap.Value, decay.Value,
-        conflict.Value switch { 1 => "LOW", 3 => "HIGH", _ => "NORMAL" },
-        allowPlayerSwornProposals.Value, allowPlayerRomanceProposals.Value));
+        conflict.Value switch { 0 => "NONE", 1 => "LOW", 3 => "HIGH", _ => "NORMAL" },
+        allowPlayerSwornProposals.Value, allowPlayerRomanceProposals.Value, showNpcMilestoneNotifications.Value));
 }

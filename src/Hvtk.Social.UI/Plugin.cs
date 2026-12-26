@@ -204,7 +204,7 @@ public sealed class Plugin : BasePlugin
         popupCommandId = null;
     }
 
-    private bool ModifierHeld() => socialConfig.Modifier.Value switch
+    private bool ModifierHeld() => socialConfig.Modifier switch
     {
         ShortcutModifier.None => true,
         ShortcutModifier.Alt => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt),

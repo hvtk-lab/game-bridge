@@ -14,4 +14,5 @@ public sealed record SocialSettings(
     int AnnualDecayRatePercent = 5,
     string ConflictLevel = "NORMAL",
     bool AllowPlayerSwornProposals = true,
-    bool AllowPlayerRomanceProposals = true);
+    bool AllowPlayerRomanceProposals = true,
+    bool ShowNpcMilestoneNotifications = true);

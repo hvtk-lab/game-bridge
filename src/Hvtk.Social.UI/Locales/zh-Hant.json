@@ -183,5 +183,16 @@
   "SISTER": "姐妹",
   "lookup.status.deceased": "已故",
   "lookup.status.inactive": "未登場",
-  "events.count": "共 {0} 條事件"
+  "events.count": "共 {0} 條事件",
+  "config.SocialHotkey": "社交視窗快捷鍵：開啟社交日誌的主按鍵。設為停用可關閉快捷鍵。",
+  "config.SocialModifier": "快捷鍵修飾鍵：0 無、1 Alt、2 Ctrl、3 Shift，與主按鍵組合使用。",
+  "config.InteractionsPerHeroPerYear": "年度社交頻率：每位武將每年目標社交次數。",
+  "config.SocialIntervalDays": "模擬結算間隔：每輪結算相隔天數（僅調整分批節奏，不改變年度總次數）。",
+  "config.MaxSwornSiblings": "結義人數上限：每位武將最多可擁有的結義兄弟姐妹數量。",
+  "config.MaxRomanceAgeGap": "情緣年齡差上限：表白與成婚允許的最大年齡差（歲）。",
+  "config.AnnualDecayRatePercent": "年度好感衰減：一年未互動後的年度衰減百分比（設為 0 關閉）。",
+  "config.ConflictLevel": "衝突發生頻率：0 關閉、1 較低、2 正常、3 較高。",
+  "config.AllowPlayerSwornProposals": "向玩家發起結義：允許武將向你提議結義（關閉後不影響武將之間結義）。",
+  "config.AllowPlayerRomanceProposals": "向玩家發起情緣：允許表白、求婚與情敵事件提示（關閉後不影響武將之間戀愛成婚）。",
+  "config.ShowNpcMilestoneNotifications": "武將大事彈窗提示：武將結義或成婚時顯示彈窗（關閉後仍會記錄在日誌中）。"
 }

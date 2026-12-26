@@ -183,5 +183,16 @@
   "category.BATTLE": "Battle",
   "lookup.status.deceased": "Deceased",
   "lookup.status.inactive": "Not in play",
-  "events.count": "{0} events"
+  "events.count": "{0} events",
+  "config.SocialHotkey": "Social window hotkey: Main key to open Social Journal. Disable to turn off the shortcut.",
+  "config.SocialModifier": "Hotkey modifier: 0 None, 1 Alt, 2 Ctrl, 3 Shift. Combined with the main hotkey.",
+  "config.InteractionsPerHeroPerYear": "Yearly social activity: Target social interactions per officer each year.",
+  "config.SocialIntervalDays": "Simulation round interval: Days between rounds (batches events; does not change yearly total).",
+  "config.MaxSwornSiblings": "Max sworn siblings: Maximum sworn siblings allowed per officer.",
+  "config.MaxRomanceAgeGap": "Max romance age gap: Maximum age difference in years for confession and marriage.",
+  "config.AnnualDecayRatePercent": "Annual affinity decay: Yearly decay percent after 1 year without interaction (0 disables).",
+  "config.ConflictLevel": "Conflict frequency: 0 Off, 1 Low, 2 Normal, 3 High.",
+  "config.AllowPlayerSwornProposals": "Player sworn proposals: Allow NPCs to propose sworn brotherhood to you (NPC-to-NPC stays on).",
+  "config.AllowPlayerRomanceProposals": "Player romance prompts: Allow NPC confessions, marriage, and love-rival prompts (NPC-to-NPC stays on).",
+  "config.ShowNpcMilestoneNotifications": "NPC milestone banners: Show pop-up alerts when NPCs swear oaths or marry (always logged in Journal)."
 }

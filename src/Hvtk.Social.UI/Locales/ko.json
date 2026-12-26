@@ -183,5 +183,16 @@
   "SISTER": "자매",
   "lookup.status.deceased": "사망",
   "lookup.status.inactive": "미등장",
-  "events.count": "{0}건의 사건"
+  "events.count": "{0}건의 사건",
+  "config.SocialHotkey": "교류 창 단축키: 교류 일지를 여는 기본 키입니다. 비활성화하면 단축키를 끕니다.",
+  "config.SocialModifier": "보조 키: 0 없음, 1 Alt, 2 Ctrl, 3 Shift. 기본 키와 함께 사용합니다.",
+  "config.InteractionsPerHeroPerYear": "연간 교류 빈도: 무장 1인당 연간 목표 교류 횟수입니다.",
+  "config.SocialIntervalDays": "시뮬레이션 처리 간격: 라운드 사이의 일수입니다(분할 주기만 바뀌며 연간 총횟수는 동일).",
+  "config.MaxSwornSiblings": "의형제 최대 수: 무장당 맺을 수 있는 최대 의형제 수입니다.",
+  "config.MaxRomanceAgeGap": "연애 최대 나이 차: 고백과 혼인에 허용되는 최대 나이 차이(세)입니다.",
+  "config.AnnualDecayRatePercent": "연간 친밀도 감소율: 1년간 교류가 없을 때의 연간 감소 비율입니다(0이면 비활성화).",
+  "config.ConflictLevel": "갈등 빈도: 0 끄기, 1 낮음, 2 보통, 3 높음.",
+  "config.AllowPlayerSwornProposals": "플레이어 의형제 제안: 무장이 플레이어에게 의형제를 제안합니다(무장 간 결의는 유지).",
+  "config.AllowPlayerRomanceProposals": "플레이어 연애 제안: 고백, 청혼, 연적 알림을 허용합니다(무장 간 연애는 유지).",
+  "config.ShowNpcMilestoneNotifications": "무장 전환점 배너 알림: 무장의 결의·혼인 시 알림을 표시합니다(일지에는 항상 기록)."
 }

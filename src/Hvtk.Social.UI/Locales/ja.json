@@ -183,5 +183,16 @@
   "category.BATTLE": "合戦",
   "lookup.status.deceased": "故人",
   "lookup.status.inactive": "未登場",
-  "events.count": "{0} 件の出来事"
+  "events.count": "{0} 件の出来事",
+  "config.SocialHotkey": "社交画面のショートカット：社交日誌を開く主キー。無効にするとショートカットをオフにします。",
+  "config.SocialModifier": "修飾キー：0 なし、1 Alt、2 Ctrl、3 Shift。主キーと組み合わせて使用します。",
+  "config.InteractionsPerHeroPerYear": "年間の交流頻度：武将1人あたりの年間目標交流回数。",
+  "config.SocialIntervalDays": "シミュレーション間隔：処理ラウンド間の日数（分割ペースのみで年間総数は変わりません）。",
+  "config.MaxSwornSiblings": "義兄弟の上限：武将1人あたりに結べる義兄弟の最大人数。",
+  "config.MaxRomanceAgeGap": "恋愛の年齢差上限：告白や婚姻が成立する最大年齢差（歳）。",
+  "config.AnnualDecayRatePercent": "年間の親密度減衰：1年間交流がない場合の年間減衰率（0で無効）。",
+  "config.ConflictLevel": "対立の発生頻度：0 オフ、1 低、2 標準、3 高。",
+  "config.AllowPlayerSwornProposals": "プレイヤーへの義兄弟提案：武将からあなたへの義兄弟の誘いを許可（武将同士は継続）。",
+  "config.AllowPlayerRomanceProposals": "プレイヤーへの恋愛イベント：告白・求婚・恋敵の選択を許可（武将同士の恋愛は継続）。",
+  "config.ShowNpcMilestoneNotifications": "武将転機の通知バナー：武将の義兄弟・婚姻時に通知を表示（日誌には常に記録）。"
 }

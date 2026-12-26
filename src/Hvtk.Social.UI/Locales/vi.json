@@ -183,5 +183,16 @@
   "category.BATTLE": "Chiến trận",
   "lookup.status.deceased": "Đã mất",
   "lookup.status.inactive": "Chưa xuất hiện",
-  "events.count": "{0} sự kiện"
+  "events.count": "{0} sự kiện",
+  "config.SocialHotkey": "Phím tắt sổ giao hảo: Phím chính mở Tình Nghĩa Giang Hồ. Chọn Tắt để bỏ phím tắt.",
+  "config.SocialModifier": "Phím bổ trợ: 0 Không, 1 Alt, 2 Ctrl, 3 Shift. Kết hợp cùng phím chính.",
+  "config.InteractionsPerHeroPerYear": "Tần suất giao lưu mỗi năm: Số lượt giao lưu mục tiêu của mỗi tướng trong một năm.",
+  "config.SocialIntervalDays": "Chu kỳ gom lượt mô phỏng: Số ngày giữa hai đợt xử lý (chỉ chia mẻ, không đổi tổng lượt mỗi năm).",
+  "config.MaxSwornSiblings": "Giới hạn kết nghĩa: Số huynh đệ kết nghĩa tối đa của mỗi tướng.",
+  "config.MaxRomanceAgeGap": "Chênh lệch tuổi tình duyên: Số năm chênh lệch tối đa để tỏ tình và kết hôn.",
+  "config.AnnualDecayRatePercent": "Suy giảm hảo cảm mỗi năm: Tỉ lệ giảm sau 1 năm không gặp nhau (0 để tắt).",
+  "config.ConflictLevel": "Tần suất xung đột: 0 Tắt, 1 Thấp, 2 Bình thường, 3 Cao.",
+  "config.AllowPlayerSwornProposals": "Lời mời kết nghĩa tới bạn: Cho phép tướng đề nghị kết nghĩa với bạn (NPC với nhau vẫn chạy).",
+  "config.AllowPlayerRomanceProposals": "Tình duyên gửi tới bạn: Cho phép lời tỏ tình, cầu hôn và tình địch (NPC với nhau vẫn chạy).",
+  "config.ShowNpcMilestoneNotifications": "Thông báo dấu mốc NPC: Hiện banner khi NPC kết nghĩa hoặc thành hôn (luôn lưu trong Nhật ký)."
 }
