@@ -3,10 +3,108 @@ using System.Text;
 
 namespace Hvtk.Social.UI.Formatting;
 
+internal enum ConnectionFilter
+{
+    All,
+    Bonds,
+    Family,
+    Hostile,
+}
+
+internal enum ConnectionTone
+{
+    Bond,
+    Romance,
+    Family,
+    Hostile,
+    Friendly,
+}
+
+internal readonly record struct ConnectionCounts(int Total, int Bonds, int Family, int Hostile);
+
 internal static class LookupDetailFormatter
 {
     internal const int MaxNpcConnections = 6;
     internal const int MaxRecentEvents = 2;
+
+    public static ConnectionTone ClassifyConnection(SocialRelationship relationship)
+    {
+        if (LevelOf(relationship) < 0)
+            return ConnectionTone.Hostile;
+        return relationship.SpecialRole switch
+        {
+            SpecialRelationType.SPOUSE or SpecialRelationType.LOVER or SpecialRelationType.BELOVED => ConnectionTone.Romance,
+            SpecialRelationType.SWORN_BOND => ConnectionTone.Bond,
+            SpecialRelationType.FATHER or SpecialRelationType.MOTHER or SpecialRelationType.CHILD
+                or SpecialRelationType.BROTHER or SpecialRelationType.SISTER => ConnectionTone.Family,
+            _ => ConnectionTone.Friendly,
+        };
+    }
+
+    public static bool MatchesFilter(SocialRelationship relationship, ConnectionFilter filter) => filter switch
+    {
+        ConnectionFilter.All => true,
+        ConnectionFilter.Hostile => LevelOf(relationship) < 0,
+        ConnectionFilter.Family => relationship.SpecialRole is SpecialRelationType.FATHER or SpecialRelationType.MOTHER
+            or SpecialRelationType.CHILD or SpecialRelationType.BROTHER or SpecialRelationType.SISTER,
+        ConnectionFilter.Bonds => relationship.SpecialRole is SpecialRelationType.SWORN_BOND
+            or SpecialRelationType.SPOUSE or SpecialRelationType.LOVER or SpecialRelationType.BELOVED,
+        _ => true,
+    };
+
+    public static IReadOnlyList<SocialRelationship> FilterConnections(
+        IReadOnlyList<SocialRelationship> npcConnections,
+        ConnectionFilter filter)
+    {
+        if (filter == ConnectionFilter.All)
+            return npcConnections;
+        var filtered = new List<SocialRelationship>(npcConnections.Count);
+        for (var i = 0; i < npcConnections.Count; i++)
+            if (MatchesFilter(npcConnections[i], filter))
+                filtered.Add(npcConnections[i]);
+        return filtered;
+    }
+
+    public static ConnectionCounts CountConnections(IReadOnlyList<SocialRelationship> npcConnections)
+    {
+        var bonds = 0;
+        var family = 0;
+        var hostile = 0;
+        for (var i = 0; i < npcConnections.Count; i++)
+        {
+            var rel = npcConnections[i];
+            if (MatchesFilter(rel, ConnectionFilter.Bonds)) bonds++;
+            if (MatchesFilter(rel, ConnectionFilter.Family)) family++;
+            if (MatchesFilter(rel, ConnectionFilter.Hostile)) hostile++;
+        }
+        return new ConnectionCounts(npcConnections.Count, bonds, family, hostile);
+    }
+
+    public static string PartnerIdOf(SocialRelationship relationship, string selectedHeroId) =>
+        PartnerRef(relationship, selectedHeroId).HeroId;
+
+    public static string FormatRelationColumn(
+        SocialRelationship relationship,
+        Func<SpecialRelationType, string> roleLabel,
+        Func<string, object[], string> text)
+    {
+        var level = LevelOf(relationship);
+        var tierName = text($"level.{Math.Clamp(level, -6, 7)}", Array.Empty<object>());
+        if (relationship.SpecialRole is { } role)
+        {
+            var roleName = roleLabel(role);
+            return level < 0 ? $"{roleName} · {tierName} ({level})" : roleName;
+        }
+        return level < 0
+            ? $"{text("HOSTILE", Array.Empty<object>())} · {tierName} ({level})"
+            : tierName;
+    }
+
+    public static string FormatScoreColumn(RelationMetrics metrics)
+    {
+        var total = TotalScore(metrics);
+        return total > 0 ? $"+{total}" : total.ToString();
+    }
 
     public static IReadOnlyList<SocialRelationship> FilterNpcConnections(
         IReadOnlyList<SocialRelationship> relationships,

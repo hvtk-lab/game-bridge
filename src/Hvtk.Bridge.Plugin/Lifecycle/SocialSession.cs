@@ -26,8 +26,13 @@ public sealed class SocialSession
     internal void Invalidate() => active = false;
     public bool CanPresent => active && WorldInterop.CanShowSocialUi();
 
-    public Task<SocialJournal> ReadJournal(string? heroId, string[]? participantIds, CancellationToken cancellationToken) =>
-        connection.ReadJournal(world, heroId, cancellationToken, participantIds);
+    public Task<SocialJournal> ReadJournal(
+        string? heroId,
+        string[]? participantIds,
+        CancellationToken cancellationToken,
+        int? limit = null,
+        string? category = null) =>
+        connection.ReadJournal(world, heroId, cancellationToken, participantIds, limit, category);
 
     public Task<PlayerCrushes> ReadCrushes(CancellationToken cancellationToken) =>
         connection.ReadCrushes(world, cancellationToken);
