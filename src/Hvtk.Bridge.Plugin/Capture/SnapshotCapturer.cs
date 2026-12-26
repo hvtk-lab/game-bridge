@@ -34,9 +34,8 @@ internal sealed class SnapshotCapturer
                 if (snapshot == null)
                     continue;
                 Heroes.Add(snapshot);
-                if (id != playerId)
-                    SocialRoster.Add((new HeroRef(id, snapshot.Name, snapshot.FactionId),
-                        HeroInterop.IsInPlayerCircle(snapshot, playerFaction, playerId)));
+                SocialRoster.Add((new HeroRef(id, snapshot.Name, snapshot.FactionId),
+                    id == playerId || HeroInterop.IsInPlayerCircle(snapshot, playerFaction, playerId)));
             }
             catch (Exception ex)
             {
