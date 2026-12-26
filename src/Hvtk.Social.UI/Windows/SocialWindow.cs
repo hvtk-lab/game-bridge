@@ -68,6 +68,7 @@ internal sealed class SocialWindow
     private Text? heroSummaryLabel;
     private Button? crushButton;
     private Text? crushButtonLabel;
+    private Text? specialRoleBadgeLabel;
     private Text? connectionsTabLabel;
     private Text? eventsTabLabel;
     private Text? detailStatusLabel;
@@ -327,6 +328,7 @@ internal sealed class SocialWindow
         heroSummaryLabel = null;
         crushButton = null;
         crushButtonLabel = null;
+        specialRoleBadgeLabel = null;
         connectionsTabLabel = null;
         eventsTabLabel = null;
         detailStatusLabel = null;
@@ -420,6 +422,8 @@ internal sealed class SocialWindow
         heroSummaryLabel = Label("", rightX + 16f, bodyTop + 44f, rightW - 246f, 26f, 16, Muted, TextAnchor.MiddleLeft);
         crushButton = ChoiceWindow.AddButton(window!, "", rightX + rightW - 220f, bodyTop + 20f, 208f, 38f, ToggleSelectedCrush, 16);
         crushButtonLabel = crushButton.GetComponentInChildren<Text>();
+        specialRoleBadgeLabel = Label("", rightX + rightW - 220f, bodyTop + 24f, 204f, 30f, 16, Gold, TextAnchor.MiddleRight);
+        specialRoleBadgeLabel.gameObject.SetActive(false);
 
         // Right pane: Sub-tabs + Filter bar
         var subBarY = bodyTop + 88f;
@@ -880,14 +884,31 @@ internal sealed class SocialWindow
             heroNameLabel.text = selected?.Name ?? language.Text("lookupHeading");
         }
 
-        var showCrush = !string.IsNullOrEmpty(playerId) && selected != null && selected.HeroId != playerId;
+        var isSelectedPlayer = !string.IsNullOrEmpty(playerId) && selected != null && selected.HeroId == playerId;
+        var isDetailLoaded = selected != null && request == null && data != null;
+        var playerRel = isDetailLoaded && !isSelectedPlayer
+            ? FindPlayerRelationship(data!.Relationships, playerId, selected!.HeroId)
+            : null;
+        var playerSpecialRole = playerRel?.SpecialRole;
+        var isCrush = IsSelectedCrush();
+        var showSpecialBadge = isDetailLoaded && !isSelectedPlayer && playerSpecialRole != null && !isCrush;
+        var showCrush = isDetailLoaded && !isSelectedPlayer && (playerSpecialRole == null || isCrush);
         if (crushButton != null)
         {
             crushButton.gameObject.SetActive(showCrush);
             if (showCrush)
             {
-                crushButtonLabel!.text = language.Text(IsSelectedCrush() ? "crush.unmark" : "crush.mark");
+                crushButtonLabel!.text = language.Text(isCrush ? "crush.unmark" : "crush.mark");
                 crushButton.interactable = crushUpdateRequest == null;
+            }
+        }
+        if (specialRoleBadgeLabel != null)
+        {
+            specialRoleBadgeLabel.gameObject.SetActive(showSpecialBadge);
+            if (showSpecialBadge && playerSpecialRole is { } role && playerRel != null)
+            {
+                specialRoleBadgeLabel.text = language.Relation(role);
+                specialRoleBadgeLabel.color = ToneColor(LookupDetailFormatter.ClassifyConnection(playerRel));
             }
         }
 
@@ -1188,6 +1209,24 @@ internal sealed class SocialWindow
         label.raycastTarget = false;
         label.supportRichText = false;
         return label;
+    }
+
+    private static SocialRelationship? FindPlayerRelationship(
+        IReadOnlyList<SocialRelationship> relationships,
+        string? playerId,
+        string selectedHeroId)
+    {
+        if (string.IsNullOrEmpty(playerId))
+            return null;
+        for (var i = 0; i < relationships.Count; i++)
+        {
+            var rel = relationships[i];
+            var involvesSelected = rel.HeroA.HeroId == selectedHeroId || rel.HeroB.HeroId == selectedHeroId;
+            var involvesPlayer = rel.HeroA.HeroId == playerId || rel.HeroB.HeroId == playerId;
+            if (involvesSelected && involvesPlayer)
+                return rel;
+        }
+        return null;
     }
 
     private string? FindName(string id) => names.TryGetValue(id, out var name) ? name : null;
