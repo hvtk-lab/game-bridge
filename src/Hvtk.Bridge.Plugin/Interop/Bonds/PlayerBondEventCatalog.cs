@@ -56,8 +56,8 @@ public static class PlayerBondEventCatalog
         };
 
     // BELOVED always routes to unmarried confession (1172008 / GirlFriend).
-    // LOVER keeps the npcHasSpouse split while server confession still emits
-    // LOVER for both paths (until Slice 3C separates unmarried BELOVED).
+    // LOVER routes by npcHasSpouse to support married extramarital affairs (1197308 / Lover)
+    // alongside unmarried fallback. Unmarried server confessions emit BELOVED since server#55.
     public static IReadOnlyList<string> SelectEventIds(
         BondType relation,
         bool npcHasSpouse) =>

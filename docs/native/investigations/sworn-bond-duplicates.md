@@ -80,3 +80,21 @@ references across branches, not a list to replay. The data does not
 identify which handler settles a bond between two NPCs. Trace the writer
 and both participant IDs before invoking any settlement outside the player
 ceremony. Do not replay rewards to repair a stored pair.
+
+## Follow-up: NPC romantic bond duplicates (2026-12-26)
+
+In a live save (`Zhang He WJ10008 ↔ Yuan Sique WJ10981`), the native Officer
+Profile → Connections panel rendered **two** cards after a romantic bond was
+applied (`Yuan Sique — Lover` and `Yuan Sique — Good Friend`). Unlike
+`NormalizeNpcSworn`, `WorldInterop.SetRelation` had previously called only
+`ClearSworn` without removing pre-existing `CDGIJNJECOF` (`RelationLevels`)
+entries on `SPOUSE`/`BELOVED`/`LOVER`, and `SweepStaleBonds` scanned only
+`SwornBonds`.
+
+Fixed in `game-bridge#91`: `BondInterop.ClearRelationLevels` removes
+`CDGIJNJECOF` in both directions when applying NPC–NPC romantic bonds, and
+`SweepStaleBonds` clears stale NPC–NPC `RelationLevels` beside `SpouseBonds`
+on load. Verified at apply time on `Zhang He ↔ Yuan Sique`
+(`removed duplicate level entries`). Note that native Profile still renders
+`Lover` for unmarried NPC–NPC entries in `MMLDBKMOPMP` because NPC pairs lack
+the player-only `NICEEFBKNMH` stage field (`GirlFriend=10` vs `Lover=14`).

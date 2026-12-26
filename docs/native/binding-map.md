@@ -65,8 +65,13 @@ force the Brother stage. See the [progression regression](investigations/sworn-p
 
 Explicit NPC settlement uses `NormalizeNpcSworn` to equalize the two values,
 apply the existing slot 1 tier workaround (definition 6, score floor 8000)
-and clear duplicate level entries. The load sweep handles stale NPC level
-entries and conflicting sworn entries. See [relationship verification](relationship-verification.md).
+and clear duplicate level entries. Applying an NPC–NPC romantic bond
+(`SPOUSE`/`BELOVED`/`LOVER`) in `WorldInterop.SetRelation` similarly calls
+`BondInterop.ClearSworn` and `BondInterop.ClearRelationLevels` (`CDGIJNJECOF`).
+The load sweep (`SwornBondSaveInterop.SweepStaleBonds`) handles stale NPC
+level entries on both `SwornBonds` and `SpouseBonds`, plus conflicting sworn
+entries. See [relationship verification](relationship-verification.md) and
+[duplicate bond rows](investigations/sworn-bond-duplicates.md).
 
 ## Native-social capture
 
@@ -85,9 +90,11 @@ wire) without suppressing the others:
   family roles from scenario metadata (`GameMetadataReader`), sworn keys
   `CBNFNNLDMML`, romantic keys `MMLDBKMOPMP`, spouse list `DNHEHPOACFA`.
   A spouse present in both romance sources resolves to one `SPOUSE`; a
-  romance entry is `LOVER` only when absent from the spouse list; stale
-  sworn membership beside a confirmed lover/spouse yields to the romantic
-  role (PR #55 policy, applied logically — capture never writes). If any
+  romance entry is `BELOVED` when `SpecialRelationsNormalizer.Inputs.BelovedPartners`
+  confirms unmarried courtship (`GIRLFRIEND` stage 10), or `LOVER` otherwise
+  only when absent from the spouse list; stale sworn membership beside a
+  confirmed beloved, lover, or spouse yields to the romantic role (PR #55
+  policy, applied logically — capture never writes). If any
   input is unavailable or a conflict stays unresolved (e.g. `FATHER` and
   `BROTHER` for one partner), the diagnostic is logged and the owner's
   whole `specialRelations` map is omitted for that tick. Family input is
@@ -111,9 +118,31 @@ wire) without suppressing the others:
 
 Capture is read-only and does not extend the existing load-time
 auto-sweep (`SwornBondSaveInterop.SweepStaleBonds`).
+`HeroInterop.DeceasedHeroIds()` separately reports heroes whose `PAEABACMIMN`
+status is `DODGGDOMKIB.Death` (`UnShow`, `UnFound`, `Show`, `Death`), keeping
+unborn/inactive heroes distinct from confirmed deaths.
 Capture uses the direct accessors above; the runtime-discovered bindings
 below remain the write/read path for `BondInterop.Read`/`Apply`, and the
 two must agree.
+
+## TKManager (F10) UI notes
+
+Observed in `TKManager.dll` (`1.x`) / `TKUIKit.dll` (`1.1.0`) on 2026-12-26:
+
+- `Mod.Entries()` enumerates `((BasePlugin)plugin.Instance).Config.Keys`; only
+  `KeyCode`, `int`, and `bool` are editable in F10 (other enums render as
+  `"Edit in file"`). Entries without the `"live"` tag display `"After restart"`.
+- Every `KeyCode` entry is automatically moved into a virtual `\u0001keys`
+  (**Hotkeys**) tab, so naming a config section `"Hotkeys"` duplicates the tab.
+  `SocialConfig` uses `Simulation` (6 numeric items = 1 full page), `Proposals`
+  (2 toggles), `Interface` (`SocialModifier` `0..3` + milestone banners,
+  auto-translated by `TKManager`), and `Hotkeys` (`SocialHotkey`).
+- `TKManager.Split` splits each description at the first `:`, `：`, `.`, or `。`
+  into the card title and subtitle.
+- Known `TKManager` bug: **Reset all** never resets because `PageMod` sets
+  `confirmReset = true` and calls `Open(current)`, which calls `Window.Open` →
+  `CloseAll()` before reassigning `mine`, firing the old window's `OnClose` and
+  clearing `confirmReset` back to `false`. Per-entry **Default** works normally.
 
 ## Bond entries and ceremonies
 
