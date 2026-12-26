@@ -767,6 +767,20 @@ internal sealed class BondInterop
             log?.Invoke($"BondInterop.ClearSworn {first.NativeId()}<->{second.NativeId()}: removed stale sworn entries.");
     }
 
+    // Remove duplicate friendship-tier rows (CDGIJNJECOF) when an NPC<->NPC
+    // romantic bond is applied so the Connections panel does not render both
+    // a Lover/Spouse card and a stale Friend/Good Friend card for the same pair.
+    public void ClearRelationLevels(HeroRecord first, HeroRecord second, Action<string>? log = null)
+    {
+        var removed = false;
+        try { removed |= first.State()?.RelationLevels()?.Remove(second.NativeId()) == true; }
+        catch (Exception) { }
+        try { removed |= second.State()?.RelationLevels()?.Remove(first.NativeId()) == true; }
+        catch (Exception) { }
+        if (removed)
+            log?.Invoke($"BondInterop.ClearRelationLevels {first.NativeId()}<->{second.NativeId()}: removed duplicate level entries.");
+    }
+
     private static void SetSwornTier(HeroRecord hero)
     {
         var state = hero.State();

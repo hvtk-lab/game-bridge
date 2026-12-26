@@ -79,9 +79,10 @@ internal static class SwornBondSaveInterop
     // Load-time auto-correction for stale saves, no command round-trip:
     // (a) sworn entries beside a spouse/lover bond are removed (priority
     // Spouse > Lover > Sworn, including native-invite-created pairs that
-    // were never tracked); (b) level entries on NPC<->NPC sworn pairs are
-    // removed (they render as a duplicate Best Friend row; native sworn
-    // pairs carry none). Runs once per successful load, idempotent.
+    // were never tracked); (b) level entries on NPC<->NPC sworn or
+    // spouse/lover pairs are removed (they render as a duplicate Friend /
+    // Good Friend / Best Friend row beside the bond card). Runs once per
+    // successful load, idempotent.
     private static void SweepStaleBonds()
     {
         var clearedSworn = 0;
@@ -101,28 +102,42 @@ internal static class SwornBondSaveInterop
             foreach (var heroId in ids)
             {
                 var state = WorldInterop.FindHero(heroId)?.State();
-                var sworn = state?.SwornBonds();
-                if (sworn == null || sworn.Count == 0)
+                if (state == null)
                     continue;
+                var sworn = state.SwornBonds();
+                var spouses = state.SpouseBonds();
+                var levels = state.RelationLevels();
                 var staleSworn = new List<string>();
-                var staleLevels = new List<string>();
-                var st = state!;
-                foreach (var bond in sworn)
+                var staleLevels = new HashSet<string>(StringComparer.Ordinal);
+                if (sworn is { Count: > 0 })
                 {
-                    var otherId = bond.Key;
-                    // Independent checks: a stale pair can carry both a
-                    // spouse-conflicting sworn entry and a duplicate-causing
-                    // level entry; clear each on its own merits.
-                    if (st.SpouseBonds()?.ContainsKey(otherId) == true)
-                        staleSworn.Add(otherId);
-                    if (playerId != null && heroId != playerId && otherId != playerId &&
-                        st.RelationLevels()?.ContainsKey(otherId) == true)
-                        staleLevels.Add(otherId);
+                    foreach (var bond in sworn)
+                    {
+                        var otherId = bond.Key;
+                        // Independent checks: a stale pair can carry both a
+                        // spouse-conflicting sworn entry and a duplicate-causing
+                        // level entry; clear each on its own merits.
+                        if (spouses?.ContainsKey(otherId) == true)
+                            staleSworn.Add(otherId);
+                        if (playerId != null && heroId != playerId && otherId != playerId &&
+                            levels?.ContainsKey(otherId) == true)
+                            staleLevels.Add(otherId);
+                    }
+                }
+                if (spouses is { Count: > 0 } && levels is { Count: > 0 } &&
+                    playerId != null && heroId != playerId)
+                {
+                    foreach (var bond in spouses)
+                    {
+                        var otherId = bond.Key;
+                        if (otherId != playerId && levels.ContainsKey(otherId))
+                            staleLevels.Add(otherId);
+                    }
                 }
                 foreach (var otherId in staleSworn)
-                    try { sworn.Remove(otherId); clearedSworn++; cleared.Add($"{heroId}->{otherId}:sworn"); } catch (Exception) { }
+                    try { sworn!.Remove(otherId); clearedSworn++; cleared.Add($"{heroId}->{otherId}:sworn"); } catch (Exception) { }
                 foreach (var otherId in staleLevels)
-                    try { st.RelationLevels()?.Remove(otherId); clearedLevels++; cleared.Add($"{heroId}->{otherId}:level"); } catch (Exception) { }
+                    try { levels!.Remove(otherId); clearedLevels++; cleared.Add($"{heroId}->{otherId}:level"); } catch (Exception) { }
             }
             log?.LogInfo($"Sworn bond sweep: roster={ids.Count}, player={playerId ?? "<none>"}, clearedSworn={clearedSworn}, clearedLevels={clearedLevels}, cleared=[{string.Join(", ", cleared.Take(24))}].");
         }

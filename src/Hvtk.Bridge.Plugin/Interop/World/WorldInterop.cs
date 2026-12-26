@@ -269,7 +269,10 @@ internal sealed class WorldInterop
         if (applied && relation == BondType.SWORN_BOND)
             applied = bonds.NormalizeNpcSworn(first, second, log);
         if (applied && relation is BondType.SPOUSE or BondType.BELOVED or BondType.LOVER)
+        {
             bonds.ClearSworn(first, second, log);
+            bonds.ClearRelationLevels(first, second, log);
+        }
         if (!applied)
             throw new InvalidOperationException($"Persistent {relation} bindings could not be verified.");
         return true;
