@@ -252,6 +252,10 @@ internal sealed class WorldLifecycleCoordinator
         {
             sentDate = date;
             socialSession!.Roster = capture.SocialRoster.AsReadOnly();
+            socialSession!.ReferencedHeroNames = referencedNames ?? new Dictionary<string, string>(StringComparer.Ordinal);
+            socialSession!.DeceasedHeroIds = deceasedHeroIds != null
+                ? new HashSet<string>(deceasedHeroIds, StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
         }
         capture = null;
         if (sentDate != date)

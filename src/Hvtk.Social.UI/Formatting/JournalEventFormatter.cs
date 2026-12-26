@@ -9,8 +9,6 @@ internal static class JournalEventFormatter
     internal static string RelationKey(SpecialRelationType role) => role switch
     {
         SpecialRelationType.SWORN_BOND => "SWORN_SIBLING",
-        SpecialRelationType.BROTHER or SpecialRelationType.SISTER => "SIBLING",
-        SpecialRelationType.CHILD or SpecialRelationType.FATHER or SpecialRelationType.MOTHER => "PARENT",
         _ => role.ToString()
     };
 

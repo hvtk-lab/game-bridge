@@ -69,9 +69,20 @@ internal sealed class BridgeHttpClient : IDisposable
     public Task<SocialSettings> UpdateSocialSettings(SocialSettings settings, CancellationToken ct) =>
         Send<SocialSettings>(HttpMethod.Put, "/api/v1/social/settings", settings, fastTimeout, ct);
 
-    public Task<SocialJournal> ReadJournal(string campaignKey, long epoch, string? heroId, string[]? participantIds, CancellationToken ct)
+    public Task<SocialJournal> ReadJournal(
+        string campaignKey,
+        long epoch,
+        string? heroId,
+        string[]? participantIds,
+        CancellationToken ct,
+        int? limit = null,
+        string? category = null)
     {
         var path = $"/api/v1/social/journal?campaignKey={Uri.EscapeDataString(campaignKey)}&sessionEpoch={epoch}";
+        if (limit.HasValue)
+            path += $"&limit={limit.Value}";
+        if (!string.IsNullOrWhiteSpace(category))
+            path += $"&category={Uri.EscapeDataString(category)}";
         if (participantIds != null)
             return Send<SocialJournal>(HttpMethod.Post, path, participantIds, fastTimeout, ct);
         if (heroId != null)

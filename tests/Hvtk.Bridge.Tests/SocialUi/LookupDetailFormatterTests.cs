@@ -365,4 +365,48 @@ public sealed class LookupDetailFormatterTests
         Assert.Contains("Dong Zhuo — Hostile · Antagonistic (-3) (-310)", caoRendered);
         Assert.DoesNotContain("Xiahou Dun", caoRendered);
     }
+
+    [Fact]
+    public void ClassifyFilterCountAndFormatColumnsSupportLookupTableRework()
+    {
+        var catalog = LoadLocale("en");
+        var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
+        var role = RoleFrom(catalog);
+
+        var sunCe = new HeroRef("hero_sunce", "Sun Ce");
+        var connections = new[]
+        {
+            new SocialRelationship(sunCe, new HeroRef("hero_huangzu", "Huang Zu"), new RelationMetrics(Favor: -950), RelationLevel: RelationLevel.BLOOD_FEUD),
+            new SocialRelationship(sunCe, new HeroRef("hero_zhouyu", "Zhou Yu"), new RelationMetrics(Favor: 1200), SpecialRole: SpecialRelationType.SWORN_BOND, RelationLevel: RelationLevel.BONDED),
+            new SocialRelationship(sunCe, new HeroRef("hero_daqiao", "Da Qiao"), new RelationMetrics(Favor: 1000), SpecialRole: SpecialRelationType.SPOUSE, RelationLevel: RelationLevel.BONDED),
+            new SocialRelationship(sunCe, new HeroRef("hero_sunquan", "Sun Quan"), new RelationMetrics(Favor: 0), SpecialRole: SpecialRelationType.BROTHER),
+            new SocialRelationship(sunCe, new HeroRef("hero_taishici", "Taishi Ci"), new RelationMetrics(Favor: 350), RelationLevel: RelationLevel.FRIEND),
+        };
+
+        Assert.Equal(ConnectionTone.Hostile, LookupDetailFormatter.ClassifyConnection(connections[0]));
+        Assert.Equal(ConnectionTone.Bond, LookupDetailFormatter.ClassifyConnection(connections[1]));
+        Assert.Equal(ConnectionTone.Romance, LookupDetailFormatter.ClassifyConnection(connections[2]));
+        Assert.Equal(ConnectionTone.Family, LookupDetailFormatter.ClassifyConnection(connections[3]));
+        Assert.Equal(ConnectionTone.Friendly, LookupDetailFormatter.ClassifyConnection(connections[4]));
+
+        var counts = LookupDetailFormatter.CountConnections(connections);
+        Assert.Equal(new ConnectionCounts(Total: 5, Bonds: 2, Family: 1, Hostile: 1), counts);
+
+        Assert.Single(LookupDetailFormatter.FilterConnections(connections, ConnectionFilter.Hostile));
+        Assert.Equal(2, LookupDetailFormatter.FilterConnections(connections, ConnectionFilter.Bonds).Count);
+        Assert.Single(LookupDetailFormatter.FilterConnections(connections, ConnectionFilter.Family));
+        Assert.Equal(5, LookupDetailFormatter.FilterConnections(connections, ConnectionFilter.All).Count);
+
+        Assert.Equal("Hostile · Blood Feud (-6)", LookupDetailFormatter.FormatRelationColumn(connections[0], role, text));
+        Assert.Equal("Sworn sibling", LookupDetailFormatter.FormatRelationColumn(connections[1], role, text));
+        Assert.Equal("Brother", LookupDetailFormatter.FormatRelationColumn(connections[3], role, text));
+        Assert.Equal("Friend", LookupDetailFormatter.FormatRelationColumn(connections[4], role, text));
+        Assert.Equal("Father", role(SpecialRelationType.FATHER));
+        Assert.Equal("Mother", role(SpecialRelationType.MOTHER));
+        Assert.Equal("Child", role(SpecialRelationType.CHILD));
+        Assert.Equal("Sister", role(SpecialRelationType.SISTER));
+        Assert.Equal("-950", LookupDetailFormatter.FormatScoreColumn(connections[0].Metrics));
+        Assert.Equal("+1200", LookupDetailFormatter.FormatScoreColumn(connections[1].Metrics));
+        Assert.Equal("0", LookupDetailFormatter.FormatScoreColumn(connections[3].Metrics));
+    }
 }

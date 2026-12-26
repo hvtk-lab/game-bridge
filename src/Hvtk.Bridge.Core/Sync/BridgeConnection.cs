@@ -46,12 +46,18 @@ public sealed class BridgeConnection : IDisposable
 
     public void LeaveWorld() => Interlocked.Exchange(ref current, null)?.Ended.Cancel();
 
-    public async Task<SocialJournal> ReadJournal(WorldSession session, string? heroId, CancellationToken ct, string[]? participantIds = null)
+    public async Task<SocialJournal> ReadJournal(
+        WorldSession session,
+        string? heroId,
+        CancellationToken ct,
+        string[]? participantIds = null,
+        int? limit = null,
+        string? category = null)
     {
         if (session != Volatile.Read(ref current) || session.CampaignKey is not { } key)
             throw new InvalidOperationException("The game campaign has not synchronized yet.");
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Ended.Token);
-        return await http.ReadJournal(key, session.SyncRequest.SessionEpoch!.Value, heroId, participantIds, linked.Token).ConfigureAwait(false);
+        return await http.ReadJournal(key, session.SyncRequest.SessionEpoch!.Value, heroId, participantIds, linked.Token, limit, category).ConfigureAwait(false);
     }
 
     public async Task<PlayerCrushes> ReadCrushes(WorldSession session, CancellationToken ct)
