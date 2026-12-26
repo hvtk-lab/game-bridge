@@ -106,9 +106,8 @@ internal static class LookupDetailFormatter
         return total > 0 ? $"+{total}" : total.ToString();
     }
 
-    public static IReadOnlyList<SocialRelationship> FilterNpcConnections(
+    public static IReadOnlyList<SocialRelationship> FilterVisibleConnections(
         IReadOnlyList<SocialRelationship> relationships,
-        string? playerId,
         string selectedHeroId)
     {
         var result = new List<SocialRelationship>();
@@ -118,9 +117,6 @@ internal static class LookupDetailFormatter
             if (rel.SpecialRole == null && LevelOf(rel) == 0)
                 continue;
             if (!Involves(rel, selectedHeroId))
-                continue;
-            var partnerId = PartnerRef(rel, selectedHeroId).HeroId;
-            if (!string.IsNullOrEmpty(playerId) && partnerId == playerId)
                 continue;
             result.Add(rel);
         }
@@ -221,24 +217,24 @@ internal static class LookupDetailFormatter
         else if (data != null)
         {
             sb.Append("\n\n").Append(text("lookup.npcConnections", Array.Empty<object>()));
-            var npcConnections = FilterNpcConnections(data.Relationships, playerId, selected.HeroId);
-            if (npcConnections.Count == 0)
+            var visibleConnections = FilterVisibleConnections(data.Relationships, selected.HeroId);
+            if (visibleConnections.Count == 0)
             {
                 sb.Append('\n').Append(text("lookup.noNpcConnections", Array.Empty<object>()));
             }
             else
             {
-                var shown = Math.Min(MaxNpcConnections, npcConnections.Count);
+                var shown = Math.Min(MaxNpcConnections, visibleConnections.Count);
                 for (var i = 0; i < shown; i++)
                 {
                     sb.Append('\n').Append(FormatNpcConnectionLine(
-                        npcConnections[i],
+                        visibleConnections[i],
                         selected.HeroId,
                         findName,
                         roleLabel,
                         text));
                 }
-                var remaining = npcConnections.Count - shown;
+                var remaining = visibleConnections.Count - shown;
                 if (remaining > 0)
                     sb.Append('\n').Append(text("lookup.moreNpcConnections", new object[] { remaining }));
             }

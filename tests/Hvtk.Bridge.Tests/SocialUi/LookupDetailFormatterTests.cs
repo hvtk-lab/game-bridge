@@ -28,7 +28,7 @@ public sealed class LookupDetailFormatterTests
         };
 
     [Fact]
-    public void FilterAndResolvePartnerNamesExcludePlayerAndUnacquaintedDefensively()
+    public void FilterAndResolvePartnerNamesIncludePlayerAndExcludeUnacquaintedDefensively()
     {
         var selected = "hero_diaochan";
         var relationships = new[]
@@ -60,8 +60,8 @@ public sealed class LookupDetailFormatterTests
                 RelationLevel: RelationLevel.FRIEND),
         };
 
-        var npcConnections = LookupDetailFormatter.FilterNpcConnections(relationships, PlayerId, selected);
-        Assert.Equal(3, npcConnections.Count);
+        var visibleConnections = LookupDetailFormatter.FilterVisibleConnections(relationships, selected);
+        Assert.Equal(4, visibleConnections.Count);
 
         var names = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -69,13 +69,14 @@ public sealed class LookupDetailFormatterTests
         };
         string? FindName(string id) => names.TryGetValue(id, out var name) ? name : null;
 
-        Assert.Equal("Lu Bu", LookupDetailFormatter.ResolvePartnerName(npcConnections[0], selected, FindName));
-        Assert.Equal("Wang Yun Fallback", LookupDetailFormatter.ResolvePartnerName(npcConnections[1], selected, FindName));
-        Assert.Equal("hero_unknown_name", LookupDetailFormatter.ResolvePartnerName(npcConnections[2], selected, FindName));
+        Assert.Equal("Cao Cao", LookupDetailFormatter.ResolvePartnerName(visibleConnections[0], selected, FindName));
+        Assert.Equal("Lu Bu", LookupDetailFormatter.ResolvePartnerName(visibleConnections[1], selected, FindName));
+        Assert.Equal("Wang Yun Fallback", LookupDetailFormatter.ResolvePartnerName(visibleConnections[2], selected, FindName));
+        Assert.Equal("hero_unknown_name", LookupDetailFormatter.ResolvePartnerName(visibleConnections[3], selected, FindName));
     }
 
     [Fact]
-    public void RenderDetailShowsCrushNpcConnectionsAndRecentEventsWithoutPlayerSection()
+    public void RenderDetailShowsCrushConnectionsIncludingPlayerAndRecentEvents()
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
@@ -122,9 +123,8 @@ public sealed class LookupDetailFormatterTests
 
         Assert.Contains("Diao Chan  ·  Crush", rendered);
         Assert.DoesNotContain(catalog["lookup.withPlayer"], rendered);
-        Assert.DoesNotContain("Cao Cao", rendered);
         Assert.DoesNotContain(catalog["noMetrics"], rendered);
-        Assert.Contains("Known NPC Connections\nLu Bu — Spouse (900)\nGuan Yu — Friend (350)", rendered);
+        Assert.Contains("Known NPC Connections\nCao Cao — Friend (350)\nLu Bu — Spouse (900)\nGuan Yu — Friend (350)", rendered);
         Assert.Contains("Recent events\n04/02/190 · Diao Chan and Guan Yu talked.\n03/28/190 · Diao Chan and Lu Bu married.", rendered);
     }
 
@@ -149,7 +149,7 @@ public sealed class LookupDetailFormatterTests
         Assert.DoesNotContain(catalog["lookup.withPlayer"], selfRendered);
         Assert.DoesNotContain(catalog["lookup.self"], selfRendered);
         Assert.DoesNotContain(catalog["noMetrics"], selfRendered);
-        Assert.Contains("Known NPC Connections\nNo known NPC connections yet.", selfRendered);
+        Assert.Contains("Known NPC Connections\nNo known connections yet.", selfRendered);
 
         var manyConnections = Enumerable.Range(1, 9)
             .Select(i => new SocialRelationship(
@@ -320,7 +320,7 @@ public sealed class LookupDetailFormatterTests
     }
 
     [Fact]
-    public void RenderDetailFormatsNegativeNpcConnectionsWithoutPlayerSection()
+    public void RenderDetailFormatsNegativeConnectionsIncludingPlayer()
     {
         var catalog = LoadLocale("en");
         var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
@@ -361,7 +361,7 @@ public sealed class LookupDetailFormatterTests
             e => e.Description);
 
         Assert.DoesNotContain(catalog["lookup.withPlayer"], caoRendered);
-        Assert.DoesNotContain("Grudge (-2)", caoRendered);
+        Assert.Contains("Player — Hostile · Grudge (-2) (-193)", caoRendered);
         Assert.Contains("Dong Zhuo — Hostile · Antagonistic (-3) (-310)", caoRendered);
         Assert.DoesNotContain("Xiahou Dun", caoRendered);
     }
