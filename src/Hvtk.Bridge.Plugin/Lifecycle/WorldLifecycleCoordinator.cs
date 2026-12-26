@@ -241,7 +241,14 @@ internal sealed class WorldLifecycleCoordinator
             log.LogWarning(
                 $"Referenced hero names unavailable: {ex.GetType().Name}: {ex.Message}");
         }
-        if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, capture.Heroes, referencedNames)))
+        IReadOnlyList<string>? deceasedHeroIds = null;
+        try { deceasedHeroIds = game!.Heroes.DeceasedHeroIds(); }
+        catch (Exception ex)
+        {
+            log.LogWarning(
+                $"Deceased hero IDs unavailable: {ex.GetType().Name}: {ex.Message}");
+        }
+        if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, capture.Heroes, referencedNames, deceasedHeroIds)))
         {
             sentDate = date;
             socialSession!.Roster = capture.SocialRoster.AsReadOnly();

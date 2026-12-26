@@ -14,29 +14,29 @@ public sealed class PlayerBondEventCatalogTests
         Assert.Equal("10149405", PlayerBondEventCatalog.SwornCeremonyConversationId);
     }
 
-    [Theory]
-    [InlineData(HeroRelationType.SWORN_SIBLING)]
-    [InlineData(HeroRelationType.SWORN_BOND)]
-    public void SwornRelationSelectsVanillaSwornBrotherhoodSequence(HeroRelationType relationType)
+    [Fact]
+    public void SwornRelationSelectsVanillaSwornBrotherhoodSequence()
     {
-        var events = PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse: false);
+        var events = PlayerBondEventCatalog.SelectEventIds(BondType.SWORN_BOND, npcHasSpouse: false);
         Assert.Equal(new[] { "1612805", "1916305", "1920205" }, events);
     }
 
     [Fact]
-    public void LoverRelationSelectsUnmarriedOrMarriedConfessionEvent()
+    public void BelovedAndLoverSelectAppropriateConfessionEvents()
     {
         Assert.Equal(new[] { "1172008" },
-            PlayerBondEventCatalog.SelectEventIds(HeroRelationType.LOVER, npcHasSpouse: false));
+            PlayerBondEventCatalog.SelectEventIds(BondType.BELOVED, npcHasSpouse: false));
+        Assert.Equal(new[] { "1172008" },
+            PlayerBondEventCatalog.SelectEventIds(BondType.LOVER, npcHasSpouse: false));
         Assert.Equal(new[] { "1197308" },
-            PlayerBondEventCatalog.SelectEventIds(HeroRelationType.LOVER, npcHasSpouse: true));
+            PlayerBondEventCatalog.SelectEventIds(BondType.LOVER, npcHasSpouse: true));
     }
 
     [Fact]
     public void SpouseRelationSelectsHoldWeddingMissionSequence()
     {
         Assert.Equal(new[] { "1888805", "1897805", "1901005" },
-            PlayerBondEventCatalog.SelectEventIds(HeroRelationType.SPOUSE, npcHasSpouse: false));
+            PlayerBondEventCatalog.SelectEventIds(BondType.SPOUSE, npcHasSpouse: false));
     }
 
     [Fact]
@@ -49,29 +49,20 @@ public sealed class PlayerBondEventCatalogTests
     }
 
     [Theory]
-    [InlineData(HeroRelationType.SWORN_SIBLING, "Brother")]
-    [InlineData(HeroRelationType.SWORN_BOND, "Brother")]
-    [InlineData(HeroRelationType.SPOUSE, "Couple")]
-    [InlineData(HeroRelationType.LOVER, "Lover")]
-    public void StageNameForMilestoneRelations(HeroRelationType relationType, string stage)
+    [InlineData(BondType.SWORN_BOND, "Brother")]
+    [InlineData(BondType.BELOVED, "GirlFriend")]
+    [InlineData(BondType.SPOUSE, "Couple")]
+    [InlineData(BondType.LOVER, "Lover")]
+    public void StageNameForMilestoneRelations(BondType relation, string stage)
     {
-        Assert.Equal(stage, PlayerBondEventCatalog.StageNameFor(relationType));
+        Assert.Equal(stage, PlayerBondEventCatalog.StageNameFor(relation));
     }
 
-    [Theory]
-    [InlineData(HeroRelationType.STRANGER)]
-    [InlineData(HeroRelationType.FRIEND)]
-    public void StageNameForNonMilestoneRelationsIsNull(HeroRelationType relationType)
+    [Fact]
+    public void BondTypeExcludesBloodKinshipRoles()
     {
-        Assert.Null(PlayerBondEventCatalog.StageNameFor(relationType));
-    }
-
-    [Theory]
-    [InlineData(HeroRelationType.STRANGER)]
-    [InlineData(HeroRelationType.FRIEND)]
-    [InlineData(HeroRelationType.RIVAL)]
-    public void NonMilestoneRelationsReturnEmptyEventSequence(HeroRelationType relationType)
-    {
-        Assert.Empty(PlayerBondEventCatalog.SelectEventIds(relationType, npcHasSpouse: false));
+        Assert.Equal(
+            new[] { BondType.SWORN_BOND, BondType.BELOVED, BondType.LOVER, BondType.SPOUSE },
+            Enum.GetValues<BondType>());
     }
 }

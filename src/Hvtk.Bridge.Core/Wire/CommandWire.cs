@@ -14,7 +14,7 @@ public sealed record AdjustRelationMetrics : ServerCommand
     public HeroPair Pair { get; init; }
     public RelationMetrics Delta { get; init; }
 }
-public sealed record SetRelation(string CommandId, HeroPair Pair, HeroRelationType RelationType) : ServerCommand(CommandId);
+public sealed record SetRelation(string CommandId, HeroPair Pair, BondType Relation) : ServerCommand(CommandId);
 public sealed record ShowNotification(
     string CommandId, LocalizedText Title, LocalizedText Message, NotificationImportance Importance = NotificationImportance.DEFAULT,
     string? SubjectHeroId = null) : ServerCommand(CommandId);

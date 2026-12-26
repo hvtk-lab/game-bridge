@@ -20,37 +20,29 @@ internal static class GameMetadataReader
         // Family rows can reference heroes later in the file. Resolve their gender once after loading.
         foreach (var (id, hero) in metadata.Heroes)
         {
-            var relations = new Dictionary<string, HeroRelationType>(hero.Relations, StringComparer.Ordinal);
+            var relations = new Dictionary<string, SpecialRelationType>(hero.Relations, StringComparer.Ordinal);
             var familyRoles = hero.FamilyRoles?.ToDictionary(
                 pair => pair.Key, pair => pair.Value.ToList(), StringComparer.Ordinal);
-            foreach (var (partner, relation) in hero.Relations)
-            {
-                if (relation != HeroRelationType.SIBLING)
-                    continue;
-                switch (metadata.Heroes.GetValueOrDefault(partner)?.Gender)
-                {
-                    case HeroGender.MALE:
-                        relations[partner] = HeroRelationType.BROTHER;
-                        break;
-                    case HeroGender.FEMALE:
-                        relations[partner] = HeroRelationType.SISTER;
-                        break;
-                    default: relations.Remove(partner); break;
-                }
-            }
             // Sibling roles come from the raw "family" field, not the
             // single-label relations map a later field may have overwritten.
             foreach (var partner in hero.FamilySiblingIds)
             {
-                if (familyRoles == null)
-                    break;
                 switch (metadata.Heroes.GetValueOrDefault(partner)?.Gender)
                 {
-                    case HeroGender.MALE: AddFamilyRole(familyRoles, partner, FamilyRole.BROTHER); break;
-                    case HeroGender.FEMALE: AddFamilyRole(familyRoles, partner, FamilyRole.SISTER); break;
+                    case HeroGender.MALE:
+                        relations.TryAdd(partner, SpecialRelationType.BROTHER);
+                        if (familyRoles != null) AddFamilyRole(familyRoles, partner, FamilyRole.BROTHER);
+                        break;
+                    case HeroGender.FEMALE:
+                        relations.TryAdd(partner, SpecialRelationType.SISTER);
+                        if (familyRoles != null) AddFamilyRole(familyRoles, partner, FamilyRole.SISTER);
+                        break;
                     default:
-                        log($"Unresolved sibling '{partner}' for hero '{id}'. Family roles unavailable.");
-                        familyRoles = null;
+                        if (familyRoles != null)
+                        {
+                            log($"Unresolved sibling '{partner}' for hero '{id}'. Family roles unavailable.");
+                            familyRoles = null;
+                        }
                         break;
                 }
             }
@@ -91,16 +83,16 @@ internal static class GameMetadataReader
     private static HeroMetadata ParseHero(JsonElement row, Action<string> log)
     {
         var heroId = ReadString(row, "id");
-        var relations = new Dictionary<string, HeroRelationType>(StringComparer.Ordinal);
+        var relations = new Dictionary<string, SpecialRelationType>(StringComparer.Ordinal);
         var familyRoles = new Dictionary<string, List<FamilyRole>>(StringComparer.Ordinal);
         var familySiblingIds = new List<string>();
         var complete = true;
-        AddRelationships("family", HeroRelationType.SIBLING);
-        AddRelationships("father", HeroRelationType.FATHER);
-        AddRelationships("mother", HeroRelationType.MOTHER);
-        AddRelationships("children", HeroRelationType.CHILDREN);
-        AddRelationships("brother", HeroRelationType.SWORN_BOND);
-        AddRelationships("couple", HeroRelationType.SPOUSE);
+        AddRelationships("family", null);
+        AddRelationships("father", SpecialRelationType.FATHER);
+        AddRelationships("mother", SpecialRelationType.MOTHER);
+        AddRelationships("children", SpecialRelationType.CHILD);
+        AddRelationships("brother", SpecialRelationType.SWORN_BOND);
+        AddRelationships("couple", SpecialRelationType.SPOUSE);
         // Unlike the single-label legacy map, family roles keep every role a
         // partner holds toward this hero. The "family" field stays unresolved
         // here; Read() turns it into BROTHER/SISTER once genders are known.
@@ -128,7 +120,7 @@ internal static class GameMetadataReader
                 pair => (IReadOnlyList<FamilyRole>)pair.Value.ToArray(), StringComparer.Ordinal) : null,
             familySiblingIds);
 
-        void AddRelationships(string field, HeroRelationType relation)
+        void AddRelationships(string field, SpecialRelationType? relation)
         {
             var family = field is "family" or "father" or "mother" or "children";
             if (!row.TryGetProperty(field, out var value) || value.ValueKind != JsonValueKind.String)
@@ -150,13 +142,14 @@ internal static class GameMetadataReader
                     log($"Malformed relationship entry '{entry}' in field '{field}' for hero '{heroId}'; entry ignored.");
                     continue;
                 }
-                relations[id] = relation;
+                if (relation is { } role)
+                    relations[id] = role;
                 switch (relation)
                 {
-                    case HeroRelationType.SIBLING: familySiblingIds.Add(id); break;
-                    case HeroRelationType.FATHER: AddFamilyRole(familyRoles, id, FamilyRole.FATHER); break;
-                    case HeroRelationType.MOTHER: AddFamilyRole(familyRoles, id, FamilyRole.MOTHER); break;
-                    case HeroRelationType.CHILDREN: AddFamilyRole(familyRoles, id, FamilyRole.CHILD); break;
+                    case null: familySiblingIds.Add(id); break;
+                    case SpecialRelationType.FATHER: AddFamilyRole(familyRoles, id, FamilyRole.FATHER); break;
+                    case SpecialRelationType.MOTHER: AddFamilyRole(familyRoles, id, FamilyRole.MOTHER); break;
+                    case SpecialRelationType.CHILD: AddFamilyRole(familyRoles, id, FamilyRole.CHILD); break;
                 }
             }
         }

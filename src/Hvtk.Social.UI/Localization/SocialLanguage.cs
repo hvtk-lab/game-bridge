@@ -37,9 +37,9 @@ internal sealed class SocialLanguage
     public string? TryText(string key) => catalog.TryGetValue(key, out var value) ? value : null;
     public string Text(string key, params object[] args) => string.Format(Culture, catalog[key], args);
 
-    public string Relation(HeroRelationType type)
+    public string Relation(SpecialRelationType role)
     {
-        var key = JournalEventFormatter.RelationKey(type);
+        var key = JournalEventFormatter.RelationKey(role);
         return catalog.GetValueOrDefault(key, key);
     }
 
@@ -81,6 +81,8 @@ internal sealed class SocialLanguage
                 return localizedCity;
             if (key == "mode" && catalog.TryGetValue($"mode.{value.Value}", out var mode))
                 return mode;
+            if (key == "level" && catalog.TryGetValue($"level.{value.Value}", out var levelLabel))
+                return levelLabel;
             return value.FallbackName ?? value.Value ?? value.HeroId ?? value.CityId ?? value.FactionId ?? "";
         });
     }

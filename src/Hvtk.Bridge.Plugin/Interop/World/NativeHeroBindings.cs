@@ -24,6 +24,7 @@ internal static class NativeHeroBindings
     public static string SecondaryFactionId(this HeroRecord hero) => hero.BBNKDAGGIIO;
     public static string DisplayName(this HeroRecord hero, bool first, bool second) => hero.JMJGHPPALCM(first, second);
     public static bool IsShown(this BondState state) => state.PAEABACMIMN == NativeHeroStatus.Show;
+    public static bool IsDead(this BondState state) => state.PAEABACMIMN == NativeHeroStatus.Death;
     public static string StatusName(this BondState state) => state.PAEABACMIMN.ToString();
     public static HeroKind Kind(this HeroRecord hero) => hero.DEDODPGACMI;
     public static bool IsHostileTo(this HeroRecord hero, string otherId) => hero.KADGIEPFBMH(otherId);

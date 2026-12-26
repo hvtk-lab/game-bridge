@@ -15,7 +15,7 @@ internal sealed record HeroMetadata(
     HeroGender Gender,
     HeroStats Stats,
     bool IsCivil,
-    IReadOnlyDictionary<string, HeroRelationType> Relations,
+    IReadOnlyDictionary<string, SpecialRelationType> Relations,
     IReadOnlyDictionary<string, int> HistoricalAffinity,
     IReadOnlyDictionary<string, IReadOnlyList<FamilyRole>>? FamilyRoles,
     IReadOnlyList<string> FamilySiblingIds);

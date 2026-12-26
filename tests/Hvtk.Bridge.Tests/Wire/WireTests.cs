@@ -40,7 +40,7 @@ public sealed class WireTests
         if (legacy)
             return;
 
-        Assert.Equal(HeroRelationType.SWORN_BOND, ((SetRelation)commands.Commands[1]).RelationType);
+        Assert.Equal(BondType.SWORN_BOND, ((SetRelation)commands.Commands[1]).Relation);
         var request = RoundTrip<SetPlayerCrushRequest>("bridge-set-crush-request.json");
         var status = RoundTrip<PlayerCrushStatus>("player-crush-status-dto.json");
         Assert.Equal(request.HeroId, status.HeroId);
@@ -53,8 +53,8 @@ public sealed class WireTests
         Assert.True(expected.Remove("status"));
         Assert.True(JsonNode.DeepEquals(expected, JsonSerializer.SerializeToNode(overview, WireJson.Options)));
         var relationship = Assert.Single(overview.Relationships);
-        Assert.Equal(HeroRelationType.HOSTILE, relationship.RelationType);
-        Assert.Equal("GRUDGE", relationship.RelationLevel);
+        Assert.Null(relationship.SpecialRole);
+        Assert.Equal(RelationLevel.GRUDGE, relationship.RelationLevel);
         var entry = Assert.Single(overview.RecentEvents);
         Assert.Equal("HIGH_COMPATIBILITY", entry.PrimaryReason?.Code);
         Assert.Equal("24", entry.PrimaryReason?.Params["score"]);
@@ -145,6 +145,15 @@ public sealed class WireTests
     }
 
     [Fact]
+    public void SetRelationRejectsBloodRelativeRoles()
+    {
+        const string json = """
+            {"type":"set_relation","commandId":"c1","pair":{"heroA":"a","heroB":"b"},"relation":"FATHER"}
+            """;
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ServerCommand>(json, WireJson.Options));
+    }
+
+    [Fact]
     public void SkipsUnknownCommandWithoutLosingFollowingCommand()
     {
         const string json = """
@@ -159,26 +168,18 @@ public sealed class WireTests
     }
 
     [Fact]
-    public void RoundTripsHostileRelationNegativeMetricsAndOptionalRelationLevel()
+    public void RoundTripsThreeAxisSocialRelationshipAndNegativeMetrics()
     {
         var snapshot = new HeroSnapshot
         {
             HeroId = "hero_caocao",
             Name = "Cao Cao",
             NativePlayerMetrics = new RelationMetrics(Favor: -193, Respect: 0, Gratitude: 0, Approval: 0),
-            PlayerRelation = HeroRelationType.HOSTILE,
-            NativeRelations = new Dictionary<string, HeroRelationType>
-            {
-                ["hero_dongzhuo"] = HeroRelationType.HOSTILE,
-            },
         };
         var snapshotJson = JsonSerializer.Serialize(snapshot, WireJson.Options);
-        Assert.Contains("\"HOSTILE\"", snapshotJson);
         Assert.Contains("-193", snapshotJson);
         var decodedSnapshot = JsonSerializer.Deserialize<HeroSnapshot>(snapshotJson, WireJson.Options)!;
-        Assert.Equal(HeroRelationType.HOSTILE, decodedSnapshot.PlayerRelation);
         Assert.Equal(-193, decodedSnapshot.NativePlayerMetrics.Favor);
-        Assert.Equal(HeroRelationType.HOSTILE, decodedSnapshot.NativeRelations["hero_dongzhuo"]);
 
         var journal = new SocialJournal
         {
@@ -187,24 +188,24 @@ public sealed class WireTests
                 new SocialRelationship(
                     new HeroRef("hero_player", "Player"),
                     new HeroRef("hero_caocao", "Cao Cao"),
-                    HeroRelationType.HOSTILE,
                     new RelationMetrics(Favor: -193),
-                    RelationLevel: "GRUDGE"),
+                    RelationLevel: RelationLevel.GRUDGE),
+                new SocialRelationship(
+                    new HeroRef("hero_liubei", "Liu Bei"),
+                    new HeroRef("hero_guanyu", "Guan Yu"),
+                    new RelationMetrics(Favor: 1200),
+                    SpecialRole: SpecialRelationType.SWORN_BOND,
+                    RelationStage: RelationStage.GOOD_BROTHER,
+                    RelationLevel: RelationLevel.KINDRED),
             },
         };
         var journalJson = JsonSerializer.Serialize(journal, WireJson.Options);
         var decodedJournal = JsonSerializer.Deserialize<SocialJournal>(journalJson, WireJson.Options)!;
-        Assert.Equal(HeroRelationType.HOSTILE, decodedJournal.Relationships[0].RelationType);
-        Assert.Equal("GRUDGE", decodedJournal.Relationships[0].RelationLevel);
-
-        const string legacyJournalJson = """
-            {"relationships":[
-              {"heroA":{"heroId":"a","name":"A"},"heroB":{"heroId":"b","name":"B"},
-               "relationType":"FRIEND","metrics":{"favor":320,"respect":0,"gratitude":0,"approval":0}}
-            ]}
-            """;
-        var legacy = JsonSerializer.Deserialize<SocialJournal>(legacyJournalJson, WireJson.Options)!;
-        Assert.Null(legacy.Relationships[0].RelationLevel);
+        Assert.Null(decodedJournal.Relationships[0].SpecialRole);
+        Assert.Equal(RelationLevel.GRUDGE, decodedJournal.Relationships[0].RelationLevel);
+        Assert.Equal(SpecialRelationType.SWORN_BOND, decodedJournal.Relationships[1].SpecialRole);
+        Assert.Equal(RelationStage.GOOD_BROTHER, decodedJournal.Relationships[1].RelationStage);
+        Assert.Equal(RelationLevel.KINDRED, decodedJournal.Relationships[1].RelationLevel);
     }
 
     [Fact]
@@ -216,7 +217,6 @@ public sealed class WireTests
             Name = "A",
             NativeSocial = new NativeSocialSnapshot(
                 PlayerRelationship: new NativePlayerRelationship(
-                    HeroRelationType.STRANGER,
                     NativeRelationStage.Unknown(99),
                     NativeRelationLevel.Unknown(8),
                     new NativePlayerMetrics(-350, 0, 0, 0),
@@ -232,6 +232,7 @@ public sealed class WireTests
                     ["hero_e"] = SpecialRelationType.FATHER,
                     ["hero_f"] = SpecialRelationType.SWORN_BOND,
                     ["hero_g"] = SpecialRelationType.SPOUSE,
+                    ["hero_h"] = SpecialRelationType.BELOVED,
                 }),
         };
         var json = JsonSerializer.Serialize(snapshot, WireJson.Options);
@@ -319,16 +320,14 @@ public sealed class WireTests
     [Theory]
     [InlineData(8, RelationStage.GOOD_BROTHER, 6, RelationLevel.KINDRED)]
     [InlineData(9, RelationStage.BEST_BROTHER, 7, RelationLevel.LIFEBOUND)]
-    public void MapsAdvancedLevelsOnlyForPlayerSwornObservations(
+    public void MapsAdvancedLevelsOnlyForPlayerSwornStages(
         int stageCode, RelationStage stage, int levelCode, RelationLevel expected)
     {
-        Assert.True(NativeRelationCodes.TryResolvePlayerType(
-            stageCode, 1800, new RelationMetrics(Favor: 1800), null, "player", out var type));
-        Assert.Equal(HeroRelationType.SWORN_BOND, type);
         Assert.Equal(stage, NativeRelationCodes.MapStage(stageCode).Stage);
-        Assert.Equal(expected, NativeRelationCodes.MapPlayerLevel(type, levelCode).Level);
+        Assert.Equal(expected, NativeRelationCodes.MapPlayerLevel(stageCode, levelCode).Level);
         Assert.Equal(levelCode, NativeRelationCodes.MapLevel(levelCode).UnknownCode);
-        Assert.Equal(levelCode, NativeRelationCodes.MapPlayerLevel(HeroRelationType.LOVER, levelCode).UnknownCode);
+        Assert.Equal(levelCode, NativeRelationCodes.MapPlayerLevel(10, levelCode).UnknownCode);
+        Assert.Equal(levelCode, NativeRelationCodes.MapPlayerLevel(14, levelCode).UnknownCode);
     }
 
     [Fact]
@@ -343,77 +342,6 @@ public sealed class WireTests
         for (var i = 1; i <= 6; i++)
             Assert.Equal(NativeRelationCodes.MapLevel(-i), levels[$"target_{i}"]);
         Assert.Equal(-6, levels["legacy"].UnknownCode);
-    }
-
-    [Theory]
-    [InlineData(0, 0, 0, 0, 0, 0, HeroRelationType.STRANGER)]
-    [InlineData(0, 0, -10, 5, 0, 0, HeroRelationType.STRANGER)]
-    [InlineData(0, -50, 0, 0, 0, 0, HeroRelationType.STRANGER)]
-    [InlineData(0, 0, 0, 1, 0, 0, HeroRelationType.ACQUAINTED)]
-    [InlineData(0, 10, -20, 30, 0, 0, HeroRelationType.ACQUAINTED)]
-    [InlineData(1, 100, 100, 0, 0, 0, HeroRelationType.FRIEND)]
-    [InlineData(2, 100, 100, 0, 0, 0, HeroRelationType.FRIEND)]
-    [InlineData(3, 300, 300, 0, 0, 0, HeroRelationType.FRIEND)]
-    [InlineData(4, 300, 300, 0, 0, 0, HeroRelationType.FRIEND)]
-    [InlineData(5, 600, 600, 0, 0, 0, HeroRelationType.FRIEND)]
-    [InlineData(6, 600, 600, 0, 0, 0, HeroRelationType.FRIEND)]
-    [InlineData(7, 1200, 700, 0, 0, 0, HeroRelationType.SWORN_BOND)]
-    [InlineData(8, 1600, 1000, 0, 0, 0, HeroRelationType.SWORN_BOND)]
-    [InlineData(9, 2500, 1800, 0, 0, 0, HeroRelationType.SWORN_BOND)]
-    [InlineData(10, 1000, 1000, 0, 0, 0, HeroRelationType.LOVER)]
-    [InlineData(11, 1500, 1500, 0, 0, 0, HeroRelationType.SPOUSE)]
-    [InlineData(12, 2000, 2000, 0, 0, 0, HeroRelationType.SPOUSE)]
-    [InlineData(13, 2500, 2500, 0, 0, 0, HeroRelationType.SPOUSE)]
-    [InlineData(14, 900, 900, 0, 0, 0, HeroRelationType.LOVER)]
-    [InlineData(0, -51, 500, 0, 0, 0, HeroRelationType.HOSTILE)]
-    [InlineData(7, -51, 500, 0, 0, 0, HeroRelationType.HOSTILE)]
-    [InlineData(11, -150, 0, 0, 0, 0, HeroRelationType.HOSTILE)]
-    [InlineData(15, -901, 0, 0, 0, 0, HeroRelationType.HOSTILE)]
-    public void ResolvesPlayerRelationTypesNumerically(
-        int stageCode, int representativeScore, int favor, int respect, int gratitude, int approval,
-        HeroRelationType expected)
-    {
-        var metrics = new RelationMetrics(favor, respect, gratitude, approval);
-        Assert.True(NativeRelationCodes.TryResolvePlayerType(
-            stageCode, representativeScore, metrics, null, "player", out var type));
-        Assert.Equal(expected, type);
-    }
-
-    [Theory]
-    [InlineData(15, SpecialRelationType.FATHER, HeroRelationType.FATHER)]
-    [InlineData(16, SpecialRelationType.MOTHER, HeroRelationType.MOTHER)]
-    [InlineData(17, SpecialRelationType.CHILD, HeroRelationType.CHILDREN)]
-    [InlineData(15, SpecialRelationType.BROTHER, HeroRelationType.BROTHER)]
-    [InlineData(16, SpecialRelationType.SISTER, HeroRelationType.SISTER)]
-    public void ResolvesKinshipStagesFromSpecialRelations(
-        int stageCode, SpecialRelationType role, HeroRelationType expected)
-    {
-        var special = new Dictionary<string, SpecialRelationType> { ["player"] = role };
-        Assert.True(NativeRelationCodes.TryResolvePlayerType(
-            stageCode, 100, new RelationMetrics(), special, "player", out var type));
-        Assert.Equal(expected, type);
-    }
-
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(18)]
-    [InlineData(99)]
-    public void RejectsUnknownPlayerStageCodes(int stageCode)
-    {
-        Assert.False(NativeRelationCodes.TryResolvePlayerType(
-            stageCode, 0, new RelationMetrics(), null, "player", out _));
-    }
-
-    [Fact]
-    public void RejectsKinshipStagesWithoutMatchingFamilyRole()
-    {
-        var metrics = new RelationMetrics();
-        Assert.False(NativeRelationCodes.TryResolvePlayerType(15, 0, metrics, null, "player", out _));
-        Assert.False(NativeRelationCodes.TryResolvePlayerType(
-            16, 0, metrics, new Dictionary<string, SpecialRelationType>(), "player", out _));
-        Assert.False(NativeRelationCodes.TryResolvePlayerType(
-            17, 0, metrics, new Dictionary<string, SpecialRelationType> { ["player"] = SpecialRelationType.SPOUSE },
-            "player", out _));
     }
 
     [Theory]

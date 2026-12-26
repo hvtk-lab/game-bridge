@@ -6,14 +6,12 @@ namespace Hvtk.Social.UI.Formatting;
 
 internal static class JournalEventFormatter
 {
-    internal static string RelationKey(HeroRelationType type) => type switch
+    internal static string RelationKey(SpecialRelationType role) => role switch
     {
-        HeroRelationType.SWORN_BOND => nameof(HeroRelationType.SWORN_SIBLING),
-        HeroRelationType.ACQUAINTED => nameof(HeroRelationType.ACQUAINTANCE),
-        HeroRelationType.BROTHER or HeroRelationType.SISTER => nameof(HeroRelationType.SIBLING),
-        HeroRelationType.CHILD or HeroRelationType.CHILDREN or HeroRelationType.FATHER or HeroRelationType.MOTHER
-            => nameof(HeroRelationType.PARENT),
-        _ => type.ToString()
+        SpecialRelationType.SWORN_BOND => "SWORN_SIBLING",
+        SpecialRelationType.BROTHER or SpecialRelationType.SISTER => "SIBLING",
+        SpecialRelationType.CHILD or SpecialRelationType.FATHER or SpecialRelationType.MOTHER => "PARENT",
+        _ => role.ToString()
     };
 
     public static string? FormatReasonLabel(string? primaryReasonCode, Func<string, string?> tryText)
@@ -104,13 +102,38 @@ internal static class JournalEventFormatter
         if (key is "outcome" or "winner" or "stage" && tryText($"detailValue.{key}.{rawValue}") is { } valueText)
             return valueText;
 
-        if (key == "stage" && Enum.TryParse<HeroRelationType>(rawValue, ignoreCase: false, out var relation))
+        if (key == "stage")
         {
-            var relationKey = RelationKey(relation);
-            if (tryText(relationKey) is { } relationText)
-                return relationText;
+            var stageKey = StageDetailLocaleKey(rawValue);
+            if (stageKey != null && tryText(stageKey) is { } stageText)
+                return stageText;
         }
 
         return rawValue;
+    }
+
+    private static string? StageDetailLocaleKey(string rawValue)
+    {
+        if (Enum.TryParse<SpecialRelationType>(rawValue, ignoreCase: false, out var role))
+            return RelationKey(role);
+        return rawValue switch
+        {
+            "ACQUAINTED" => "ACQUAINTANCE",
+            "CHILDREN" => "PARENT",
+            "STRANGER" or "FRIEND" or "HOSTILE" => rawValue,
+            "BLOOD_FEUD" => "level.-6",
+            "MORTAL_ENEMIES" => "level.-5",
+            "BITTER_ENEMIES" => "level.-4",
+            "ANTAGONISTIC" => "level.-3",
+            "GRUDGE" => "level.-2",
+            "AT_ODDS" => "level.-1",
+            "UNACQUAINTED" => "level.0",
+            "GOOD_FRIEND" => "level.3",
+            "BEST_FRIEND" => "level.4",
+            "BONDED" => "level.5",
+            "KINDRED" => "level.6",
+            "LIFEBOUND" => "level.7",
+            _ => null,
+        };
     }
 }

@@ -27,7 +27,16 @@ public enum RelationStage
 /// </summary>
 public enum SpecialRelationType
 {
-    FATHER, MOTHER, CHILD, BROTHER, SISTER, SWORN_BOND, LOVER, SPOUSE
+    FATHER, MOTHER, CHILD, BROTHER, SISTER, SWORN_BOND, BELOVED, LOVER, SPOUSE
+}
+
+/// <summary>
+/// Mutable social bond that can be established or changed during play via
+/// <see cref="SetRelation"/> (contract <c>BondType</c>). Excludes blood kinship.
+/// </summary>
+public enum BondType
+{
+    SWORN_BOND, BELOVED, LOVER, SPOUSE
 }
 
 /// <summary>
@@ -80,11 +89,10 @@ public sealed record NativePlayerMetrics(int Favor, int Respect, int Gratitude, 
 
 /// <summary>
 /// Atomic native observation of an NPC relative to the session player:
-/// type, stage, displayed level, the four metrics and the native total are
+/// stage, displayed level, the four metrics and the native total are
 /// read together or not at all.
 /// </summary>
 public sealed record NativePlayerRelationship(
-    HeroRelationType Type,
     NativeRelationStage Stage,
     NativeRelationLevel Level,
     NativePlayerMetrics Metrics,
