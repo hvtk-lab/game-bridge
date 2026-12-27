@@ -26,3 +26,15 @@ dotnet build src/Hvtk.Bridge.Plugin/Hvtk.Bridge.Plugin.csproj
 dotnet build src/Hvtk.Sidecar.Host/Hvtk.Sidecar.Host.csproj
 dotnet build src/Hvtk.Social.UI/Hvtk.Social.UI.csproj
 ```
+
+## 4. Native Inspection & Decompile Tools
+When investigating obfuscated IL2CPP types or verifying native behavior before writing interop code, use the local CLI tools in `PATH` against `$env:HVTK_GAME_ROOT`:
+- **`ilspycmd` (fast signatures & stubs only):** inspect `"$env:HVTK_GAME_ROOT\BepInEx\interop\Assembly-CSharp.dll"` for type, field, and method signatures (BepInEx interop DLLs contain IL2CPP wrapper stubs, not real game method bodies):
+  ```powershell
+  ilspycmd --disable-updatecheck -t <TypeName> "$env:HVTK_GAME_ROOT\BepInEx\interop\Assembly-CSharp.dll"
+  ```
+- **`cpp2il` (real method bodies):** recover actual game logic from `"$env:HVTK_GAME_ROOT"` (`GameAssembly.dll` + `global-metadata.dat`) with `--output-as dll_il_recovery` (then inspect the recovered `Assembly-CSharp.dll` via `ilspycmd`) or `--output-as isil`:
+  ```powershell
+  cpp2il --game-path "$env:HVTK_GAME_ROOT" --output-as dll_il_recovery --output-to "$env:TEMP\hvtk-cpp2il"
+  ```
+- **Hygiene:** always write decompile outputs to `$env:TEMP` or scratch outside the repo; never commit decompiled game assemblies, ISIL dumps, or raw metadata. Record only curated findings and build-specific symbols under `docs/native/investigations/`.
