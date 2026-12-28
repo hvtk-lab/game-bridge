@@ -13,7 +13,7 @@ Steam build 27142855, release 1.1.1, Unity 2021.3.43f1c1. The installed binary m
 | K5 | Fresh 190 Cao Cao campaign started through the game UI | Coalition Against Dong Zhuo, 190-03-01, Standard difficulty and lifespan. Read the first initialized world during the opening scene. The interactive session stopped before an invitation. |
 | K6 | Pinned server regression suite | Server `bd02a44` and contract `f687d06`. Re-ran 18 tests covering timeline, role reconciliation, native social rules and the Phase 0A synthetic stage replay. |
 | K7 | Captured checkpoint replay with production baseline DAO | Same server and contract pins as K6. Replayed later and earlier Phase 0A captures with `nativeOutgoingBaselineDao` injected into both services. |
-| K8 | Fresh 190 Cao Cao campaign, continued through the UI | Advanced past the opening to controllable Chenliu on 190-03-01. No eligible pre-action checkpoint or invitation result was captured at this boundary. |
+| K8 | Fresh 190 Cao Cao campaign, continued through the UI | Advanced past the opening to controllable Chenliu on 190-03-01. Compared the initial retainer field reads to the native Retainer Info panel on the same date. |
 
 K3–K5 used the separate Unity profile from Phase 0A, with a temporary observation plugin and bridge repair and live sync inactive. The attempted Yuan Shao checkpoint read returned failure after deserialization and supplied no new world observations. The [Phase 0A report](phase-0a-relationship-findings.md) supplies the earlier spouse, repair and rewind controls.
 
@@ -43,6 +43,19 @@ K3–K5 used the separate Unity profile from Phase 0A, with a temporary observat
 | K5 ordinary household-only | No suitable transition or independent positive control captured | ? | ? | ? |
 
 The K4 Wu Guotai observation establishes overlap between list-backed marriage and the field used by the household writer. Household roster membership and the causal order were unmeasured. Treat the competing condition and raw-field results as separate evidence. A household-only control is still needed to decide whether the pair resolver or a panel can show Family without kinship. Stage 15–17 also requires an independent typed source before assigning a specific family role. [Prior role and stage findings](phase-0a-relationship-findings.md)
+
+### K8 retainer roster and Officer List labels
+
+At the 190-03-01 Chenliu start, open **Family → Retainer Info → Relations** from Cao Cao's city view. The Family button opens the Reassign screen. Its Retainer Info button opens an Officer List filtered to four people. Cpp2IL's `UI_PrivateHeroMoveUI` contains the localized `家将信息` button label. The opening world probe read all four hero records before the panel was opened.
+
+| Retainer Info row | Hero ID | Initial raw field / stage | Relations tab label / level | Advanced column |
+|---|---|---|---|---|
+| Bian Shi | `WJ10134` | 1 / 11 | Spouse / Spouse (5) | Romance 906 |
+| Ding Zhu | `WJ1027915` | 1 / 11 | Spouse / Spouse (5) | Romance 981 |
+| Cao Ang | `WJ10136` | 1 / 15 | Children / Relative (5) | Kinship 759 |
+| Cao Qiongyu | `WJ1024815` | 1 / 15 | Children / Relative (5) | Kinship 899 |
+
+The two romance totals match the initial NPC-to-player romance entries. The two children name Cao Cao in their scenario father fields. This establishes that these existing retainer roster rows can display spouse and child labels simultaneously with service. Their joining order, reverse viewer labels and post-panel raw values were unmeasured. A retainer-only row is still needed to test whether service alone can produce a Family label.
 
 ## Gentry and dated kinship audit
 
@@ -109,10 +122,10 @@ K7 reused the Phase 0A Yuan Shao captures. Start a disposable database at 201-08
 | A2 Extended kin | K1 supports reproducible paths for descendants, half-siblings, uncle and cousin, and candidate step/in-law links. Native labels and effective dates remain open. |
 | A3 Gentry | K1 establishes many-to-many membership and independent surnames. Membership changes from live household events remain unmeasured. |
 | A4 Household | K2 identifies player collections and candidate state. General identifier, head succession, reverse affiliation and interval remain open. |
-| A5 Concurrent bonds | K4 measured a spouse and positive retainer field. K2 identifies native call paths combining oath or marriage with a household join attempt. A successful oath/service sequence and persistence require gameplay evidence. |
+| A5 Concurrent bonds | K4 measured a spouse and positive retainer field. K8 confirmed spouse and child overlap with visible retainer roster membership. K2 identifies native call paths combining oath or marriage with a household join attempt. A successful oath/service sequence and persistence require gameplay evidence. |
 | A6 Lifecycle | K2 traces entry and dismissal writes and separate re-entry and faction routes. No accepted, refused, dismissed or returned trial on the primary pair. |
 | A7 Metrics | K2 identifies a native missed-payment favor effect and the join path's lower-tier adjustment call. No matched counter deltas at day, month or quarter boundaries. |
-| A8 Family classification | K3–K4 distinguish family-kind, romance-kind, sworn-kind and clan/faction controls. Household-only and panel labels remain open. |
+| A8 Family classification | K3–K4 distinguish family-kind, romance-kind, sworn-kind and clan/faction controls. K8 measured spouse and child labels in the retainer roster. Household-only classification remains open. |
 | A9 Generated heroes | The bridge's metadata dependency makes normalized role availability conditional. No new generated-child or custom-hero case with paired runtime family evidence was captured. |
 | A10 Persistence | K6–K7 and earlier Phase 0A replays cover personal-bond rewind and active outgoing baselines through the first restored batch. Native household restore, overlap through a tick, live transport and household pending state remain open. |
 
