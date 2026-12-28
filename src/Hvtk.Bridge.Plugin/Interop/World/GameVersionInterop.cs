@@ -10,19 +10,37 @@ namespace Hvtk.Bridge.Game.Interop.World;
 
 internal static class GameVersionInterop
 {
-    private const string SupportedGameHash = "862f9bcd62ae301e035e7df8e2a14935";
-
+    private static GameVersionCheckResult? cachedSupport;
     private static Action? frame;
     private static Action<bool>? loaded;
     private static Action<BattleInterop?, int>? report;
 
     public static HookHealthSummary LastHookHealth { get; private set; } = HookHealthSummary.Empty;
 
-    public static bool IsSupported()
+    public static bool EnsureSupported(ManualLogSource log)
     {
-        var path = Path.Combine(Paths.BepInExRootPath, "interop", "assembly-hash.txt");
-        return File.Exists(path) && File.ReadAllText(path).Trim() == SupportedGameHash;
+        var support = CheckSupport();
+        if (!support.IsSupported)
+        {
+            log.LogWarning(
+                $"The installed game interop version has no verified Social Bridge bindings " +
+                $"(assembly-hash={support.InteropHash ?? "missing"}, expected={GameVersionCheck.SupportedInteropHash}; " +
+                $"GameAssembly.dll sha256={support.GameAssemblySha256 ?? "missing"}, expected={GameVersionCheck.SupportedGameAssemblySha256}).");
+            return false;
+        }
+        if (support.Source == GameVersionMatchSource.GameAssemblySha256)
+        {
+            log.LogInfo(
+                $"Social Bridge interop hash differed (found={support.InteropHash ?? "missing"}, expected={GameVersionCheck.SupportedInteropHash}); " +
+                $"verified game binary via GameAssembly.dll SHA-256.");
+        }
+        return true;
     }
+
+    public static bool IsSupported() => CheckSupport().IsSupported;
+
+    private static GameVersionCheckResult CheckSupport() =>
+        cachedSupport ??= GameVersionCheck.Evaluate(Paths.BepInExRootPath, Paths.GameRootPath);
 
     public static void Install(Harmony harmony, ManualLogSource log, Action onFrame,
         Action<bool> onLoaded, Action<BattleInterop?, int> onBattle)
@@ -75,6 +93,7 @@ internal static class GameVersionInterop
 
     public static void Uninstall(Harmony harmony)
     {
+        cachedSupport = null;
         frame = null;
         loaded = null;
         report = null;

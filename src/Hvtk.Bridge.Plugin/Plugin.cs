@@ -26,11 +26,8 @@ public sealed class Plugin
 
     public void Load(ManualLogSource log)
     {
-        if (!GameVersionInterop.IsSupported())
-        {
-            log.LogWarning("The installed game interop version has no verified Social Bridge bindings.");
+        if (!GameVersionInterop.EnsureSupported(log))
             return;
-        }
         var environment = SidecarEnvironment.Load(Path.Combine(Paths.ConfigPath, "hvtk.env"));
         connection = new BridgeConnection(environment.Port, message => log.LogInfo(message));
         var loadingMetadata = Task.Run(() => GameMetadataReader.Read(Paths.GameRootPath, message => log.LogWarning(message)));
