@@ -24,13 +24,10 @@ public sealed class Plugin
 
     public static SocialSession? ActiveSocialSession => active?.ActiveSocialSession;
 
-    public void Load(ManualLogSource log)
+    public bool Load(ManualLogSource log)
     {
-        if (!GameVersionInterop.IsSupported())
-        {
-            log.LogWarning("The installed game interop version has no verified Social Bridge bindings.");
-            return;
-        }
+        if (!GameVersionInterop.EnsureSupported(log))
+            return false;
         var environment = SidecarEnvironment.Load(Path.Combine(Paths.ConfigPath, "hvtk.env"));
         connection = new BridgeConnection(environment.Port, message => log.LogInfo(message));
         var loadingMetadata = Task.Run(() => GameMetadataReader.Read(Paths.GameRootPath, message => log.LogWarning(message)));
@@ -43,6 +40,7 @@ public sealed class Plugin
 #endif
 
         GameVersionInterop.Install(new Harmony(Id), log, active.Frame, active.SaveLoaded, active.ReportBattle);
+        return true;
     }
 
     public void SetSocialSettings(SocialSettings settings) => connection?.SetSocialSettings(settings);
