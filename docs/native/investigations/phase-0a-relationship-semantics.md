@@ -1,6 +1,6 @@
 # Phase 0A — Native relationship semantics and directionality
 
-**Status** — Planned investigation. No new runtime measurements have been made.
+**Status** — Investigation underway. See the [build 27142855 findings](phase-0a-relationship-findings.md) for evidence, completed checks and open cases.
 
 **Decision for Phase 0B** — Which facts can the domain model share across a pair, which must retain an owner and target, and which cannot be resolved from available native evidence?
 
