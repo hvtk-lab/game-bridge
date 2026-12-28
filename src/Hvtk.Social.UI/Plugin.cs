@@ -37,8 +37,9 @@ public sealed class Plugin : BasePlugin
 
     public override void Load()
     {
+        if (!bridge.Load(Log))
+            return;
         sidecar.Load(Log);
-        bridge.Load(Log);
         socialConfig = SocialConfig.Bind(Config, bridge.SetSocialSettings, OnLanguageSettingChanged);
 
         var update = AccessTools.Method(typeof(EventSystem), "Update", Type.EmptyTypes);

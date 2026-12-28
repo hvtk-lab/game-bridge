@@ -29,11 +29,15 @@ internal static class GameVersionCheck
         string expectedInteropHash,
         string expectedGameAssemblySha256)
     {
-        var interopHash = TryReadTrimmed(Path.Combine(bepInExRootPath, "interop", "assembly-hash.txt"));
+        var interopHash = string.IsNullOrWhiteSpace(bepInExRootPath)
+            ? null
+            : TryReadTrimmed(Path.Combine(bepInExRootPath, "interop", "assembly-hash.txt"));
         if (string.Equals(interopHash, expectedInteropHash, StringComparison.OrdinalIgnoreCase))
             return new GameVersionCheckResult(true, GameVersionMatchSource.InteropHash, interopHash, null);
 
-        var gameAssemblySha256 = TryComputeSha256(Path.Combine(gameRootPath, "GameAssembly.dll"));
+        var gameAssemblySha256 = string.IsNullOrWhiteSpace(gameRootPath)
+            ? null
+            : TryComputeSha256(Path.Combine(gameRootPath, "GameAssembly.dll"));
         if (string.Equals(gameAssemblySha256, expectedGameAssemblySha256, StringComparison.OrdinalIgnoreCase))
             return new GameVersionCheckResult(true, GameVersionMatchSource.GameAssemblySha256, interopHash, gameAssemblySha256);
 

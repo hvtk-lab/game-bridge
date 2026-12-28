@@ -91,6 +91,17 @@ public sealed class GameVersionCheckTests : IDisposable
     }
 
     [Fact]
+    public void BlankPathsRejectCleanlyWithoutThrowing()
+    {
+        var result = GameVersionCheck.Evaluate(" ", "", "expected-interop-hash", "expected-sha256");
+
+        Assert.False(result.IsSupported);
+        Assert.Equal(GameVersionMatchSource.None, result.Source);
+        Assert.Null(result.InteropHash);
+        Assert.Null(result.GameAssemblySha256);
+    }
+
+    [Fact]
     public void SupportedHashesMatchReleaseInputsManifest()
     {
         var inputsPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "release", "inputs.json"));
