@@ -2,6 +2,8 @@
 
 Steam build 27142855, release 1.1.1, Unity 2021.3.43f1c1. The installed binary matched the release pin. This report follows the [investigation plan](phase-0a-1-household-and-kinship.md). A → B denotes owner A toward target B. A stage on an NPC record refers to the active player.
 
+The proposed model is in the [semantics handoff](phase-0a-1-household-and-kinship-semantics.md).
+
 ## Evidence and scope
 
 | Run | Source | Scope |
@@ -15,6 +17,7 @@ Steam build 27142855, release 1.1.1, Unity 2021.3.43f1c1. The installed binary m
 | K7 | Captured checkpoint replay with production baseline DAO | Same server and contract pins as K6. Replayed later and earlier Phase 0A captures with `nativeOutgoingBaselineDao` injected into both services. |
 | K8 | Fresh 190 Cao Cao campaign, continued through the UI | Advanced past the opening to controllable Chenliu on 190-03-01. Compared the initial retainer field reads to the native Retainer Info panel on the same date. |
 | K9 | Saved Cao Cao checkpoint and first visit to Xun Yu | Saved in isolated slot 3 on 190-03-01. Traveled to Ye, met Xun Yu on March 5, and compared the personal visit and historical clan screens through March 8. |
+| K10 | User-started Steam campaign, Battle of Guandu (`S10102`) | Cao Cao, 200-03-01 to 200-03-05, Hard difficulty and Extended lifespan. TKUIKit 1.1.0, HVTK Hero Social Bridge 1.4.1 with live sidecar 1.3.0, and Swift Bonds 1.5. |
 
 K3–K5 used the separate Unity profile from Phase 0A, with a temporary observation plugin and bridge repair and live sync inactive. The attempted Yuan Shao checkpoint read returned failure after deserialization and supplied no new world observations. The [Phase 0A report](phase-0a-relationship-findings.md) supplies the earlier spouse, repair and rewind controls.
 
@@ -107,6 +110,14 @@ The invitation tooltip describes automatic family entry for spouses or sworn sib
 
 Cpp2IL identifies the directory and details as `UI_GentryListInfoUI` and `UI_GentryInfoUI`. The list's player row uses `FDJBDOAONLG.OBOCPJLFONF` and the active hero. The historical detail calls `COFAFGHCFPE.CPPFNJGMEGM(true)` to populate portraits. The method enumerates the gentry instance's member set at `0x30`, resolves hero records and filters inclusion. A separate native branch can also enumerate the player-context collection when the relevant ID is present in that gentry member set. The clan panel count and its scope should therefore be traced independently of the personal household count. These reads leave succession and a general service interval unresolved.
 
+### K10 Guandu oath comparison with Swift Bonds
+
+The Steam test campaign began in Xuchang. The March 1 baseline is Steam slot 3 (`89b139403bbd36eecb152fbb3648a5b45f81bdfbd04a64b9ab5b62e706e011d`). Cao Cao reached Luoyang on March 5. Xun Yu was already in Cao Cao's faction and the Visit Officer list showed Magistrate, Best Friend (4), total 902. The visit panel showed Friendship 594, Respect 103, Gratitude 78 and Approval 127. This is a same-faction comparison with the free-officer opening from 190.
+
+Swift Bonds → Quick Sworn Brotherhood dispatched the ceremony. The installed Swift Bonds conversation group `900005qk7mr` references native events `1612805`, `1916305` and `1920205` in that order. No separate invitation or dev-tools adjustment was used. The ceremony announced Xun Yu as an Associate and confirmed the oath. On the same date, Family → Retainer Info showed him among 11 personal retainers. The row showed Sworn, Sworn (5), total 1008, Sworn Bond 700, Respect 103, Gratitude 78 and Approval 127. The General tab still showed Cao Cao's faction and now showed Xuchang affiliation, Regular role, loyalty 200 and salary 300. The effective score rose by 106 while the advanced column switched from Friendship to Sworn Bond. The base friendship counter after the oath was unmeasured at this boundary.
+
+The post-oath checkpoint is Steam slot 4 (`f576484381feeae4fed60a1f0ff1865a9fe11a27427542d43635f597997354e9`). This confirms same-boundary overlap in the mod-assisted Steam run. A repair-disabled probe of a copy of slot 3 captured both hero records at deserialization. Both sworn dictionaries were empty and both outgoing values were 4. Xun Yu’s player stage was 5. The isolated load returned failure after deserialization, so this read supplies no initial world roster. The pre-action personal roster was not opened before the ceremony. Exact raw write order, stock proposal behavior, dismissal and re-entry require their own observations.
+
 ## Invitation routes, lifecycle and metrics
 
 - Option `1000504` dispatches `1002105` to conversation `10001405`. The option's conditions reference age, relationship level, ruler status, officer status, captivity, recruitment, temporary departure, and social interest. Record the evaluated native branches before treating the catalogue as a threshold table.
@@ -131,7 +142,7 @@ K7 reused the Phase 0A Yuan Shao captures. Start a disposable database at 201-08
 | A2 Extended kin | K1 supports reproducible paths for descendants, half-siblings, uncle and cousin, and candidate step/in-law links. Native labels and effective dates remain open. |
 | A3 Gentry | K1 establishes many-to-many membership and independent surnames. Membership changes from live household events remain unmeasured. |
 | A4 Household | K2 identifies player collections and candidate state. K9 distinguishes the personal household row from named gentry rows with their own heads. General service identity, succession, reverse affiliation and interval remain open. |
-| A5 Concurrent bonds | K4 measured a spouse and positive retainer field. K8 confirmed spouse and child overlap with visible retainer roster membership. K2 identifies native call paths combining oath or marriage with a household join attempt. A successful oath/service sequence and persistence require gameplay evidence. |
+| A5 Concurrent bonds | K4 measured a spouse and positive retainer field. K8 confirmed spouse and child overlap with visible retainer roster membership. K2 identifies native call paths combining oath or marriage with a household join attempt. K10 observed oath and service together after the Swift Bonds ceremony. Stock proposal behavior and persistence remain open. |
 | A6 Lifecycle | K2 traces entry and dismissal writes and separate re-entry and faction routes. K9 measured initial UI ineligibility. Accepted, refused, dismissed and returned trials remain open. |
 | A7 Metrics | K2 identifies a native missed-payment favor effect and the join path's lower-tier adjustment call. No matched counter deltas at day, month or quarter boundaries. |
 | A8 Family classification | K3–K4 distinguish family-kind, romance-kind, sworn-kind and clan/faction controls. K8 measured spouse and child labels in the retainer roster. Household-only classification remains open. |

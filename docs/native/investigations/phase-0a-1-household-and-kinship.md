@@ -1,6 +1,6 @@
 # Phase 0A.1 — Kinship, gentry and household service
 
-**Status — Investigation underway.** The [findings report](phase-0a-1-household-and-kinship-findings.md) records the catalogue audit, native resolver trace, checkpoint observations and remaining gameplay trials. This phase follows the [Phase 0A findings](phase-0a-relationship-findings.md) and the [personal bonds and household design discussion](https://github.com/hvtk-lab/hero-ai-contract/blob/04ec81dbb3c8cdb1445c8a01dde600f9bebd55e0/docs/architecture/relationships/personal-and-household.md).
+**Status — Investigation underway.** The [findings report](phase-0a-1-household-and-kinship-findings.md) records the catalogue audit, native resolver trace, checkpoint observations and remaining gameplay trials. The separate [semantics handoff](phase-0a-1-household-and-kinship-semantics.md) records the proposed Phase 0B model. This phase follows the [Phase 0A findings](phase-0a-relationship-findings.md) and the [personal bonds and household design discussion](https://github.com/hvtk-lab/hero-ai-contract/blob/04ec81dbb3c8cdb1445c8a01dde600f9bebd55e0/docs/architecture/relationships/personal-and-household.md).
 
 **Primary question.** Cao Cao and Xun Yu swear brotherhood. Cao Cao later invites Xun Yu into his household. Which facts coexist, which change, and what survives dismissal, reload and an earlier-save restore?
 
@@ -74,6 +74,10 @@ flowchart TB
 - **Service first.** Return to B0 for an H0 branch if permitted. Attempt the oath only after confirming service. If same-faction eligibility makes H0 unreachable, document the gate. A different faction or pair is a separate comparison, not a matched reversal.
 - **Exit and return.** From confirmed overlap, dismiss, observe the next tick, then try re-entry. Compare the identity of the household and the service interval. Check for duplicate personal or organizational entries.
 - **Interpretation.** Call coexistence confirmed only when a household source and independent bond evidence refer to the same participants at the same boundary. Report separately whether this persists through the next tick and reload. If an invitation also changes faction, isolate a same-faction control before attributing changes to service.
+
+### Steam comparison at Guandu
+
+Use the user-prepared Cao Cao campaign in Battle of Guandu (`S10102`) as a separate same-faction comparison with HVTK, TKUIKit and Swift Bonds. Preserve a clean starting save before a dev-tools metric adjustment or quick action. Record which mod option and native event chain ran, when the personal roster changed, and whether the native Proposal menu changes afterward. The original 190 campaign remains the free-officer path for observing the stock eligibility conditions.
 
 ### Additional controls
 
