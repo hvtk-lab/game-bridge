@@ -1,0 +1,115 @@
+# Phase 0A.1 household and kinship findings
+
+Steam build 27142855, release 1.1.1, Unity 2021.3.43f1c1. The installed binary matched the release pin. This report follows the [investigation plan](phase-0a-1-household-and-kinship.md). A → B denotes owner A toward target B. A stage on an NPC record refers to the active player.
+
+## Evidence and scope
+
+| Run | Source | Scope |
+|---|---|---|
+| K1 | Installed scenario and gentry catalogues | 1,294 hero definitions and 150 gentry definitions. Catalogue dates and memberships were evaluated as written. |
+| K2 | Installed event tables and native ISIL | Followed invitation, acceptance, dismissal and household salary branches. Offset observations apply to this build. |
+| K3 | Isolated copy of the Cao Ren checkpoint | English, Battle of Red Cliffs, `S10302`, 208-05-01. Read 527 shown NPCs against the active player plus directed controls. |
+| K4 | Isolated copy of the Lu Su checkpoint | English, Warlords Divide the Land, `S10202`, 196-01-20. Read 561 shown NPCs against the active player plus directed controls. |
+| K5 | Fresh 190 Cao Cao campaign started through the game UI | Coalition Against Dong Zhuo, 190-03-01, Standard difficulty and lifespan. Read the first initialized world during the opening scene. The interactive session stopped before an invitation. |
+| K6 | Pinned server regression suite | Server `bd02a44` and contract `f687d06`. Re-ran 18 tests covering timeline, role reconciliation, native social rules and the Phase 0A synthetic stage replay. |
+
+K3–K5 used the separate Unity profile from Phase 0A, with a temporary observation plugin and bridge repair and live sync inactive. The attempted Yuan Shao checkpoint read returned failure after deserialization and supplied no new world observations. The [Phase 0A report](phase-0a-relationship-findings.md) supplies the earlier spouse, repair and rewind controls.
+
+## Source ownership and conditions
+
+| Source | Receiver and target | Scope |
+|---|---|---|
+| Scenario parents, children and sibling roles | Owner's `Hero.json` fields name the target. Bridge sibling labels use the target's gender. | Initial typed evidence. Generated heroes can lack this source. Keep `brother` as scenario oath input and `couple` as scenario marriage input. [Metadata reader](../../../src/Hvtk.Bridge.Plugin/Capture/GameMetadataReader.cs) |
+| Historical gentry | `GentryInfo.json` row ID, member IDs and start/end years | Many-to-many catalogue membership. Surname is a separate hero field. |
+| Player household | `FDJBDOAONLG.PKAEHJJMFNG` writes a candidate ID into player-context collections and sets the candidate's hero field at `0x21c` to 1. `JOCFNJPGFMC` updates the collections, clears that field and writes the separate byte at `0x2d9`. | The player paths have roster and per-hero state. A general NPC-to-household key, successor, service kind and membership interval are unresolved. |
+| Condition `家将` | `CNEEFPNMABM.CJMJIJJBFGA` tests the resolved hero's field at `0x21c`. Selector and polarity belong to the condition call. | The bridge's exact explicit-ID condition call returned false even for Wu Guotai's nonzero raw slot in K4. Treat that result as a context-sensitive predicate. The probe did not establish why the call and raw field disagreed. |
+| Condition `配偶之外的亲属` | The same evaluator checks player fields, collections and partner-taking predicates after resolving the candidate. | Player-context condition. The context-free bridge-form call also returned false for the Cao Chun sibling control. |
+| Native pair relation kind | `COAEICEFHJA.AEGOGDEFHJD(targetId, ref score)` on the observed hero | Both directions are callable. K3 returned `Family` in both directions for Cao Ren and Cao Chun. Their scores were 100 and 658, respectively. The NPC row's blood stage referred to the player. |
+| Bridge player circle | Same faction, a normalized special role toward the player, retainer condition, or non-spouse relative condition | Any true input is sufficient. The wire has no household key, head or service interval. A lookup cannot recover household membership from this projection. [Capture code](../../../src/Hvtk.Bridge.Plugin/Interop/World/HeroInterop.cs) |
+
+### Family signals in the sampled checkpoints
+
+| Control | Direct role or raw bond | Retainer field / bridge-form retainer condition | Non-spouse-relative condition | Native kind and stage |
+|---|---|---|---|---|
+| K3 Cao Chun → Cao Ren | Biological sibling metadata | 0 / false | false | Family, stage 15 |
+| K3 Cao Ren → Cao Chun | Biological sibling metadata | 0 / false | false | Family, raw player record stage 0 |
+| K3 Zhang He → Zhang Xiong | Typed child evidence, no sworn or romance key | 0 / false | false | Family, score 100. The owner stage slot answers a different player-directed question. |
+| K4 Cao Cao ↔ Xun Yu | Sworn dictionary 100 in both directions, no outgoing or romance key | 0 / false for both | false for both | Brothership, score 100 each way |
+| K4 Wu Guotai → Lu Su | Romance 700 and spouse-list membership | 1 / false | false | Love, stage 11 |
+| K4 Wu Yi → Lu Su | Romance 488, no spouse-list membership | 0 / false | false | Love, stage 10 |
+| K3 Cao Cao → Cao Ren | Shared gentry and surname, same faction, no direct family role | 0 / false | false | Friendship, stage 3 |
+| K5 ordinary household-only | No suitable transition or independent positive control captured | ? | ? | ? |
+
+The K4 Wu Guotai observation establishes overlap between list-backed marriage and the field used by the household writer. Household roster membership and the causal order were unmeasured. Treat the competing condition and raw-field results as separate evidence. A household-only control is still needed to decide whether the pair resolver or a panel can show Family without kinship. Stage 15–17 also requires an independent typed source before assigning a specific family role. [Prior role and stage findings](phase-0a-relationship-findings.md)
+
+## Gentry and dated kinship audit
+
+Split semicolon-delimited `member` cells, trim IDs, and index the unique `(gentry ID, hero ID)` edges in both directions. Compare nonblank base-language surnames separately. Counts below span the catalogue without a campaign-date filter.
+
+| Measure | Result |
+|---|---:|
+| Gentry groups and membership edges | 150 groups, 636 edges |
+| Referenced heroes, missing IDs, duplicate group members | 620 heroes, 0 missing IDs, 0 duplicates |
+| Multiple memberships | 16 heroes, all with two entries. Fifteen have overlapping declared year ranges. |
+| Mixed known surnames, groups with a blank surname, singleton groups | 24 mixed, 8 with a blank, 6 singleton |
+| Membership edges with blank surname | 25 |
+| Distinct pairs sharing any gentry | 2,380 |
+| Shared-gentry pairs with matching / different / unavailable surnames | 2,145 / 102 / 133 |
+| Same nonblank surname across the entire hero catalogue | 11,269 pairs |
+
+Cao Cao and Cao Ren share Cao of Pei (`GI100715`) and surname 曹. Their rows lack a direct typed link. Xun Yu belongs to Xun of Yingchuan (`GI101515`). Meng Huo and Zhu Rong share Meng of Nanzhong (`GI114015`) with surnames 孟 and 祝. Zhuge Liang belongs to Zhuge of Langya (`GI103115`, 180–999) and Zhuge of Nanyang (`GI113515`, 207–263), so selecting just one group loses catalogue evidence even at a single date.
+
+K1 counted 393 father references, 60 mother references, 453 child references and 760 directed sibling entries. All referenced heroes exist in the catalogue. Every typed parent reference has a matching child reference, and every sibling entry has a reciprocal entry. These counts cover scenario records and leave generated or later changed ties open.
+
+| Derived connection | Dated evidence path | Scope |
+|---|---|---|
+| Grandparent and grandchild | Lu Xun (b. 183) → Lu Jun → Lu Yu | Two dated parent edges. Lu Yu's recorded death in 190 does not erase the path. |
+| Great-grandparent and descendant | Cao Rui (b. 205) → Cao Pi → Cao Cao → Cao Song (d. 193) | Three typed parent edges including an ancestor who died before the descendant's birth. |
+| Shared one recorded parent | Sun Quan and Sun Shangxiang → Sun Jian, with different recorded mothers | Shared father supports a half-sibling derivation. Retain the catalogue's independent sibling labels. |
+| Uncle and nephew, then first cousins | Cao Pi → Cao Cao and Cao Anmin → Cao De. Cao Cao and Cao De share Cao Song. | Cao De is Cao Pi's uncle. Cao Pi and Cao Anmin share a grandparent through separate parents. Cao Anmin's recorded death is 197. |
+| Step-parent candidate | Sun Ce → father Sun Jian → recorded spouse Wu Guotai. Sun Ce's mother field names Wu Yi. | Sun Jian's catalogue death is 192. The marriage edge lacks a live interval here. Whether a step-relationship remains active after death is a policy decision. |
+| Parent-in-law candidate | Bian Shi → recorded spouse Cao Cao → father Cao Song (d. 193) | Requires dated marriage evidence for an active label. Catalogue evidence alone leaves the start and end dates open. |
+
+None of these paths measures an extended-kin label in the native UI. Keep active, deceased, divorced, superseded and reverted marriage evidence separate before deriving step-family or in-law labels. Preserve deceased intermediaries for historical paths.
+
+## Cao Cao and Xun Yu timeline
+
+| Run and perspective | Oath evidence | Service, faction and progression |
+|---|---|---|
+| K5, Cao Cao active player at 190-03-01 | Xun Yu's key toward Cao Cao absent in the UI-session probe | Xun Yu is shown, faction empty, city `CS1013`, raw retainer field 0 and NPC stage 0. Cao Cao's faction is `WJ10001` and city is `CS1023`. The initial heroes are in separate cities. The probe did not read Cao Cao's reverse key toward Xun Yu in this run. |
+| K4, Cao Cao → Xun Yu at 196-01-20, both NPCs | Sworn 100, kind Brothership | Retainer field 0, no outgoing entry or romance entry. No pair-specific stage or four-counter source established. |
+| K4, Xun Yu → Cao Cao at 196-01-20, both NPCs | Sworn 100, kind Brothership | Retainer field 0, no outgoing entry or romance entry. |
+| K3, Cao Cao ↔ Xun Yu at 208-05-01, both NPCs | Both sworn keys absent, Friendship resolver both ways | Same faction `WJ10001`, raw flags 0. Cao Cao → Xun Yu has outgoing −1 and the reverse has 3. Their native type and directed levels coexist. Separate campaigns leave the oath's lifecycle unresolved. |
+
+No matched S0/H0 fork, invitation outcome, dismissal, re-entry, succession, or post-transition tick was captured. K5 supplies the starting state. K4 supplies an existing oath comparison with a different active player. T0–T7 for the primary invitation and dismissal remain open.
+
+## Invitation routes, lifecycle and metrics
+
+- Option `1000504` dispatches `1002105` to conversation `10001405`. The option's conditions reference age, relationship level, ruler status, officer status, captivity, recruitment, temporary departure, and social interest. Record the evaluated native branches before treating the catalogue as a threshold table.
+- The dispatcher tests spouse and sworn branches before the relative and ordinary routes. `1048105` selects spouse group `10015305`, `1048405` selects sworn group `10006005`, and `1048205` selects relative group `10015805`. Ordinary acceptance, same-faction restriction and loyalty refusals have separate routes. The acceptance groups inspected converge on event type 200, option 8. Departure and re-entry start at `1002205` and `1015519`. The separate faction-entry group `10008809` uses type 200, option 4.
+- Native event handling calls the household join routine from multiple contexts, including branches that also record an oath or marriage. Each call still depends on the join routine's acceptance conditions. The oath-first design therefore needs an immediate service read after the oath. Starting an invitation later cannot establish when service first began.
+- The join routine updates both player-context lists and candidate state. It calls the NPC-to-player displayed level getter and invokes `BFFIJBAPLOP` below level 3 on the traced path. The counter or stage effect of that helper remains unmeasured. The path also contains calls involving location and faction context. Phase 0A.2 should trace their independent effects on faction, title and assignment.
+- The unpaid household salary path `FDJBDOAONLG.IKMOJPFLANJ` enumerates its retainer list, reads the NPC-to-player no-argument displayed level and calls the native favor mutator with delta −5 and adjustment disabled for members below level 5. The branch skips 5 and above. This confirms that the game already requests a personal favor decrease on a missed-payment path. Actual before/after counters, salary timing, comfort, household standing and separate political loyalty still require a matched trial.
+
+## Server evidence and regression cases
+
+The current wire loses the household field, roster identity and interval at capture. K6 passed all 18 tests. The Phase 0A synthetic stage replay exercises omitted and complete maps at fixed progression and demonstrates an ended sworn row can be recreated by stale stage data. The prior real-wire replay reproduces the conflict from fresh and rewound states. These cases exercise personal bonds. The current protocol supplies no service record to replay. [Phase 0A replay results](phase-0a-relationship-findings.md#earlier-checkpoint-rewind-and-lookup)
+
+Retain fixtures for a retainer-only hero with no kinship or special role, a spouse with a positive retainer field and false bridge-form predicate, and a sworn NPC pair with missing outgoing keys. The rewind fixture should use the production `nativeOutgoingBaselineDao` in both session and ingestion services, then compare current and reverted baselines, roles, pending commands and journals. The dedicated production-dependency household replay and missing-reverse lookup comparisons remain open.
+
+## A1–A10 coverage and Phase 0B handoff
+
+| Decision | Evidence and remaining gap |
+|---|---|
+| A1 Direct family | K1, K3 and earlier live-wire controls support a shared typed parent link with owner-relative labels. Runtime changes to the baseline remain open. |
+| A2 Extended kin | K1 supports reproducible paths for descendants, half-siblings, uncle and cousin, and candidate step/in-law links. Native labels and effective dates remain open. |
+| A3 Gentry | K1 establishes many-to-many membership and independent surnames. Membership changes from live household events remain unmeasured. |
+| A4 Household | K2 identifies player collections and candidate state. General identifier, head succession, reverse affiliation and interval remain open. |
+| A5 Concurrent bonds | K4 measured a spouse and positive retainer field. K2 identifies native call paths combining oath or marriage with a household join attempt. A successful oath/service sequence and persistence require gameplay evidence. |
+| A6 Lifecycle | K2 traces entry and dismissal writes and separate re-entry and faction routes. No accepted, refused, dismissed or returned trial on the primary pair. |
+| A7 Metrics | K2 identifies a native missed-payment favor effect and the join path's lower-tier adjustment call. No matched counter deltas at day, month or quarter boundaries. |
+| A8 Family classification | K3–K4 distinguish family-kind, romance-kind, sworn-kind and clan/faction controls. Household-only and panel labels remain open. |
+| A9 Generated heroes | The bridge's metadata dependency makes normalized role availability conditional. No new generated-child or custom-hero case with paired runtime family evidence was captured. |
+| A10 Persistence | K6 and earlier Phase 0A replays cover personal-bond rewind. Native household restore, overlap through a tick, live transport and household pending state remain open. |
+
+Phase 0B can preserve typed family links, historical gentry memberships, observed household service, personal commitments and attitudes as independent evidence. Confirmed household identity, reverse labels, service intervals and any eligibility or automatic repair based on unresolved sources remain open. Hand off faction transfer, title, office, political loyalty and temporary assignments to Phase 0A.2.
