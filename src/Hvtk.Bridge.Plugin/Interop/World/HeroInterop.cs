@@ -73,6 +73,7 @@ internal sealed class HeroInterop
             Merit = Math.Max(0, hero.Merit(false)),
             HistoricalAffinity = baseline?.HistoricalAffinity ?? new Dictionary<string, int>(),
             NativeSocial = nativeSocial,
+            ClanIds = baseline?.ClanIds is { Count: > 0 } ? baseline.ClanIds : null,
         };
     }
 
@@ -133,6 +134,26 @@ internal sealed class HeroInterop
 
     internal static bool IsNativePlayerLover(string id) =>
         Condition(id, "4/恋人/3/0/0/") || Condition(id, "4/情人/3/0/0/");
+
+    internal static bool IsNativePlayerBloodRelative(string npcId, HeroRecord npc, HeroRecord player, string playerId)
+    {
+        if (Condition(npcId, "4/配偶之外的亲属/3/0/0/"))
+            return true;
+        try
+        {
+            var stage = NativeRelationCodes.MapStage(npc.RelationStageCode()).Stage;
+            if (stage is RelationStage.SAME_BLOOD or RelationStage.SAME_BLOOD_BETTER or RelationStage.SAME_BLOOD_BEST)
+                return true;
+        }
+        catch { /* unavailable */ }
+        try
+        {
+            if (player.IsFamily(npcId) || npc.IsFamily(playerId))
+                return true;
+        }
+        catch { /* unavailable */ }
+        return false;
+    }
 
     internal int? BirthYear(HeroRecord hero)
     {

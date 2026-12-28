@@ -105,4 +105,48 @@ public sealed class GameMetadataReaderTests
             root.Delete(recursive: true);
         }
     }
+
+    [Fact]
+    public void ParsesGentryInfoSameSurnameClanBucketsAndOmitsSingletons()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var json = root.CreateSubdirectory("ThreeKingdom_Data/StreamingAssets/Json");
+            File.WriteAllText(Path.Combine(json.FullName, "Ci_City.json"), "[]");
+            File.WriteAllText(Path.Combine(json.FullName, "Hero.json"), """
+                [
+                  {"id":"WJ10001","surname":"曹","name":"操","gender":0,"family":"","father":"","mother":"","children":""},
+                  {"id":"WJ10031","surname":"曹","name":"仁","gender":0,"family":"","father":"","mother":"","children":""},
+                  {"id":"WJ10120","surname":"孟","name":"获","gender":0,"family":"","father":"","mother":"","children":""},
+                  {"id":"WJ10429","surname":"孟","name":"优","gender":0,"family":"","father":"","mother":"","children":""},
+                  {"id":"WJ10124","surname":"祝","name":"融","gender":1,"family":"","father":"","mother":"","children":""},
+                  {"id":"WJ10017","surname":"诸葛","name":"亮","gender":0,"family":"","father":"","mother":"","children":""},
+                  {"id":"WJ10093","surname":"诸葛","name":"瑾","gender":0,"family":"","father":"","mother":"","children":""},
+                  {"id":"WJ10243","surname":"诸葛","name":"瞻","gender":0,"family":"","father":"","mother":"","children":""}
+                ]
+                """);
+            File.WriteAllText(Path.Combine(json.FullName, "GentryInfo.json"), """
+                [
+                  {"id":"GI100715","member":"WJ10001;WJ10031"},
+                  {"id":"GI114015","member":"WJ10120;WJ10429;WJ10124"},
+                  {"id":"GI103115","member":"WJ10017;WJ10093"},
+                  {"id":"GI113515","member":"WJ10017;WJ10243"}
+                ]
+                """);
+            var heroes = GameMetadataReader.Read(root.FullName, message => Assert.Fail(message)).Heroes;
+            Assert.Equal(new[] { "GI100715:曹" }, heroes["WJ10001"].ClanIds);
+            Assert.Equal(new[] { "GI100715:曹" }, heroes["WJ10031"].ClanIds);
+            Assert.Equal(new[] { "GI114015:孟" }, heroes["WJ10120"].ClanIds);
+            Assert.Equal(new[] { "GI114015:孟" }, heroes["WJ10429"].ClanIds);
+            // Zhurong (surname 祝) is a singleton in GI114015 -> omitted so Meng Huo <-> Zhurong can romance
+            Assert.Null(heroes["WJ10124"].ClanIds);
+            // Multi-clan hero Zhuge Liang keeps both clan buckets
+            Assert.Equal(new[] { "GI103115:诸葛", "GI113515:诸葛" }, heroes["WJ10017"].ClanIds);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
 }

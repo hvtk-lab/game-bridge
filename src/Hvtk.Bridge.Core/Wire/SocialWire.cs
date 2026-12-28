@@ -8,7 +8,8 @@ public sealed record SocialRelationship(
     RelationMetrics Metrics,
     SpecialRelationType? SpecialRole = null,
     RelationStage? RelationStage = null,
-    RelationLevel? RelationLevel = null);
+    RelationLevel? RelationLevel = null,
+    KinshipKind? KinshipKind = null);
 
 public sealed record SocialReason(string Code, IReadOnlyDictionary<string, string>? Params = null)
 {

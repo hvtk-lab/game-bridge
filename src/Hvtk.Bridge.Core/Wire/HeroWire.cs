@@ -24,4 +24,6 @@ public sealed record HeroSnapshot
     public bool IsPlayerCrush { get; init; }
     /// <summary>Directional native observations for this hero; null when no source could be read.</summary>
     public NativeSocialSnapshot? NativeSocial { get; init; }
+    /// <summary>Same-surname clan keys ("{clanId}:{surname}") from GentryInfo.json; null when none.</summary>
+    public IReadOnlyList<string>? ClanIds { get; init; }
 }

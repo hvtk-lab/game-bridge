@@ -47,6 +47,7 @@ internal static class CommandExecutor
                 {
                     AdjustRelationMetrics adjust => ApplyMetrics(game, adjust, player.Id),
                     SetRelation relation => ApplyRelation(game, relation, warn),
+                    RevokeRelation revoke => RevokeRelation(game, revoke, warn),
                     ShowNotification notice => NotificationRenderer.Notify(notice),
                     _ => false,
                 };
@@ -113,4 +114,7 @@ internal static class CommandExecutor
 
     private static bool ApplyRelation(WorldInterop game, SetRelation command, Action<string> warn) =>
         game.ApplyBond(command.CommandId, command.Pair.HeroA, command.Pair.HeroB, command.Relation, warn);
+
+    private static bool RevokeRelation(WorldInterop game, RevokeRelation command, Action<string> warn) =>
+        game.RevokeBond(command.Pair.HeroA, command.Pair.HeroB, command.Relation, warn);
 }

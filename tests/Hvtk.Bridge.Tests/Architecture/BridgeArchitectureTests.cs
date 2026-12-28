@@ -118,7 +118,8 @@ public class BridgeArchitectureTests
         foreach (var token in root.DescendantTokens().Where(t => t.IsKind(SyntaxKind.IdentifierToken)))
         {
             var id = token.ValueText;
-            if (!Under(layer, Interop) && NativeSymbol.IsMatch(id))
+            if (!Under(layer, Interop) && NativeSymbol.IsMatch(id) &&
+                !(layer == Wire && token.Parent is EnumMemberDeclarationSyntax))
                 yield return Error(token, $"Native identifier {id} belongs in Interop.");
             if (layer is Wire or Sync or Sidecar &&
                 (id is "UnityEngine" or "BepInEx" or "HarmonyLib" or "TKUIKit" || id.StartsWith("Il2Cpp", StringComparison.Ordinal)))

@@ -220,17 +220,23 @@ internal sealed class WorldInterop
             var npc = FindHero(npcId);
             if (npc?.State() == null)
                 return false;
+            var playerHero = Player!.Native;
+            if (HeroInterop.IsNativePlayerBloodRelative(npcId, npc, playerHero, playerId) ||
+                IsNativeOrMetadataFamily(playerHero, npc))
+            {
+                log?.Invoke($"Blocked {relation} for {playerId}<->{npcId}: native family / blood or same-clan relative.");
+                return true;
+            }
             var npcHasSpouse = bonds.HasAnySpouse(npc);
             if (relation == BondType.SWORN_BOND)
             {
                 if (HeroInterop.IsNativePlayerSpouse(npcId) || HeroInterop.IsNativePlayerLover(npcId))
                 {
                     log?.Invoke($"Blocked SWORN_BOND for {npcId}: native player spouse or romantic partner.");
-                    bonds.ClearSworn(Player!.Native, npc, log);
+                    bonds.ClearSworn(playerHero, npc, log);
                     return true;
                 }
-                var player = Player!.Native;
-                bool HasBothBonds() => player.State()?.SwornBonds()?.ContainsKey(npcId) == true &&
+                bool HasBothBonds() => playerHero.State()?.SwornBonds()?.ContainsKey(npcId) == true &&
                     npc.State()?.SwornBonds()?.ContainsKey(playerId) == true;
                 return PlayerSwornBondInterop.Apply(commandId, npcId,
                     () => PlayerBondEventInterop.TryTrigger(npcId, relation, npcHasSpouse, log),
@@ -244,7 +250,6 @@ internal sealed class WorldInterop
                         return true;
                     });
             }
-            var playerHero = Player!.Native;
             return PlayerRomanceBondInterop.Apply(commandId, npcId, relation, npcHasSpouse,
                 Date()?.GameDay ?? -1,
                 () => relation == BondType.SPOUSE
@@ -258,6 +263,11 @@ internal sealed class WorldInterop
         var second = FindHero(secondId);
         if (first?.State() == null || second?.State() == null)
             return false;
+        if (IsNativeOrMetadataFamily(first, second))
+        {
+            log?.Invoke($"Blocked {relation} for {firstId}<->{secondId}: native family / blood or same-clan relative.");
+            return true;
+        }
         if (relation == BondType.SWORN_BOND &&
             (bonds.AreSpouses(first, second) || bonds.AreLovers(first, second)))
         {
@@ -276,6 +286,65 @@ internal sealed class WorldInterop
         if (!applied)
             throw new InvalidOperationException($"Persistent {relation} bindings could not be verified.");
         return true;
+    }
+
+    public bool RevokeBond(
+        string firstId,
+        string secondId,
+        BondType relation,
+        Action<string>? log = null)
+    {
+        if (relation == BondType.SPOUSE)
+        {
+            log?.Invoke($"Ignored RevokeBond(SPOUSE) for {firstId}<->{secondId}: marriages are never auto-revoked.");
+            return true;
+        }
+        var first = FindHero(firstId);
+        var second = FindHero(secondId);
+        if (first?.State() == null || second?.State() == null)
+            return false;
+
+        if (relation == BondType.SWORN_BOND)
+        {
+            bonds.ClearSworn(first, second, log);
+            return true;
+        }
+        if (relation is BondType.BELOVED or BondType.LOVER)
+        {
+            bonds.ClearNonSpouseRomance(first, second, log);
+            return true;
+        }
+        return true;
+    }
+
+    private bool IsNativeOrMetadataFamily(HeroRecord first, HeroRecord second)
+    {
+        var firstId = first.NativeId();
+        var secondId = second.NativeId();
+        try
+        {
+            if (first.IsFamily(secondId) || second.IsFamily(firstId))
+                return true;
+        }
+        catch { /* unavailable */ }
+
+        if (metadata.Heroes.TryGetValue(firstId, out var firstMeta) &&
+            firstMeta.FamilyRoles?.ContainsKey(secondId) == true)
+            return true;
+        if (metadata.Heroes.TryGetValue(secondId, out var secondMeta) &&
+            secondMeta.FamilyRoles?.ContainsKey(firstId) == true)
+            return true;
+        if (metadata.Heroes.TryGetValue(firstId, out var metaA) &&
+            metadata.Heroes.TryGetValue(secondId, out var metaB) &&
+            metaA.ClanIds is { Count: > 0 } clansA &&
+            metaB.ClanIds is { Count: > 0 } clansB)
+        {
+            for (var i = 0; i < clansA.Count; i++)
+                for (var j = 0; j < clansB.Count; j++)
+                    if (string.Equals(clansA[i], clansB[j], StringComparison.Ordinal))
+                        return true;
+        }
+        return false;
     }
 
     public static void ResetPendingBonds()

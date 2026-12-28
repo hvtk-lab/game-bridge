@@ -39,6 +39,13 @@ public enum BondType
     SWORN_BOND, BELOVED, LOVER, SPOUSE
 }
 
+/// <summary>Derived extended kinship label from the viewer's perspective (contract <c>KinshipKind</c>).</summary>
+public enum KinshipKind
+{
+    GRANDPARENT, GRANDCHILD, UNCLE_AUNT, NEPHEW_NIECE, STEP_PARENT, STEP_CHILD,
+    FIRST_COUSIN, PARENT_IN_LAW, CHILD_IN_LAW, CLANMATE
+}
+
 /// <summary>
 /// A recognized directional level or the unmapped native code observed in
 /// its place. Exactly one of the two must be present.

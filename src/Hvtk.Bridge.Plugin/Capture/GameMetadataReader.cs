@@ -62,13 +62,57 @@ internal static class GameMetadataReader
             if (id.Length != 0 && province.Length != 0)
                 metadata.Provinces[id] = province;
         });
+
+        // Read GentryInfo.json best-effort: key clan membership as "{clanId}:{surname}" and emit only
+        // buckets with >= 2 same-surname members (enforcing sameClan && sameSurname automatically).
+        var heroClans = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        ReadRows("GentryInfo.json", row =>
+        {
+            var clanId = ReadString(row, "id").Trim();
+            if (clanId.Length == 0)
+                return;
+            var bySurname = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (var entry in ReadString(row, "member").Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var memberId = entry.Split('/', 2)[0].Trim();
+                if (memberId.Length == 0 || !metadata.Heroes.TryGetValue(memberId, out var member))
+                    continue;
+                var surname = member.Surname.Trim();
+                if (surname.Length == 0)
+                    continue;
+                if (!bySurname.TryGetValue(surname, out var bucket))
+                    bySurname[surname] = bucket = new List<string>();
+                if (!bucket.Contains(memberId))
+                    bucket.Add(memberId);
+            }
+            foreach (var (surname, members) in bySurname)
+            {
+                if (members.Count < 2)
+                    continue;
+                var key = $"{clanId}:{surname}";
+                foreach (var memberId in members)
+                {
+                    if (!heroClans.TryGetValue(memberId, out var set))
+                        heroClans[memberId] = set = new SortedSet<string>(StringComparer.Ordinal);
+                    set.Add(key);
+                }
+            }
+        }, optional: true);
+        foreach (var (heroId, clans) in heroClans)
+        {
+            if (metadata.Heroes.TryGetValue(heroId, out var hero))
+                metadata.Heroes[heroId] = hero with { ClanIds = clans.ToArray() };
+        }
         return metadata;
 
-        void ReadRows(string name, Action<JsonElement> parse)
+        void ReadRows(string name, Action<JsonElement> parse, bool optional = false)
         {
+            var filePath = Path.Combine(path, name);
+            if (optional && !File.Exists(filePath))
+                return;
             try
             {
-                using var stream = File.OpenRead(Path.Combine(path, name));
+                using var stream = File.OpenRead(filePath);
                 using var document = JsonDocument.Parse(stream, new JsonDocumentOptions { AllowTrailingCommas = true });
                 foreach (var row in document.RootElement.EnumerateArray())
                     parse(row);
@@ -113,12 +157,14 @@ internal static class GameMetadataReader
             Math.Max(0, ReadInt(row, "charm", 50)),
             Math.Max(0, ReadInt(row, "will", 50)));
         var gender = ReadInt(row, "gender", -1) switch { 0 => HeroGender.MALE, 1 => HeroGender.FEMALE, _ => HeroGender.UNKNOWN };
+        var surname = ReadString(row, "surname").Trim();
         return new HeroMetadata(
-            ReadString(row, "surname") + ReadString(row, "name"),
+            surname + ReadString(row, "name"),
             ReadInt(row, "birth", 0), gender, stats, ReadInt(row, "type", -1) == 0, relations, historical,
             complete ? familyRoles.ToDictionary(pair => pair.Key,
                 pair => (IReadOnlyList<FamilyRole>)pair.Value.ToArray(), StringComparer.Ordinal) : null,
-            familySiblingIds);
+            familySiblingIds,
+            Surname: surname);
 
         void AddRelationships(string field, SpecialRelationType? relation)
         {

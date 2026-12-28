@@ -297,6 +297,25 @@ public sealed class LookupDetailFormatterTests
         Assert.Contains($"{expectedLabel} ({expectedTier})", npcLine);
     }
 
+    [Fact]
+    public void FormatsKinshipKindUnderFamilyToneAndFilterWhenSpecialRoleIsNull()
+    {
+        var catalog = LoadLocale("en");
+        var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
+        var role = RoleFrom(catalog);
+        var rel = new SocialRelationship(
+            new HeroRef("WJ10001", "Cao Cao"),
+            new HeroRef("WJ10031", "Cao Ren"),
+            new RelationMetrics(Favor: 450),
+            RelationLevel: RelationLevel.FRIEND,
+            KinshipKind: KinshipKind.CLANMATE);
+
+        Assert.Equal(ConnectionTone.Family, LookupDetailFormatter.ClassifyConnection(rel));
+        Assert.True(LookupDetailFormatter.MatchesFilter(rel, ConnectionFilter.Family));
+        Assert.Equal("Clanmate", LookupDetailFormatter.FormatRelationColumn(rel, role, text));
+        Assert.Contains("Clanmate", LookupDetailFormatter.FormatNpcConnectionLine(rel, "WJ10001", _ => null, role, text));
+    }
+
     [Theory]
     [InlineData(-500, -3)]
     [InlineData(-300, -3)]

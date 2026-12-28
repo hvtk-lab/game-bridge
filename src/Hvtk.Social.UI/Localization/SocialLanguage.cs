@@ -43,6 +43,12 @@ internal sealed class SocialLanguage
         return catalog.GetValueOrDefault(key, key);
     }
 
+    public string Kinship(KinshipKind kind)
+    {
+        var key = $"kinship.{kind}";
+        return catalog.GetValueOrDefault(key, kind.ToString());
+    }
+
     public static LanguageChoice GameLanguage() => SocialSession.CurrentGameLanguage switch
     {
         "zh-Hans" => LanguageChoice.SimplifiedChinese,

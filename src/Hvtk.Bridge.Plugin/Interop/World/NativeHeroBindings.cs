@@ -19,6 +19,12 @@ internal static class NativeHeroBindings
     public static NativeRelationKind RelationKind(this HeroRecord hero, string otherId, ref int score) =>
         hero.AEGOGDEFHJD(otherId, ref score);
 
+    public static bool IsFamily(this HeroRecord hero, string otherId)
+    {
+        var score = 0;
+        return hero.AEGOGDEFHJD(otherId, ref score) == NativeRelationKind.Family;
+    }
+
     public static string StateFactionId(this BondState state) => state.FCCCAEMCIEL;
     public static string PrimaryFactionId(this HeroRecord hero) => hero.GPNPGELJFAB;
     public static string SecondaryFactionId(this HeroRecord hero) => hero.BBNKDAGGIIO;

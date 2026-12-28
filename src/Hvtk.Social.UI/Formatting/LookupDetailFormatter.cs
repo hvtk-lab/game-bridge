@@ -31,14 +31,16 @@ internal static class LookupDetailFormatter
     {
         if (LevelOf(relationship) < 0)
             return ConnectionTone.Hostile;
-        return relationship.SpecialRole switch
-        {
-            SpecialRelationType.SPOUSE or SpecialRelationType.LOVER or SpecialRelationType.BELOVED => ConnectionTone.Romance,
-            SpecialRelationType.SWORN_BOND => ConnectionTone.Bond,
-            SpecialRelationType.FATHER or SpecialRelationType.MOTHER or SpecialRelationType.CHILD
-                or SpecialRelationType.BROTHER or SpecialRelationType.SISTER => ConnectionTone.Family,
-            _ => ConnectionTone.Friendly,
-        };
+        if (relationship.SpecialRole is { } role)
+            return role switch
+            {
+                SpecialRelationType.SPOUSE or SpecialRelationType.LOVER or SpecialRelationType.BELOVED => ConnectionTone.Romance,
+                SpecialRelationType.SWORN_BOND => ConnectionTone.Bond,
+                SpecialRelationType.FATHER or SpecialRelationType.MOTHER or SpecialRelationType.CHILD
+                    or SpecialRelationType.BROTHER or SpecialRelationType.SISTER => ConnectionTone.Family,
+                _ => ConnectionTone.Friendly,
+            };
+        return relationship.KinshipKind != null ? ConnectionTone.Family : ConnectionTone.Friendly;
     }
 
     public static bool MatchesFilter(SocialRelationship relationship, ConnectionFilter filter) => filter switch
@@ -46,7 +48,8 @@ internal static class LookupDetailFormatter
         ConnectionFilter.All => true,
         ConnectionFilter.Hostile => LevelOf(relationship) < 0,
         ConnectionFilter.Family => relationship.SpecialRole is SpecialRelationType.FATHER or SpecialRelationType.MOTHER
-            or SpecialRelationType.CHILD or SpecialRelationType.BROTHER or SpecialRelationType.SISTER,
+            or SpecialRelationType.CHILD or SpecialRelationType.BROTHER or SpecialRelationType.SISTER
+            || (relationship.SpecialRole == null && relationship.KinshipKind != null),
         ConnectionFilter.Bonds => relationship.SpecialRole is SpecialRelationType.SWORN_BOND
             or SpecialRelationType.SPOUSE or SpecialRelationType.LOVER or SpecialRelationType.BELOVED,
         _ => true,
@@ -95,6 +98,11 @@ internal static class LookupDetailFormatter
             var roleName = roleLabel(role);
             return level < 0 ? $"{roleName} · {tierName} ({level})" : roleName;
         }
+        if (relationship.KinshipKind is { } kinship)
+        {
+            var kinshipName = text($"kinship.{kinship}", Array.Empty<object>());
+            return level < 0 ? $"{kinshipName} · {tierName} ({level})" : kinshipName;
+        }
         return level < 0
             ? $"{text("HOSTILE", Array.Empty<object>())} · {tierName} ({level})"
             : tierName;
@@ -114,7 +122,7 @@ internal static class LookupDetailFormatter
         for (var i = 0; i < relationships.Count; i++)
         {
             var rel = relationships[i];
-            if (rel.SpecialRole == null && LevelOf(rel) == 0)
+            if (rel.SpecialRole == null && rel.KinshipKind == null && LevelOf(rel) == 0)
                 continue;
             if (!Involves(rel, selectedHeroId))
                 continue;
@@ -184,9 +192,11 @@ internal static class LookupDetailFormatter
         var level = LevelOf(relationship);
         var relation = relationship.SpecialRole is { } role
             ? roleLabel(role)
-            : level < 0
-                ? text("HOSTILE", Array.Empty<object>())
-                : text($"level.{Math.Clamp(level, -6, 7)}", Array.Empty<object>());
+            : relationship.KinshipKind is { } kinship
+                ? text($"kinship.{kinship}", Array.Empty<object>())
+                : level < 0
+                    ? text("HOSTILE", Array.Empty<object>())
+                    : text($"level.{Math.Clamp(level, -6, 7)}", Array.Empty<object>());
         if (level < 0)
         {
             var tierName = text($"level.{Math.Clamp(level, -6, 7)}", Array.Empty<object>());

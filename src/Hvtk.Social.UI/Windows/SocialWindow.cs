@@ -976,9 +976,14 @@ internal sealed class SocialWindow
             ? FindPlayerRelationship(data!.Relationships, playerId, selected!.HeroId)
             : null;
         var playerSpecialRole = playerRel?.SpecialRole;
+        var playerKinship = playerRel?.KinshipKind;
+        var isPlayerBloodStage = playerRel?.RelationStage is RelationStage.SAME_BLOOD
+            or RelationStage.SAME_BLOOD_BETTER
+            or RelationStage.SAME_BLOOD_BEST;
+        var isPlayerBlockedForCrush = playerSpecialRole != null || playerKinship != null || isPlayerBloodStage;
         var isCrush = IsSelectedCrush();
-        var showSpecialBadge = isDetailLoaded && !isSelectedPlayer && playerSpecialRole != null && !isCrush;
-        var showCrush = isDetailLoaded && !isSelectedPlayer && (playerSpecialRole == null || isCrush);
+        var showSpecialBadge = isDetailLoaded && !isSelectedPlayer && (playerSpecialRole != null || playerKinship != null) && !isCrush;
+        var showCrush = isDetailLoaded && !isSelectedPlayer && (!isPlayerBlockedForCrush || isCrush);
         if (crushButton != null)
         {
             crushButton.gameObject.SetActive(showCrush);
@@ -991,9 +996,11 @@ internal sealed class SocialWindow
         if (specialRoleBadgeLabel != null)
         {
             specialRoleBadgeLabel.gameObject.SetActive(showSpecialBadge);
-            if (showSpecialBadge && playerSpecialRole is { } role && playerRel != null)
+            if (showSpecialBadge && playerRel != null)
             {
-                specialRoleBadgeLabel.text = language.Relation(role);
+                specialRoleBadgeLabel.text = playerSpecialRole is { } role
+                    ? language.Relation(role)
+                    : language.Kinship(playerKinship!.Value);
                 specialRoleBadgeLabel.color = ToneColor(LookupDetailFormatter.ClassifyConnection(playerRel));
             }
         }

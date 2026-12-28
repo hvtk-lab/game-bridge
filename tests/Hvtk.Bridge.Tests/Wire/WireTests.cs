@@ -168,6 +168,36 @@ public sealed class WireTests
     }
 
     [Fact]
+    public void RoundTripsRevokeRelationClanIdsAndKinshipKind()
+    {
+        ServerCommand revoke = new RevokeRelation("c_rev", new HeroPair("WJ10001", "WJ10031"), BondType.SWORN_BOND);
+        var revokeJson = JsonSerializer.Serialize(revoke, WireJson.Options);
+        Assert.Contains("\"type\":\"revoke_relation\"", revokeJson);
+        var decodedRevoke = Assert.IsType<RevokeRelation>(JsonSerializer.Deserialize<ServerCommand>(revokeJson, WireJson.Options));
+        Assert.Equal(revoke, decodedRevoke);
+
+        var snapshot = new HeroSnapshot
+        {
+            HeroId = "WJ10001",
+            Name = "Cao Cao",
+            ClanIds = new[] { "GI100715:曹" },
+        };
+        var snapshotJson = JsonSerializer.Serialize(snapshot, WireJson.Options);
+        Assert.Contains("\"clanIds\":[\"GI100715:", snapshotJson);
+        var decodedSnapshot = JsonSerializer.Deserialize<HeroSnapshot>(snapshotJson, WireJson.Options)!;
+        Assert.Equal(new[] { "GI100715:曹" }, decodedSnapshot.ClanIds);
+
+        var rel = new SocialRelationship(
+            new HeroRef("WJ10001", "Cao Cao"),
+            new HeroRef("WJ10031", "Cao Ren"),
+            new RelationMetrics(Favor: 500),
+            KinshipKind: KinshipKind.CLANMATE);
+        var relJson = JsonSerializer.Serialize(rel, WireJson.Options);
+        var decodedRel = JsonSerializer.Deserialize<SocialRelationship>(relJson, WireJson.Options)!;
+        Assert.Equal(KinshipKind.CLANMATE, decodedRel.KinshipKind);
+    }
+
+    [Fact]
     public void RoundTripsThreeAxisSocialRelationshipAndNegativeMetrics()
     {
         var snapshot = new HeroSnapshot
