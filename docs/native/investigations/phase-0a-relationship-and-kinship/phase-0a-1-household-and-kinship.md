@@ -4,7 +4,7 @@
 
 **Primary question.** Cao Cao and Xun Yu swear brotherhood. Cao Cao later invites Xun Yu into his household. Which facts coexist, which change, and what survives dismissal, reload and an earlier-save restore?
 
-The deliverable is an evidence report for the Phase 0B model. Phase 0A.2 owns government, duties, recruitment, diplomacy, schemes and military service. Record any changes to those systems at the household boundary. Leave their detailed rules to 0A.2. This investigation does not change production code, schemas, balance, eligibility or live saves.
+The deliverable is an evidence report for the Phase 0B model. Phases 0A.3–0A.6 cover government, duties, recruitment, diplomacy, schemes and military service. Record any changes to those systems at the household boundary. Leave their detailed rules to those phases. This investigation does not change production code, schemas, balance, eligibility or live saves.
 
 ## 1. Decisions the investigation must support
 
@@ -154,6 +154,6 @@ Write a companion findings report in this directory. Include the following items
 - [ ] Cao Cao and Xun Yu timeline with both directions, sequence reversal, refusal, dismissal, re-entry and T0–T7 results. Name any substitute or inaccessible boundary.
 - [ ] Gentry audit and dated kinship paths, including multi-membership, generated heroes, death, divorce and rewind.
 - [ ] Metric comparison with source changes and confounders. Identify any effect that the game already applies.
-- [ ] Reproducible server cases and a handoff separating observed membership, derived labels, independent attitudes and unresolved conflicts. Pass faction changes, title effects, political loyalty and officer availability to 0A.2.
+- [ ] Reproducible server cases and a handoff separating observed membership, derived labels, independent attitudes and unresolved conflicts. Pass faction changes, title effects, political loyalty and officer availability to phases 0A.3–0A.6.
 
 **Proceed to 0B design** when each decision has evidence or an explicit unknown that the model can preserve. An unavailable control leaves the corresponding claim open. If a household-only control triggers Family, exclude that signal as standalone proof of blood. If concurrent facts collapse into one role, require separate representation. If removal changes effective metrics or sources disagree, defer automatic repair. No conclusion in this phase authorizes revoking a marriage or modifying an existing campaign.

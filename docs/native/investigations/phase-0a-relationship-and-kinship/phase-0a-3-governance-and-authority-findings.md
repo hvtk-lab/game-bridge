@@ -1,6 +1,8 @@
-# Phase 0A.2a — Governance, authority and officer progression findings (offline audit)
+# Phase 0A.3 — Governance, authority and officer progression findings (offline audit)
 
-**Status — offline audit complete; awaiting minimal in-game spot-checks.** Build `27142855` (`GameAssembly.dll` SHA-256 `64AFC297D98AD6B8D8C1909A529395E921B6F9AC4D94C23EAEDD04B7AD1B64D8`), release `1.1.1`. Companion to the [0A.2a plan](phase-0a-2a-governance-and-authority.md).
+[Roadmap](README.md) · [Previous · Capabilities](phase-0a-2-hero-capabilities.md) · [Next · Governance checks](phase-0a-3-governance-and-authority.md)
+
+**Status — offline audit complete; awaiting minimal in-game spot-checks.** Build `27142855` (`GameAssembly.dll` SHA-256 `64AFC297D98AD6B8D8C1909A529395E921B6F9AC4D94C23EAEDD04B7AD1B64D8`), release `1.1.1`. Companion to the [0A.3 plan](phase-0a-3-governance-and-authority.md).
 
 All findings below are derived from installed `StreamingAssets/Json`, `StreamingAssets/Language/English.json`, `HeroInterop.cs` / `NativeHeroBindings.cs`, and build `27142855` ISIL inspection (transient ISIL dump deleted after extraction).
 
