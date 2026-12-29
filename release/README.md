@@ -2,6 +2,8 @@
 
 The release workflow stages one asset per tag, for example `heroes-have-souls-0.2.0-beta01.zip` for the single **Heroes Have Souls** Workshop item. The ZIP contains `Plugins/` (`Hvtk.Bridge.Core.dll`, `Hvtk.Bridge.Plugin.dll`, `Hvtk.Social.UI.dll`, `Hvtk.Sidecar.Host.dll`), MODs loader metadata (`ModInfo.json`, `tkplugin.json`), the Kotlin sidecar distribution including its bundled Windows x64 Java 21 runtime (`sidecar/runtime/`), install instructions, and a manifest of the release ref, source commits, build inputs, and per-file SHA-256 hashes.
 
+Follow the [suite runbook](https://github.com/hvtk-lab/game-companion/blob/main/docs/RELEASE_RUNBOOK.md) for release order. When changing pins, apply the [plugin version check](../AGENTS.md#2-boundary-invariants-game-bridge) before tagging.
+
 ## Runner setup
 
 - Use a dedicated Windows x64 self-hosted release runner with the `hvtk-workshop-release` label. Keep it outside the pool used for PRs. Restrict access to the reviewed release workflow, or register a disposable runner only for an approved tag run. A label alone does not restrict access.
@@ -18,7 +20,7 @@ When upgrading either release, review its version, commit and ZIP digest togethe
 
 ## Stage a release
 
-Use `vX.Y.Z` for stable versions or append `-alpha01`, `-beta01` or `-rc01` (01–99). Both produce a draft. Suffixed tags also set the prerelease flag. Upstream pins use the same version format without the leading `v`.
+Use the [shared tag format](https://github.com/hvtk-lab/.github/blob/main/VERSIONING.md). The [Workshop workflow](../.github/workflows/workshop-release.yml) stages a draft and sets the prerelease flag for suffixed tags.
 
 Create a new tag on a reviewed `main` commit. The tag validates the source, then Actions verifies both upstream releases, runs Bridge tests, builds the plugins and attests the exact Workshop ZIP. A GitHub-hosted job verifies the signing workflow, tag ref, commit, and ZIP contents before attaching that ZIP to a draft GitHub Release.
 

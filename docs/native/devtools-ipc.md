@@ -37,13 +37,10 @@ effects from gameplay events.
 
 ## Try it
 
-1. Build the plugin with `-p:DevTools=true`, install the DLLs over a
-   throwaway save if you plan to mutate metrics.
-2. Start the game and load the save; confirm
-   `Social Bridge devtools listening on 127.0.0.1:18421.` in the BepInEx log.
-3. In `game-companion`, run the desktop app with `--devtools`
-   (add `--bridge-port <port>` if you overrode the bridge port).
-4. Pick an NPC, a metric, a delta and the adjust flag; apply and compare
+1. Build [Social UI and its dependencies](../../AGENTS.md#3-build-and-verification) with `-p:DevTools=true`. Keep development binaries out of release packages.
+2. Use the existing install and profile. Before a mutation, back up the relevant save and use an unused slot. Preserve the original and restore the normal binaries afterward. Confirm `Social Bridge devtools listening on 127.0.0.1:18421.` in the BepInEx log.
+3. Launch the [companion desktop tool](https://github.com/hvtk-lab/game-companion/blob/main/README.md#developer-tools-desktop) with `--devtools`. Match the port with `--bridge-port <port>` if overridden.
+4. Pick an NPC, a metric, a delta and the adjust flag. Apply and compare
    before/after per metric. Repeat with the opposite flag on the same
    baseline to isolate the flag's effect.
 
