@@ -1,6 +1,6 @@
 # Phase 0A — Native investigation roadmap
 
-**Start here → [0A.4 findings · Internal affairs, recruitment and technology research](phase-0a-4-internal-affairs-findings.md)**
+**Start here → [0A.5 findings · External affairs (offline audit)](phase-0a-5-external-affairs-findings.md)**
 
 Use the [capability findings](phase-0a-2-hero-capabilities-findings.md), [governance findings](phase-0a-3-governance-and-authority-findings.md) and [internal affairs findings](phase-0a-4-internal-affairs-findings.md). All support conceptual design while distinguishing observed state, catalogue rules and unresolved live checks. Revisit a calculation when it changes what a hero can know, do or learn.
 
@@ -13,14 +13,14 @@ Use the [capability findings](phase-0a-2-hero-capabilities-findings.md), [govern
 | 0A.2 | Hero capabilities | Design handoff with open measurements | [Audit](phase-0a-2-hero-capabilities-findings.md) · [Capabilities plan](phase-0a-2-hero-capabilities.md) |
 | 0A.3 | Governance, authority and officer progression | Design handoff with open measurements | [Audit](phase-0a-3-governance-and-authority-findings.md) · [Gameplay plan](phase-0a-3-governance-and-authority.md) |
 | **0A.4** | **Internal affairs, recruitment and technology research** | **Design handoff ready (`0a4/run1`)** | [Findings](phase-0a-4-internal-affairs-findings.md) · [Investigation plan](phase-0a-4-internal-affairs.md) |
+| **0A.5** | **External affairs — diplomacy, Rescue, Assassination and Subversion** | Offline audit complete (`0a5/run1` pending) | [Findings](phase-0a-5-external-affairs-findings.md) · [Investigation plan](phase-0a-5-external-affairs.md) |
 
-I1–I10 identify internal affairs checks. C1–C12 identify capability checks. G1–G10 identify governance checks. K1–K18 identify earlier household evidence runs. Keep these IDs when citing evidence.
+E1–E10 identify external affairs checks. I1–I10 identify internal affairs checks. C1–C12 identify capability checks. G1–G10 identify governance checks. K1–K18 identify earlier household evidence runs. Keep these IDs when citing evidence.
 
 ## Upcoming phases
 
 | Phase | Scope |
 |---|---|
-| 0A.5 | Diplomacy and the three schemes — Rescue, Assassination and Subversion |
 | 0A.6 | Military command, availability, captivity and changes of service |
 | 0B | Unified domain architecture informed by the investigations |
 
