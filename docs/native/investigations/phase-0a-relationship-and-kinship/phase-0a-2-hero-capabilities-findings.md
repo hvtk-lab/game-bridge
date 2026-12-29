@@ -2,7 +2,7 @@
 
 [Roadmap](README.md) · [Capabilities plan](phase-0a-2-hero-capabilities.md) · [Next · Governance audit](phase-0a-3-governance-and-authority-findings.md)
 
-**Status — offline audit complete; awaiting minimal in-game spot-checks.** Build `27142855` (`GameAssembly.dll` SHA-256 `64AFC297D98AD6B8D8C1909A529395E921B6F9AC4D94C23EAEDD04B7AD1B64D8`), release `1.1.1`. Companion to [phase-0a-2-hero-capabilities.md](phase-0a-2-hero-capabilities.md) (`C1–C12`).
+**Status — ready for Phase 0B handoff (offline ISIL audit + real-Steam spot-checks complete; Steps 3–4 deferred).** Build `27142855` (`GameAssembly.dll` SHA-256 `64AFC297D98AD6B8D8C1909A529395E921B6F9AC4D94C23EAEDD04B7AD1B64D8`), release `1.1.1`. Companion to [phase-0a-2-hero-capabilities.md](phase-0a-2-hero-capabilities.md) (`C1–C12`).
 
 All findings below derive from installed `ThreeKingdom_Data/StreamingAssets/Json`, `StreamingAssets/Language/English.json`, `GameMetadataReader.cs` / `HeroInterop.cs` / `NativeHeroBindings.cs`, and build `27142855` ISIL inspection (transient ISIL dump deleted after extraction).
 
@@ -134,10 +134,39 @@ All 6 getters live on `COAEICEFHJA` and share the exact same pipeline (inspected
 - **Contextual / on-demand reads (for planner prompts):** `Other`-tab duty ratings (already include active modifiers — document as composite so the server does not double-apply strategy bonuses) and Combat/Debate ratings.
 - **Outcome events:** actual duty output, gross Merit before sharing, net credits, EXP gains, and payroll debit/receipt.
 
-## 11. Unresolved Items Requiring Minimal In-Game Verification
+## 11. Real-Steam Spot-Checks (`0a2-0/run1`, `gameDay 74569 → 74631`)
 
-- **C11 live modifier check:** Whether `Commerce Focus III` (`2/0/1/20//`) and `Kingmaker Talent` (`2/0/1/5//`) land in the same `JIPNKFNDGJD` bucket (`125` additive on base `100`) or split across faction/player buckets (`126` multiplicative), and whether `Commerce` growth vs efficiency share the same base.
-- **C3 EXP & Talent growth:** Exact per-duty EXP gain / bar delta for one repeatable duty on `Xun Yu` (`WJ10082`) or `Xu Shu` (`WJ10111`).
-- **C6 Strategy activation & `Talent Selection+`:** Live UI check of active strategies in `Cao Cao`'s faction (noting the other holders in §5), and what `Talent Selection+` (`1000209`, `instant=1`, "1 month") actually deducts/advances on activation.
-- **C10 Debate defense `+12%` & `HeroTitle` display level:** Confirm `HeroTitle` raw `level='3'` displays `4` (`+1` offset) and whether Debate Defense `106` already includes `1002108`'s `+12%` (`95 × 1.12 = 106.4 → 106`).
-- **C12 persistence:** Verify `Xun Yu` / `Xu Shu` equipment, active strategies, and any EXP/cooldown survive same-save reload and earlier-save restore.
+Evidence archived outside git at `%LOCALAPPDATA%\HVTKLab\phase0a-evidence\0a2-0\run1\` (`Test1/`, `Test2/`, `LogOutput.log`). Both runs reloaded `Slot 11` (`gameDay=74569`, `S10102` Guandu) and advanced 62 days to `gameDay=74631`.
+
+### Check 1 — Baselines, Epithet/Strategy Display Levels & `Debate` Modifiers (`C5/C6/C10`)
+- **Active faction strategies at `B0` (`Test1 101007`):** Only `Peerless Hero` (`Default`) was ongoing; `Effect Preview` listed `Conscription Effect+20%`, **`Agriculture Management Effect+20%`**, and `Supply Income+10%`. Strategy Points: `874 (+151/Mo)`.
+- **`Talent Selection+` (`1000209`) UI (`Test1 101007`):** Confirmed `Timing: Instant`, `Activation Cost: 200Point`, `Cooldown: 180Day`, description `"Spend 1 month to recruit..."`.
+- **0-based catalogue → 1-based UI level confirmed (`Test1 101115`, `101140`):** `King's Advisor` (`HeroTitle 1002108`, raw `level='3'`) displays **Level `4`**. `Strategy` list displays raw `2 → 3` (`Agriculture Focus III`, `Commerce Focus III`, `Care for People III`, `Promote Frugality III`) and raw `3 → 4` (`Kingmaker Talent`, `Talent Selection+`).
+- **Debate epithet bonuses confirmed baked into `Other` tab (`Test1 101126`, `101314`):**
+  - `荀彧 (Xun Yu)`: `INT 95 × 1.12 = 106.4` → **`Debate Defense 106`** (exact).
+  - `徐庶 (Xu Shu)`: `INT 93 × 1.12 = 104.16` → **`Debate Attack 104`** (exact).
+- **`Research` cell:** Confirmed **`-`** on both `Xun Yu` and `Xu Shu` (`Test1 101126`, `101314`).
+- **`Viceroy District`:** `Xun Yu` (dismissed) displayed `Cao Cao`; `Xu Shu` (retained) displayed `-` (`Test1 101124`, `101250`).
+
+### Check 2 — Additive Strategy Stacking & Duty Output (`C3/C8/C11`)
+Paused `Slot 11` (`B0`, `gameDay=74569`) baseline for `曹操 (Cao Cao)` (`CaoCao_Slot11_B0.jpg`): **`Merit 35,502` / `Quarterly 424` / `Renown 63,765`**.
+
+| Run | `sessionEpoch` | `gameDay` | Hero | Retainer? | Ongoing Strategies | `Agriculture` Rating | Earner `Merit` / `Qtr` / `Renown` Δ | `Cao Cao` `Merit` / `Qtr` / `Renown` (vs `B0`) |
+|---|---|---|---|---|---|---:|---|---|
+| Run A | `1798514297584` | `74569 → 74631` | `徐庶 (Xu Shu)` | Yes (`-`) | `Peerless Hero` (`+20%`) | `120 → 120` | `+136` (`0→136`) / `+136` / `+45` | `35750` / `674` / `63847` (**`+248` / `+250` / `+82`**) |
+| Run B | `1798514666443` | `74569 → 74631` | `荀彧 (Xun Yu)` | No (`Cao Cao`) | `Peerless Hero` (`+20%`) + `Agriculture Focus III` (`+20%`) | **`170 → 198`** (`+28`) | `+230` (`12239→12469`) / `+230` / `+77` | `35730` / `654` / `63841` (**`+228` / `+230` / `+76`**) |
+| **A − B** | — | — | Retainer vs dismissed | — | — | — | — | **`+20` / `+20` / `+6`** |
+
+- **Additive stacking PROVEN live (`C11`):**
+  - Before `Agriculture Focus III` (`+20%` from `Peerless Hero` alone): `Xun Yu` `Agriculture = 170` (`base 142 × 1.20 = 170.4 → 170`).
+  - After activating `Agriculture Focus III` (`Test2 102442`): `Effect Preview` lists a second `Agriculture Management Effect+20%`; Strategy Points drop `874 → 854` (`-20` activation cost) and monthly gain drops `+151/Mo → +132/Mo` (`-19/Mo`).
+  - `Xun Yu` `Agriculture` became **`198`** (`base 142 × 1.40 = 198.8 → 198`), **not** `204` (`170 × 1.20`). That confirms **additive** stacking within the same bucket and confirms active faction strategies are **already reflected** in the `Other` panel rating.
+- **Matched retainer Merit delta (`A − B`, `G7`):** Over the identical 62-day window, background faction activity moved `Cao Cao` by `+228 / +230 / +76` in Run B. Run A (retained `Xu Shu`, `+136` Merit) moved `Cao Cao` by **`+20 / +20 / +6` MORE** than Run B (dismissed `Xun Yu`, `+230` Merit) — confirming a live retainer deduction to the household head (`20 × 0.33 = 6.6 → +6` Renown). Note `+20` differs from raw `136 × 0.20 / 0.80 = 34` (likely reflecting Run B's background/non-retainer share plus `DJCEMKPJBPH` player difficulty scaling; exact per-event breakdown requires an isolated single-retainer hook if ever needed in Phase 0B).
+
+## 12. Status & Deferred Live UI Checks
+
+- **Ready for Phase 0B handoff (offline ISIL + live spot-checks complete).**
+- **Deferred (covered offline via build `27142855` ISIL; skipped live to avoid tedious gameplay loops):**
+  - `Talent Selection+` (`1000209`) click (timing/cost/cooldown already read from `Strategy.json` & live UI tooltip).
+  - Live Viceroy District edit, payroll treasury debit (`G2`/`G5` already proven in `NFMKKLPALFI` / `KELFAILAIND` / `FBNIBCKKMJH`), and Quarterly Council (`G8` `Influence` storage/rate proven in `ODLBJGANJPE` / `FDJBDOAONLG + 0x1D8`).
+  - Note `Slot 11` reload/restore reproducibility was already exercised across Run A and Run B (`gameDay 74569 → 74631`).

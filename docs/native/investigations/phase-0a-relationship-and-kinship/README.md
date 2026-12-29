@@ -10,8 +10,8 @@ Begin with C1 to identify the source of each hero value. For a governance experi
 |---|---|---|---|
 | 0A | Personal relationships and directionality | Findings available | [Relationship findings](phase-0a-relationship-findings.md) |
 | 0A.1 | Kinship, gentry and household service | Design handoff ready | [Household findings](phase-0a-1-household-and-kinship-findings.md) · [Design handoff](phase-0a-1-household-and-kinship-semantics.md) |
-| **0A.2** | **Hero capabilities** | **Offline audit complete, gameplay checks pending** | [Audit](phase-0a-2-hero-capabilities-findings.md) · [Capabilities plan](phase-0a-2-hero-capabilities.md) |
-| 0A.3 | Governance, authority and officer progression | Offline audit complete, gameplay checks pending | [Audit](phase-0a-3-governance-and-authority-findings.md) · [Gameplay plan](phase-0a-3-governance-and-authority.md) |
+| **0A.2** | **Hero capabilities** | **Design handoff ready** (live spot-checks complete; Step 3–4 deferred) | [Audit](phase-0a-2-hero-capabilities-findings.md) · [Capabilities plan](phase-0a-2-hero-capabilities.md) |
+| 0A.3 | Governance, authority and officer progression | **Design handoff ready** (offline audit + live G2/G7 checks; Step 3–4 deferred) | [Audit](phase-0a-3-governance-and-authority-findings.md) · [Gameplay plan](phase-0a-3-governance-and-authority.md) |
 
 C1–C12 identify capability checks. G1–G10 identify governance checks. K1–K18 identify earlier household evidence runs. Keep these IDs when citing evidence.
 

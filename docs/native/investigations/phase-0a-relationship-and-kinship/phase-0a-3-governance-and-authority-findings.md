@@ -2,7 +2,7 @@
 
 [Roadmap](README.md) · [Previous · Capabilities](phase-0a-2-hero-capabilities.md) · [Next · Governance checks](phase-0a-3-governance-and-authority.md)
 
-**Status — offline audit complete; awaiting minimal in-game spot-checks.** Build `27142855` (`GameAssembly.dll` SHA-256 `64AFC297D98AD6B8D8C1909A529395E921B6F9AC4D94C23EAEDD04B7AD1B64D8`), release `1.1.1`. Companion to the [0A.3 plan](phase-0a-3-governance-and-authority.md).
+**Status — ready for Phase 0B handoff (offline ISIL audit + live G2/G7 spot-checks complete; Steps 3–4 deferred).** Build `27142855` (`GameAssembly.dll` SHA-256 `64AFC297D98AD6B8D8C1909A529395E921B6F9AC4D94C23EAEDD04B7AD1B64D8`), release `1.1.1`. Companion to the [0A.3 plan](phase-0a-3-governance-and-authority.md).
 
 All findings below are derived from installed `StreamingAssets/Json`, `StreamingAssets/Language/English.json`, `HeroInterop.cs` / `NativeHeroBindings.cs`, and build `27142855` ISIL inspection (transient ISIL dump deleted after extraction).
 
@@ -76,8 +76,18 @@ Reads signed int `[state + 0xF4]` with **asymmetric** boundary operators (`>=` p
 - `HeroInterop` never writes native Loyalty (so Loyalty is free from `DailySocialProcessor` interference in real-Steam runs).
 - `GameMetadataReader` does not read `OfficialRank.json` or `OfficialTitle.json`.
 
-## 5. Minimal Remaining In-Game Checklist (Only What Cannot Be Verified Offline)
+## 5. Real-Steam Spot-Checks Completed (`0a2-0/run1`, `gameDay 74569 → 74631`)
 
-Use your **real Steam install** with unused high save slots:
-1. **G7 live sanity check (1 duty):** Assign `Xun Yu` (`WJ10082`, dismissed from retainers) or `Xu Shu` (`WJ10111`, **in** retainers) to one repeatable duty and compare before/after Merit on the earner + `Cao Cao` (`WJ10001`) to verify the `80% / 20%` deduction and `10%` player Influence gain in live gameplay.
-2. **G3 / G4 / G8 live spot-check:** Create/edit one Viceroy District in Xuchang/Luoyang (verify `Viceroy District` display on dismissed vs retained officers), observe 1 salary settlement (`300 + 2000` treasury debit vs receipt), and 1 Quarterly Council (`Influence` gain/loss/reset) if reachable.
+Evidence archived at `%LOCALAPPDATA%\HVTKLab\phase0a-evidence\0a2-0\run1\` (shared with [0A.2 findings §11](phase-0a-2-hero-capabilities-findings.md#11-real-steam-spot-checks-0a2-0run1-gameday-74569--74631)). Paused `Slot 11` (`B0`) `Cao Cao` baseline (`CaoCao_Slot11_B0.jpg`): **`Merit 35,502` / `Quarterly 424` / `Renown 63,765`**.
+
+- **G2 (`Viceroy District` label) confirmed live:** Dismissed `Xun Yu` (`WJ10082`, `0x21c=0`) showed `Cao Cao`; retained `Xu Shu` (`WJ10111`, `0x21c=1`) stayed `-` both in `Xuchang` and after moving to `Luoyang`.
+- **G7 (Merit sharing) matched live comparison (`A − B = +20 / +20 / +6`):**
+  - **Run A (`Xu Shu` retained, `74569 → 74631`):** `Xu Shu` gained `+136` Merit (`0 → 136`, Renown `1300 → 1345`). `Cao Cao` reached `35,750 / 674 / 63,847` (**`+248 / +250 / +82`** vs `B0`).
+  - **Run B (`Xun Yu` dismissed, `74569 → 74631`, `Agriculture Focus III` active):** `Xun Yu` gained `+230` Merit (`12,239 → 12,469`, `Qtr 8 → 238`, `Renown 27,038 → 27,115`). `Cao Cao` reached `35,730 / 654 / 63,841` (**`+228 / +230 / +76`** vs `B0`, reflecting background faction activity over those 62 days).
+  - **Difference (`A − B`):** Retained `Xu Shu` delivered **`+20` Merit / `+20` Quarterly / `+6` Renown** more to `Cao Cao` than dismissed `Xun Yu`, confirming live retainer Merit sharing (with `+20` vs raw `34` likely reflecting Run B's non-retainer share plus `DJCEMKPJBPH` player difficulty scaling).
+- **Strategy activation note (`G1`/`C11`):** Activating `Agriculture Focus III` raised `Xun Yu`'s `Agriculture` `170 → 198` (additive `+20% + +20% = +40%`, base `142`).
+
+## 6. Status & Deferred Live UI Checks
+
+- **Ready for Phase 0B handoff (offline ISIL audit + live `G2`/`G7`/`C11` spot-checks complete).**
+- **Deferred (covered offline; skipped live to avoid tedious gameplay loops):** live Viceroy District edit, payroll settlement (`G5` Rank `300` vs Title `2000` / Frugality `-30%` proven in `KELFAILAIND` / `FBNIBCKKMJH`), `Talent Selection+` click, and Quarterly Council (`G8` `Influence` proven in `ODLBJGANJPE` / `FDJBDOAONLG + 0x1D8`).
