@@ -1,6 +1,6 @@
 # Phase 0A — Native Relationship, Kinship & Household Investigation
 
-Grouped investigation package for Phase 0A (native relationship semantics) and Phase 0A.1 (kinship, gentry, and household service) on Steam build `27142855` (release `1.1.1`).
+Grouped investigation package for Phase 0A (native relationship semantics) through Phase 0A.2a (governance and authority) on Steam build `27142855` (release `1.1.1`).
 
 ## Reading Order
 
@@ -12,6 +12,9 @@ Grouped investigation package for Phase 0A (native relationship semantics) and P
    - [Findings (K1–K18)](phase-0a-1-household-and-kinship-findings.md)
    - [Phase 0B Semantics Handoff](phase-0a-1-household-and-kinship-semantics.md)
    - [Progress & Evidence Ledger](phase-0a-1-progress-ledger.md)
+
+3. **Phase 0A.2a — Governance and authority**
+   - [Investigation plan](phase-0a-2a-governance-and-authority.md)
 
 ## Private Evidence Package (Outside Source Control)
 
