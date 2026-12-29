@@ -1,8 +1,6 @@
 # Phase 0A — Native investigation roadmap
 
-**Start here → [0A.2 · Hero capabilities](phase-0a-2-hero-capabilities.md)**
-
-Begin with C1 to identify the source of each hero value. For a governance experiment, check the relevant attributes, strategies and displayed scores first. Then read the [0A.3 offline audit](phase-0a-3-governance-and-authority-findings.md) and use the [governance plan](phase-0a-3-governance-and-authority.md) for the remaining gameplay checks. Reuse the same save and event IDs across both phases.
+**Start with the [capability findings](phase-0a-2-hero-capabilities-findings.md) and [governance findings](phase-0a-3-governance-and-authority-findings.md).** Both support conceptual design. The reports distinguish observed state, prior native traces and unresolved attribution. Revisit a calculation when it changes what a hero can know, do or learn.
 
 ## Reading order
 
@@ -10,8 +8,8 @@ Begin with C1 to identify the source of each hero value. For a governance experi
 |---|---|---|---|
 | 0A | Personal relationships and directionality | Findings available | [Relationship findings](phase-0a-relationship-findings.md) |
 | 0A.1 | Kinship, gentry and household service | Design handoff ready | [Household findings](phase-0a-1-household-and-kinship-findings.md) · [Design handoff](phase-0a-1-household-and-kinship-semantics.md) |
-| **0A.2** | **Hero capabilities** | **Design handoff ready** (live spot-checks complete; Step 3–4 deferred) | [Audit](phase-0a-2-hero-capabilities-findings.md) · [Capabilities plan](phase-0a-2-hero-capabilities.md) |
-| 0A.3 | Governance, authority and officer progression | **Design handoff ready** (offline audit + live G2/G7 checks; Step 3–4 deferred) | [Audit](phase-0a-3-governance-and-authority-findings.md) · [Gameplay plan](phase-0a-3-governance-and-authority.md) |
+| **0A.2** | **Hero capabilities** | Design handoff with open measurements | [Audit](phase-0a-2-hero-capabilities-findings.md) · [Capabilities plan](phase-0a-2-hero-capabilities.md) |
+| 0A.3 | Governance, authority and officer progression | Design handoff with open measurements | [Audit](phase-0a-3-governance-and-authority-findings.md) · [Gameplay plan](phase-0a-3-governance-and-authority.md) |
 
 C1–C12 identify capability checks. G1–G10 identify governance checks. K1–K18 identify earlier household evidence runs. Keep these IDs when citing evidence.
 

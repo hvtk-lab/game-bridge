@@ -1,10 +1,10 @@
-# Phase 0A.3 — Governance, authority and officer progression findings (offline audit)
+# Phase 0A.3 — Governance, authority and officer progression findings
 
 [Roadmap](README.md) · [Previous · Capabilities](phase-0a-2-hero-capabilities.md) · [Next · Governance checks](phase-0a-3-governance-and-authority.md)
 
-**Status — ready for Phase 0B handoff (offline ISIL audit + live G2/G7 spot-checks complete; Steps 3–4 deferred).** Build `27142855` (`GameAssembly.dll` SHA-256 `64AFC297D98AD6B8D8C1909A529395E921B6F9AC4D94C23EAEDD04B7AD1B64D8`), release `1.1.1`. Companion to the [0A.3 plan](phase-0a-3-governance-and-authority.md).
+**Status — architecture handoff with open measurements.** Build `27142855` (`GameAssembly.dll` SHA-256 `64AFC297D98AD6B8D8C1909A529395E921B6F9AC4D94C23EAEDD04B7AD1B64D8`), release `1.1.1`. Companion to the [0A.3 plan](phase-0a-3-governance-and-authority.md).
 
-All findings below are derived from installed `StreamingAssets/Json`, `StreamingAssets/Language/English.json`, `HeroInterop.cs` / `NativeHeroBindings.cs`, and build `27142855` ISIL inspection (transient ISIL dump deleted after extraction).
+Sources include the installed catalogues, bridge code, prior ISIL inspection and the Steam observations below. The transient ISIL was removed. Treat method-body claims as build-specific static findings. Live panels show values and labels. Only matched controls can isolate the cause of a change.
 
 ## 1. Key IDs & Scenario `S10102` (Guandu) Baseline
 
@@ -32,10 +32,10 @@ In `GameStoryCity.json` for `S10102`, `Cao Cao` starts with 13 cities (`CS1018`,
   - `isLord == "1"` (5 rows): `皇帝` (Emperor, `rep=120000`, `salary=6000`), `王` (King, `110000`, `4500`), `公` (Duke, `100000`, `4500`), `州牧` (Governor, `2000`, `1200`), `州刺史` (Lt. Governor, `1000`, `1000`).
   - **Emperor Renown mismatch:** `English.json` states *"Requires 60,000 Renown"* and `Ci_QuickHumanResourceUI.RefreshDisable()` actually checks `FMOKCFKGAKC() >= 60000` (`0xEA60`) OR Imperial Seal (`FDJBDOAONLG + 0x2FC`), whereas `OfficialTitle.json` row 0 lists `reputation = "120000"`.
 
-## 3. Mysteries Resolved Offline (ISIL, Build `27142855`)
+## 3. Reported native branches (ISIL, Build `27142855`)
 
 ### G2 — Why Xun Yu's `Viceroy District` flipped `— → Cao Cao` while Xu Shu stayed `—`
-`COAEICEFHJA.NFMKKLPALFI(bool)` (called by `UI_HeroInfoUI` for the district label) explicitly returns `"-"` if `[hero + 0x1F8] != 0` **OR `[hero + 0x21c] != 0` (the household retainer flag)**. That directly explains the Test 2 → Test 3 change:
+`COAEICEFHJA.NFMKKLPALFI(bool)` (called by `UI_HeroInfoUI` for the district label) explicitly returns `"-"` if `[hero + 0x1F8] != 0` **OR `[hero + 0x21c] != 0` (the household retainer flag)**. This provides a candidate explanation for the Test 2 → Test 3 change. Flag values below are inferred from roster status.
 - In Test 2 (`073124`), `Xun Yu` was **in** Cao Cao's retainer roster (`0x21c = 1`) → displayed `"-"`.
 - In Test 3 (`074327`), `Xun Yu` had been **dismissed** (`0x21c = 0`) → resolved the city's district/head display (`Cao Cao`).
 - `Xu Shu` (`0x21c = 1`) stayed `"-"`.
@@ -47,7 +47,7 @@ In `FDJBDOAONLG.JMCIMDCKALC()`:
 - City treasury (`city+216 -> +40`) is checked and debited **only** for `KELFAILAIND()` (Rank salary), unless `MCPHOOCJLOC()` bypasses the treasury check.
 - The player receives **`KELFAILAIND() + FBNIBCKKMJH()`** together (`收到俸禄和官爵收入共AVALUE金`).
 
-### G7 — Exact Merit Sharing Rules (`DJCEMKPJBPH`, `IFCAJHEKGHM`, `OJAJMCFAOPC`)
+### G7 — Merit sharing paths (`DJCEMKPJBPH`, `IFCAJHEKGHM`, `OJAJMCFAOPC`)
 1. **20% Household Retainer share (`COAEICEFHJA.DJCEMKPJBPH`):** When `[hero + 0x21c] != 0` and `hero.faction == player.faction`, **20% (`delta / 5.0f`) is genuinely deducted** from the retainer and passed recursively to `player.DJCEMKPJBPH(delta / 5.0f)`. The retainer keeps `80%` (`net = delta - delta / 5.0f`) for both Quarterly Merit (`[hero + 0x190]`) and Total Merit (`IFCAJHEKGHM(net, true)`).
 2. **5% Governor / 2% Viceroy / 1% Ruler (`COAEICEFHJA.DJCEMKPJBPH`):** Mutually exclusive `if/else` checking only whether `city.mayor (+32)`, `city.viceroy (+24)`, or `city.ruler (+16)` equals `FDJBDOAONLG.playerId`.
    - **No double-stack for Retainer + Ruler:** Because the retainer branch jumps straight to `{262}` after paying the `20%` recursive share, Cao Cao as **both** household head and ruler receives **`20%`** (e.g. `200` on `1,000`), **not** `21%` (`210`).
@@ -73,21 +73,27 @@ Reads signed int `[state + 0xF4]` with **asymmetric** boundary operators (`>=` p
 - `Merit(false)` calls `COAEICEFHJA.BEJNOOICAJO(false)`, which reads `(int)(float)[state + 0xFC]` (**confirmed real Merit**). Calling `BEJNOOICAJO(true)` would return `70M/80M/90M` sort keys instead of Merit.
 - `Faction(hero)` silently collapses `StateFactionId → PrimaryFactionId → SecondaryFactionId` on first nonempty value.
 - `city` silently collapses `CurrentCityId → StateCityId`; `ProvinceId` is derived statically from `Ci_City.json`, never from a runtime Viceroy District.
-- `HeroInterop` never writes native Loyalty (so Loyalty is free from `DailySocialProcessor` interference in real-Steam runs).
+- No direct Loyalty write was identified in `HeroInterop`. This does not exclude indirect effects from other commands or native events.
 - `GameMetadataReader` does not read `OfficialRank.json` or `OfficialTitle.json`.
 
 ## 5. Real-Steam Spot-Checks Completed (`0a2-0/run1`, `gameDay 74569 → 74631`)
 
 Evidence archived at `%LOCALAPPDATA%\HVTKLab\phase0a-evidence\0a2-0\run1\` (shared with [0A.2 findings §11](phase-0a-2-hero-capabilities-findings.md#11-real-steam-spot-checks-0a2-0run1-gameday-74569--74631)). Paused `Slot 11` (`B0`) `Cao Cao` baseline (`CaoCao_Slot11_B0.jpg`): **`Merit 35,502` / `Quarterly 424` / `Renown 63,765`**.
-
-- **G2 (`Viceroy District` label) confirmed live:** Dismissed `Xun Yu` (`WJ10082`, `0x21c=0`) showed `Cao Cao`; retained `Xu Shu` (`WJ10111`, `0x21c=1`) stayed `-` both in `Xuchang` and after moving to `Luoyang`.
-- **G7 (Merit sharing) matched live comparison (`A − B = +20 / +20 / +6`):**
+- **G2.** Xun Yu showed Cao Cao and Xu Shu showed a dash. This agrees with the reported retainer display guard and earlier roster observations. The screenshots alone establish neither the flag value nor administrative jurisdiction.
+- **G7.** Two branches from Slot 11 cover the same 62 days.
   - **Run A (`Xu Shu` retained, `74569 → 74631`):** `Xu Shu` gained `+136` Merit (`0 → 136`, Renown `1300 → 1345`). `Cao Cao` reached `35,750 / 674 / 63,847` (**`+248 / +250 / +82`** vs `B0`).
-  - **Run B (`Xun Yu` dismissed, `74569 → 74631`, `Agriculture Focus III` active):** `Xun Yu` gained `+230` Merit (`12,239 → 12,469`, `Qtr 8 → 238`, `Renown 27,038 → 27,115`). `Cao Cao` reached `35,730 / 654 / 63,841` (**`+228 / +230 / +76`** vs `B0`, reflecting background faction activity over those 62 days).
-  - **Difference (`A − B`):** Retained `Xu Shu` delivered **`+20` Merit / `+20` Quarterly / `+6` Renown** more to `Cao Cao` than dismissed `Xun Yu`, confirming live retainer Merit sharing (with `+20` vs raw `34` likely reflecting Run B's non-retainer share plus `DJCEMKPJBPH` player difficulty scaling).
-- **Strategy activation note (`G1`/`C11`):** Activating `Agriculture Focus III` raised `Xun Yu`'s `Agriculture` `170 → 198` (additive `+20% + +20% = +40%`, base `142`).
+  - **Run B** (Xun Yu, dismissed, Agriculture Focus III active) recorded +230 Merit for Xun Yu and 35,730 / 654 / 63,841 for Cao Cao (+228 / +230 / +76).
+  - **A − B** gives +20 Merit, +20 Quarterly Merit and +6 Renown for Cao Cao. The branches changed the earner, household status, strategy and rating together. The static deduction path predicts 34 transferred if 136 is the entire 80% retained amount. These totals cannot identify the transfer or explain the difference.
+- **C11.** The two +20% Agriculture effects and earlier 170 versus later 198 scores fit additive stacking at an assumed base of 142. Location, duty and time differed. Keep this separate from actual output and the static modifier trace.
 
-## 6. Status & Deferred Live UI Checks
+## 6. Handoff limits
 
-- **Ready for Phase 0B handoff (offline ISIL audit + live `G2`/`G7`/`C11` spot-checks complete).**
-- **Deferred (covered offline; skipped live to avoid tedious gameplay loops):** live Viceroy District edit, payroll settlement (`G5` Rank `300` vs Title `2000` / Frugality `-30%` proven in `KELFAILAIND` / `FBNIBCKKMJH`), `Talent Selection+` click, and Quarterly Council (`G8` `Influence` proven in `ODLBJGANJPE` / `FDJBDOAONLG + 0x1D8`).
+| Area | Safe architectural use | Still open |
+|---|---|---|
+| G1–G4 | Keep faction, office, posting, district, household and issuer distinct. | Action-specific delegation, vacancies and replacement behavior. |
+| G5–G6 | Separate rank pay, title income, actual settlement and political loyalty. | Which payer and recipient changed, and whom loyalty targets. |
+| G7–G8 | Record the executor, known beneficiaries, total and quarterly Merit, and Influence by faction. | Attribution of a particular award, attendance and review effects. |
+| G9–G10 | Keep displayed Renown, underlying inputs, Alignment and Honor distinct. | Individual recruitment, social and monthly loyalty consequences. |
+
+
+Use the source distinctions for career, jurisdiction, authority and credit. Keep the 20% branch and office precedence as static findings. A district label cannot prove authority. Live district edits, payroll debit and receipt, Talent Selection+ execution and council consequences remain open. The Influence storage trace alone cannot establish council results. Future activity observations can narrow these gaps when they matter to a decision.
