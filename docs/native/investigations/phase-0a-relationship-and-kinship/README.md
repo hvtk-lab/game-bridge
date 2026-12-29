@@ -1,6 +1,6 @@
 # Phase 0A — Native investigation roadmap
 
-**Start here → [0A.5 findings · External affairs](phase-0a-5-external-affairs-findings.md)**
+**Start here → [0A.6 · Military service and transitions](phase-0a-6-military-service-and-transitions.md)**
 
 Use the [capability findings](phase-0a-2-hero-capabilities-findings.md), [governance findings](phase-0a-3-governance-and-authority-findings.md) and [internal affairs findings](phase-0a-4-internal-affairs-findings.md). All support conceptual design while distinguishing observed state, catalogue rules and unresolved live checks. Revisit a calculation when it changes what a hero can know, do or learn.
 
@@ -14,14 +14,14 @@ Use the [capability findings](phase-0a-2-hero-capabilities-findings.md), [govern
 | 0A.3 | Governance, authority and officer progression | Design handoff with open measurements | [Audit](phase-0a-3-governance-and-authority-findings.md) · [Gameplay plan](phase-0a-3-governance-and-authority.md) |
 | **0A.4** | **Internal affairs, recruitment and technology research** | **Design handoff ready (`0a4/run1`)** | [Findings](phase-0a-4-internal-affairs-findings.md) · [Investigation plan](phase-0a-4-internal-affairs.md) |
 | **0A.5** | **External affairs — diplomacy, Rescue, Assassination and Subversion** | **Design handoff ready (`0a5/run1`)** | [Findings](phase-0a-5-external-affairs-findings.md) · [Investigation plan](phase-0a-5-external-affairs.md) |
+| **0A.6** | **Military command, availability, captivity and changes of service** | Planned | [Investigation plan](phase-0a-6-military-service-and-transitions.md) |
 
-E1–E10 identify external affairs checks. I1–I10 identify internal affairs checks. C1–C12 identify capability checks. G1–G10 identify governance checks. K1–K18 identify earlier household evidence runs. Keep these IDs when citing evidence.
+M1–M10 identify military service checks. E1–E10 identify external affairs checks. I1–I10 identify internal affairs checks. C1–C12 identify capability checks. G1–G10 identify governance checks. K1–K18 identify earlier household evidence runs. Keep these IDs when citing evidence.
 
 ## Upcoming phases
 
 | Phase | Scope |
 |---|---|
-| 0A.6 | Military command, availability, captivity and changes of service |
 | 0B | Unified domain architecture informed by the investigations |
 
 ## Reference material
