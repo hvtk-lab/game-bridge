@@ -1,19 +1,44 @@
-# Phase 0A — Native Relationship, Kinship & Household Investigation
+# Phase 0A — Native investigation roadmap
 
-Grouped investigation package for Phase 0A (native relationship semantics) and Phase 0A.1 (kinship, gentry, and household service) on Steam build `27142855` (release `1.1.1`).
+**Start here → [0A.4 · Internal affairs, recruitment and technology research](phase-0a-4-internal-affairs.md)**
 
-## Reading Order
+Use the [capability findings](phase-0a-2-hero-capabilities-findings.md) and [governance findings](phase-0a-3-governance-and-authority-findings.md). Both support conceptual design. The reports distinguish observed state, prior native traces and unresolved attribution. Revisit a calculation when it changes what a hero can know, do or learn.
 
-1. **Phase 0A — Native Relationship Semantics**
-   - [Plan](phase-0a-relationship-semantics.md)
-   - [Findings](phase-0a-relationship-findings.md)
-2. **Phase 0A.1 — Kinship, Gentry & Household Service**
-   - [Plan](phase-0a-1-household-and-kinship.md)
-   - [Findings (K1–K18)](phase-0a-1-household-and-kinship-findings.md)
-   - [Phase 0B Semantics Handoff](phase-0a-1-household-and-kinship-semantics.md)
-   - [Progress & Evidence Ledger](phase-0a-1-progress-ledger.md)
+## Reading order
 
-## Private Evidence Package (Outside Source Control)
+| Phase | Topic | Progress | Read first |
+|---|---|---|---|
+| 0A | Personal relationships and directionality | Findings available | [Relationship findings](phase-0a-relationship-findings.md) |
+| 0A.1 | Kinship, gentry and household service | Design handoff ready | [Household findings](phase-0a-1-household-and-kinship-findings.md) · [Design handoff](phase-0a-1-household-and-kinship-semantics.md) |
+| 0A.2 | Hero capabilities | Design handoff with open measurements | [Audit](phase-0a-2-hero-capabilities-findings.md) · [Capabilities plan](phase-0a-2-hero-capabilities.md) |
+| 0A.3 | Governance, authority and officer progression | Design handoff with open measurements | [Audit](phase-0a-3-governance-and-authority-findings.md) · [Gameplay plan](phase-0a-3-governance-and-authority.md) |
+| **0A.4** | **Internal affairs, recruitment and technology research** | Planned | [Investigation plan](phase-0a-4-internal-affairs.md) |
 
-Curated traces, scratch server replay tests, repair-off patch, and backup saves live outside git at:
-`%LOCALAPPDATA%\HVTKLab\phase0a-evidence\`
+I1–I10 identify internal affairs checks. C1–C12 identify capability checks. G1–G10 identify governance checks. K1–K18 identify earlier household evidence runs. Keep these IDs when citing evidence.
+
+## Upcoming phases
+
+| Phase | Scope |
+|---|---|
+| 0A.5 | Diplomacy and the three schemes — Rescue, Assassination and Subversion |
+| 0A.6 | Military command, availability, captivity and changes of service |
+| 0B | Unified domain architecture informed by the investigations |
+
+## Reference material
+
+- [Original relationship plan](phase-0a-relationship-semantics.md)
+- [Household plan](phase-0a-1-household-and-kinship.md) and [evidence ledger](phase-0a-1-progress-ledger.md)
+
+### Earlier phase names
+
+Older plans and architecture diagrams use `0A.2` for the whole faction and service investigation. Use the topic to match those references to the current roadmap.
+
+| Earlier label | Current phase |
+|---|---|
+| 0A.2.0 | 0A.2 · Hero capabilities |
+| 0A.2a | 0A.3 · Governance |
+| 0A.2b | 0A.4 · Internal affairs |
+| 0A.2c | 0A.5 · External affairs |
+| 0A.2d | 0A.6 · Military service |
+
+Reference build `27142855` (release `1.1.1`). Private evidence stays outside git under `%LOCALAPPDATA%\HVTKLab\phase0a-evidence\`. Existing folder names `0a2-0` and `0a2a` still identify capabilities and governance respectively.
