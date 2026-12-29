@@ -13,7 +13,7 @@ This report executes checks `E1–E10` from the [0A.5 plan](phase-0a-5-external-
 
 ## 1. Key decisions and product direction for Phase 0B
 
-1. **Product boundary confirmed (Player direction):** The native game **does not manage relationship progress between NPCs** — only between the **Player and NPCs**. Our mod's role is to observe native actions (diplomacy, schemes, recruitment, domestic work, battles) and own **NPC-to-NPC relationship progression, beliefs, and memories**. Longer term, selected random/automated native actions may be replaced by internal calculations so every outcome has an explicit, inspectable reason.
+1. **Product direction for Phase 0B.** The mod should develop NPC-to-NPC relationships, beliefs and memories from observed actions while preserving existing native ties. [Earlier findings](phase-0a-relationship-findings.md) establish directional levels and special roles alongside player-facing metrics. Whether native play independently advances comparable NPC-pair metrics remains open. For selected automated decisions, consider mod control only when the decision can be explained, executed once and checked against the native result.
 2. **The two diplomacy card groups (`cardType 14` vs `15`) separate standing improvement from treaty negotiation.**
    - `cardType 14` (**10 rows**, `Goodwill` / `亲善`): tracks `当前内政任务完成率[0-100]` to raise faction relationship/support (`Diplomatic Favor`).
    - `cardType 15` (**12 rows**, `Negotiation` / `交涉`): tracks `当前内政任务交涉值` (`0–1000`) culminating in `Final Talks` (`1012405`) or `Persuade SN1MING` (`1013605`).
@@ -25,7 +25,7 @@ This report executes checks `E1–E10` from the [0A.5 plan](phase-0a-5-external-
    - **Assassination (`cardType 10`, 6 rows):** `Assassination Decree`, `Infiltrate and Assassinate`, `Street Assassination`, `Covert Assassination`, `Hire Scouts` (`cond=8/特性/18/>=/1`). Distinguishes **Poisoned** (`101–600` Light / `601–750` Moderate / `751–900` Heavy / `901+` Extreme; possible death) from **Wound** and Key Officer Protection. Live `Test2` showed `Assassinate` **blocked** with grey label **`Performing Officers`**.
    - **Subversion (`cardType 11`, 3 rows):** **`Spread Rumors` (`1014805`)** targets **all officers in a city** (lowers loyalty via low Order), while **`Alienate SN1MING` (`1014905`)** targets **one non-retainer officer** (`cond=4/家将/1/2/0//1` — cannot target retainers). Live `Test2` confirmed `Subvert` also supports selecting a **`Priority`** officer (`Zhen Mi`), which adjusts quoted `Success` (`87% → 82%`).
 6. **Scheme return lags expiry.** `English.json` confirms: *"When Days Remaining reaches 0, the Officer will prepare to conclude the Scheme. They will return only after the final operation is completed."*
-7. **Live notifications consistently name the agent, not a separate sponsor.** Verified live in `0a5/run1/Test1` across **4 distinct log entries** (`Liu Bei` Goodwill + `Tuoba Liwei`, `Xi Zhen`, `Xiao Qiao` AI recruitments) and matching Rescue/Poison/Assassination/Secret Talk templates in `English.json`.
+7. **Four sampled player log entries identify the acting officer without naming a separate sponsor.** E8 records the Goodwill and recruitment examples. Other notification paths and delivery to individual NPCs remain unverified.
 8. **No shared OpenSpec or architecture rewrite is justified yet.** Existing accepted specs (`hero-agency`, `campaign-continuity`, `native-social-observations`) and `faction-and-service.md` §0A.5 align with these rules.
 
 ## 2. Reference catalogue provenance (build `27142855`)
@@ -82,9 +82,9 @@ Note: keyword scanning `IACardEvent.json` English text returned `0` hits; diplom
 |---|---|---|
 | **B0 / B1 Assigned** | `045902.png` | Target: `Liu Biao` (`Relations -57`, `Neutral`, `Favor 0`, `Power 1692`, `Domain 5`). Treasury: `36718`. Envoy: **`Liu Bei`** (`Diplomacy 131`, `Affiliation: Xuchang`, `Estimated: 48Day`, `Budget: 1800Gold`). Itinerary: `Depart 0/9Day` → `Goodwill 0/30Day 1800Gold` (repeat toggled **on**) → `Return 0/9Day` (`9 + 30 + 9 = 48Day` exact). |
 | **B2 In transit** | `045944.png`, `045949.png` | `Liu Bei` `Present: World Map`, `Affiliation: Xuchang`, `Location: Officer's Quarters`, `Task: Diplomacy`, `Loyalty 99`, `Merit 5056`, `Quarterly Merit 0`, `Renown 12718`, `Diplomacy` 4/5 stars. Visible token moving south on World Map toward `Liu Biao`. |
-| **B2 Mid-mission** | `050026.png` | `Depart` cleared after arrival; `Goodwill 7/30Day` (`1800Gold`, repeat **off**); `Return 0/9Day`; `Estimated: 39Day` (`23 + 9` work/return + buffer). Treasury: `36366` (`-352`, unrelated mixed income/outgo). `Liu Biao` still `Relations -57`, `Favor 0`, `Power 1722`. |
+| **B2 Mid-mission** | `050026.png` | `Depart` cleared after arrival; `Goodwill 7/30Day` (`1800Gold`, repeat **off**); `Return 0/9Day`; `Estimated: 39Day` (`23 + 9` accounts for 32 days. The remaining 7 are unexplained). Treasury: `36366` (`-352`, unrelated mixed income/outgo). `Liu Biao` still `Relations -57`, `Favor 0`, `Power 1722`. |
 | **B3 Result** | `050135.png` (`200 July 25`) | World log (exact): **`"200 July 24 Through Liu Bei's efforts, Relations with Liu Biao increased by 11."`** and **`"200 July 24 Liu Bei has concluded the Diplomacy mission and set out to return to Xuchang."`** *(Names envoy and target faction, not sponsor `Cao Cao`; post-value `-46` is inferred `-57 + 11`, not directly reopened on Diplomacy screen.)* |
-| **B4 Returned** | `050216.png` | `Liu Bei` back in `Present: Xuchang`, `Affiliation: Xuchang`, `Task: -`, **`Merit: 5176` (`+120` exact)**, **`Quarterly Merit: 120` (`+120` exact)**, **`Renown: 12758` (`+40` exact)**, **`Loyalty: 105` (`+6` exact)**. Player-facing `Relations`: `Good Friend(3)`, `Total 756` (`567 / 70 / 69 / 50`). `Connections` lists 12+ personal ties (`Spouse`, `Sworn Bond`, `Children`, `Friend`, `Best Friend`) — **`Liu Biao` is NOT listed**. |
+| **B4 Returned** | `050216.png` | `Liu Bei` back in `Present: Xuchang`, `Affiliation: Xuchang`, `Task: -`, **`Merit: 5176` (`+120` exact)**, **`Quarterly Merit: 120` (`+120` exact)**, **`Renown: 12758` (`+40` exact)**, **`Loyalty: 105` (`+6` exact)**. Player-facing `Relations`: `Good Friend(3)`, `Total 756` (`567 / 70 / 69 / 50`). The scrollable `Connections` panel shows several named ties. The lower rows are cut off. |
 
 **Available Diplomatic Parlance observed live (`045902.png`):**
 - `Goodwill` (`1800Gold`, `30Day`) — *"Offer Funds and Gifts to improve Relationship"*
@@ -109,9 +109,9 @@ Note: keyword scanning `IACardEvent.json` English text returned `0` hits; diplom
 
 ### E4 — Personal consequences
 
-- **Fact (`0a5/run1/Test1`):** Completing `Goodwill` gave envoy `Liu Bei` clear **career/loyalty gains** (`Merit +120`, `Quarterly Merit +120`, `Renown +40`, `Loyalty +6`).
+- **Observed interval (`045944.png` to `050216.png`).** Liu Bei gained Merit (+120), Quarterly Merit (+120), Renown (+40) and Loyalty (+6) between travel and return. The log credits him with +11 faction Relations. No captured award links each personal change to Goodwill. Other activity during the interval could contribute.
 - **Caveat:** Because no B0 `Profile` tab was captured before `045944.png`, player-facing `Friendship / Respect / Gratitude / Approval` delta (`Total 756` in `050216.png`) is **unmeasured** (cannot claim `0` or `+`).
-- **Fact + product boundary:** `Liu Biao` does not appear in `Liu Bei`'s `Connections`, consistent with the user's confirmed product insight that **native does not manage NPC-to-NPC relationship progress** (only Player↔NPC). Personal relationship consequences between envoys and counterparts are therefore **mod-owned simulation state**, grounded in observed native missions rather than native `Connections`.
+- **Personal ties.** Liu Biao is absent from the readable names in `050216.png`. The remaining entries and both directions of personal change are unknown. A complete list could establish membership at that instant. Progression would require comparable before and after observations for the same directed pair.
 
 ## 4. Three schemes (`E5–E7`) — catalogue & live `0a5/run1/Test2`
 
@@ -139,15 +139,15 @@ Note: keyword scanning `IACardEvent.json` English text returned `0` hits; diplom
 
 ## 5. E8 — Sponsor visibility and external referral
 
-### Sponsor visibility (verified live in `0a4/run1/Test2` + `0a5/run1/Test1`)
+### Sponsor visibility in the sampled player logs
 - **Fact (`0a5/run1/Test1` `050135.png`):** Goodwill log reads `"Through Liu Bei's efforts, Relations with Liu Biao increased by 11."` — names **envoy (`Liu Bei`)** and **target faction (`Liu Biao`)**, **not** sponsor `Cao Cao`.
 - **Fact (`0a5/run1/Test1` `045949.png`):** Three AI recruitment logs on the same screen all follow the same agent-only shape:
   - `"200 June 16 Tuoba Liwei has recruited Yuwen Puhui."`
   - `"200 June 19 Xi Zhen has recruited Shi A."`
   - `"200 June 19 Xiao Qiao has recruited Lu Ji."`
 - **Fact (`0a4/run1/Test2`):** `Man Chong` recruited `Zou Shi` (`WJ10275`); post-hire `Zou Shi` showed `Unacquainted(0)`, `Total 0`, `Connections: (empty)`.
-- **Fact (`English.json`):** Rescue, Poison, Assassination, Secret Talk (individual & group), and Recruit templates all place the **acting officer** in `ANAME`, never a separate ordering ruler/sponsor.
-- **Takeaway for Phase 0B:** Native UI notifications do **not** expose sponsor identity separately from the agent; any "who commissioned this?" belief must be tracked by the mod's own activity/report model.
+- **Template evidence.** The inspected Rescue, Poison, Assassination, Secret Talk and Recruit strings identify an actor without a separate ordering sponsor. Placeholder roles vary. In the rescue example in E5, `ANAME` is the captive and `BNAME` is the rescuer.
+- **Phase 0B.** Preserve the actor, sponsor and each recipient independently. These samples cannot establish who else saw a report or whether other channels name a sponsor. The player-facing scores for Zou Shi leave her attitude toward Man Chong unknown.
 
 ### External referral (`GameTips.json` `Serve` vs `InteractOption` `1000904` / `1012805`)
 - **Fact (`InteractOption.json` `1000904` `Serve`, ev `1219208`):** Mentions *"a letter of recommendation"* among fast-track acceptance paths. `GameTips.json` mentions *"the Minister of Election at their Recruitment Office for an introduction."*
@@ -158,15 +158,15 @@ Note: keyword scanning `IACardEvent.json` English text returned `0` hits; diplom
 
 | Viewer | Occurrence → Access → Receipt → Recognition → Response | Native fact vs AI interpretation |
 |---|---|---|
-| **Acting officer (`Liu Bei`, envoy)** | Dispatched `200 June 19` (`48d` plan) → traveled on World Map (`Task: Diplomacy`) → completed Goodwill `200 July 24` (`+11` faction relations) → set out to return to `Xuchang` → received `Merit +120`, `Quarterly +120`, `Renown +40`, `Loyalty +6` (`050216.png`). | **Fact:** Mission effort & native career/loyalty gain confirmed. **AI interpretation *(hypothetical)*:** Could recall negotiating with Liu Biao's court and build a mod-tracked personal rapport/confidence delta even though native `Connections` omits `Liu Biao`. |
-| **Counterpart (`Liu Biao`, target lord)** | Received Cao Cao's envoy `Liu Bei` between `June 28` and `July 24` → faction `Relations` shifted by `+11` (`-57 → -46` inferred) → **no native NPC↔NPC `Connection` or personal response observed**. | **Fact:** Faction-level shift attributed to `Liu Bei`. **Alternative:** Standing rose from `Goodwill` gifts/funds without guaranteeing trust in `Cao Cao` or liking for `Liu Bei`. |
-| **Absent colleague (control, e.g., `Xun Yu` in `Luoyang`)** | Same world event (`June 19 – July 24`) → **no confirmed receipt** in `Luoyang` (player UI showed the bottom-left log; no native colleague delivery mechanism exists). | **Fact:** Unknown whether `Xun Yu` knew. **Mod rule:** Must **not** form opinion, envy, or credit toward `Liu Bei` without a delivered report or observation. |
+| **Acting officer (Liu Bei)** | Dispatched June 19. Observed travelling on Diplomacy duty. The July 24 log credits his effort and records his departure for Xuchang. The later profile confirms return. | **Observed** — faction Relations +11. E4 records separate personal changes over the interval. **Hypothesis** — he might gain confidence from the mission. His interpretation and knowledge of the exact gain are unknown. |
+| **Target lord (Liu Biao)** | His faction was the target. A personal audience, report delivery, recognition and response are all unverified. | **Observed** — the faction result was +11. **Alternative** — officials could have handled the gifts without a personal meeting. Neither rapport nor a final standing of −46 was measured. |
+| **Absent colleague (Xun Yu, illustrative)** | The player saw the log. There is no captured evidence of delivery to Xun Yu, recognition or response. | **Unknown** — he may have heard later or remained unaware. A simulated judgment needs a source available to him. |
 
 **Player UI vs NPC access:** The player (`Cao Cao`) saw the exact log line (`"Through Liu Bei's efforts..."`), exact `1800Gold` budget, `48Day` estimate, and `Liu Bei`'s `+120 Merit` — none of which automatically reaches absent NPCs.
 
 ## 7. E10 — Capture, transport and rewind audit
 
-Audited directly against [HeroInterop.cs](../../../../src/Hvtk.Bridge.Plugin/Interop/World/HeroInterop.cs), [GameMetadataReader.cs](../../../../src/Hvtk.Bridge.Plugin/Capture/GameMetadataReader.cs), [HeroWire.cs](../../../../src/Hvtk.Bridge.Core/Wire/HeroWire.cs), [EventWire.cs](../../../../src/Hvtk.Bridge.Core/Wire/EventWire.cs), [EventIngestionService.kt](../../../../../hero-ai-server/src/main/kotlin/io/github/hvtklab/heroai/server/service/EventIngestionService.kt), and [SessionService.kt](../../../../../hero-ai-server/src/main/kotlin/io/github/hvtklab/heroai/server/service/SessionService.kt).
+Audited directly against [HeroInterop.cs](../../../../src/Hvtk.Bridge.Plugin/Interop/World/HeroInterop.cs), [GameMetadataReader.cs](../../../../src/Hvtk.Bridge.Plugin/Capture/GameMetadataReader.cs), [HeroWire.cs](../../../../src/Hvtk.Bridge.Core/Wire/HeroWire.cs), [EventWire.cs](../../../../src/Hvtk.Bridge.Core/Wire/EventWire.cs), [EventIngestionService.kt](https://github.com/hvtk-lab/hero-ai-server/blob/1530614b2b7b3131c3ab8b0ac9557fb25c9ad601/src/main/kotlin/io/github/hvtklab/heroai/server/service/EventIngestionService.kt), and [SessionService.kt](https://github.com/hvtk-lab/hero-ai-server/blob/1530614b2b7b3131c3ab8b0ac9557fb25c9ad601/src/main/kotlin/io/github/hvtklab/heroai/server/service/SessionService.kt).
 
 | Concept | Current bridge / wire status | Classification | Missing observation / Phase 0B risk |
 |---|---|---|---|
@@ -197,9 +197,9 @@ Audited directly against [HeroInterop.cs](../../../../src/Hvtk.Bridge.Plugin/Int
 
 ## 9. Completion checklist
 
-- [x] `E1–E4` separate directional/pair faction standing, envoy mission lifecycle (`0a5/run1/Test1` `Liu Bei` → `Liu Biao`, `48d`, `+11` relations, `Merit +120`, `Renown +40`, `Loyalty +6`), active treaties (`Alliance(257)` / `(240)`), truce passage denial, breach spillover, and `Request Support`.
+- [x] `E1–E4` separate directional/pair faction standing, envoy mission lifecycle (`0a5/run1/Test1` `Liu Bei` → `Liu Biao`, `48d estimate`, `+11` relations, `interval changes in Merit +120`, `Renown +40`, `Loyalty +6`), active treaties (`Alliance(257)` / `(240)`), described truce passage restrictions and breach complaints, and `Request Support`.
 - [x] `E5–E7` cover all three schemes (`IACard`, `IAMissionBranch`, `English.json` + live `0a5/run1/Test2` `Subvert` on `Ye` with `Priority: Zhen Mi`, `Rescue` blocked `Captives: 0`, `Assassinate` blocked `Performing Officers`).
 - [x] `E8` verifies agent-only notification wording across **4 live log lines** (`Test1` + 3 AI recruitments) plus `0a4/run1/Test2`; bounds external referral to tip/description text.
-- [x] `E9` completes the three-viewer account (`Liu Bei` / `Liu Biao` / absent `Xun Yu`) and records the player-confirmed **native Player↔NPC vs mod-owned NPC↔NPC** boundary.
+- [x] `E9` separates the player log, envoy participation and unknown recipient knowledge. Mod ownership of simulated NPC progression is a design choice. Native autonomous progression remains unresolved.
 - [x] `E10` audits `HeroInterop.cs`, `GameMetadataReader.cs`, `HeroWire.cs`, `EventWire.cs`, `EventIngestionService.kt`, and `SessionService.kt` with the worked restore invariant and `Test2` unattributed-roster caveat.
 - [x] Roadmap updated to **Design handoff ready (`0a5/run1`)**; open custody/availability transitions passed to `0A.6` and authority/attribution/belief/simulation-boundary requirements passed to `0B`.
