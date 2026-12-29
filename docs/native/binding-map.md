@@ -8,6 +8,14 @@ surveyed build (Unity `2021.3.43f1c1`, metadata v31) and must be
 re-verified on every new game build. If this map and the code disagree,
 the code wins and this file gets fixed in the same PR.
 
+## Startup compatibility
+
+If the mod appears in F10 but neither Open nor Alt+U responds in a campaign, inspect `BepInEx\LogOutput.log`. The warning `The installed game interop version has no verified Social Bridge bindings` means the bridge declined startup. The [UI entry point](../../src/Hvtk.Social.UI/Plugin.cs) checks bridge startup before loading the host. A manager listing alone cannot verify the hooks.
+
+1. Identify the installed mod version, Steam build, BepInEx and TKUIKit versions. Compare with that package's release manifest. A game version string alone cannot establish compatibility.
+2. In the [current check](../../src/Hvtk.Bridge.Plugin/Interop/Runtime/GameVersionCheck.cs), a matching `BepInEx\interop\assembly-hash.txt` suffices. If absent or different, the bridge also accepts a verified `GameAssembly.dll` SHA-256. See [warning and fallback messages](../../src/Hvtk.Bridge.Plugin/Interop/World/GameVersionInterop.cs) and [tests](../../tests/Hvtk.Bridge.Tests/Interop/GameVersionCheckTests.cs). Older packages can differ.
+3. Record the observed fingerprint or its absence and the relevant redacted startup lines. Do not edit the fingerprint or distribute game files. Without the warning, inspect dependency loading, session readiness and shortcut settings separately. The symptom alone cannot establish a load-order conflict.
+
 ## BondState direct accessors
 
 [NativeHeroBindings.cs](../../src/Hvtk.Bridge.Plugin/Interop/World/NativeHeroBindings.cs) — `HeroRecord = COAEICEFHJA`,
