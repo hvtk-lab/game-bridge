@@ -2,6 +2,8 @@
 
 [Local development](AGENTS.md) · [Suite documentation](https://github.com/hvtk-lab/hero-ai-contract/blob/main/docs/README.md) · [Shared changes](https://github.com/hvtk-lab/hero-ai-contract/blob/main/openspec/README.md)
 
+For capture and reload changes, check [native social observations](https://github.com/hvtk-lab/hero-ai-contract/blob/main/openspec/specs/native-social-observations/spec.md) and [campaign continuity](https://github.com/hvtk-lab/hero-ai-contract/blob/main/openspec/specs/campaign-continuity/spec.md). Match the installed package to the [feature map](https://github.com/hvtk-lab/hero-ai-contract/blob/main/openspec/feature-map.md#capability-coverage) before interpreting observed behavior.
+
 Heroes Have Souls runs through one BepInEx entry point, `Hvtk.Social.UI`. It loads the bridge for native observations and commands, then starts the sidecar host. The package includes all four assemblies, including Bridge Core. See [package installation](release/Install.txt) and [build checks](AGENTS.md#3-build-and-verification).
 
 ## Open the panel
