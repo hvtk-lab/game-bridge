@@ -1,10 +1,14 @@
-# Phase 0A.2a — Governance, official titles and political loyalty
+# Phase 0A.2a — Governance, authority and officer progression
 
 **Status — investigation planned.** Start with the [0A.1 findings](phase-0a-1-household-and-kinship-findings.md) and the [faction and service diagram](https://github.com/hvtk-lab/hero-ai-contract/blob/f073522/docs/architecture/relationships/faction-and-service.md#0a2a-governance-and-authority). Reference build 27142855, release 1.1.1, English UI. Confirm the build before comparing runs.
 
 **Primary question.** Cao Cao rules the faction. If Xun Yu becomes Viceroy, can he appoint a Governor, direct a county Magistrate or assign an ordinary officer in every city in the district? Which actions remain possible when he loses the office but keeps his title, rank and oath?
 
 Produce a source map and a permission table for Phase 0B. Distinguish who holds an office, which territory it covers, and who can actually issue each order. This phase does not implement permissions, scoring, repair or a wire change.
+
+**Second question.** When Xun Yu earns Merit, how much reaches Cao Cao as household head and as ruler? Follow that single event through rank, Renown, Influence, quarterly review and monthly loyalty. Prioritize G7 after mapping the administration in G1–G4. Reuse the same checkpoints for G5–G10.
+
+**Evidence boundary.** The four supplied Xun Yu Profile tooltips (Renown, Merit, Quarterly Merit and Alignment) and the installed `StreamingAssets/Language/English.json` establish the game's descriptions. The Chinese key for the 20% rule explicitly names 家将 earning 功绩 in faction service. **Associates means household retainers.** Use the [0A.1 roster evidence](phase-0a-1-household-and-kinship-findings.md) to identify membership. Test payment conditions, amounts and beneficiaries at runtime. Treat all rates and thresholds below as described rules until verified.
 
 ## 1. Start with the two Guandu controls
 
@@ -32,9 +36,21 @@ K12 showed a Magistrate label for Xun Yu on a different branch. Keep that observ
 
 An appointment can support inverse views such as “governs city A” and “city A has Governor G.” Keep one dated fact if both views resolve to the same record. Record a personal reporting line only when a source actually identifies a superior. Keep officer → ruler feelings, ruler → officer feelings and loyalty separate. Never infer a reverse attitude or reconstruct a stage from levels 5–7.
 
+### Keep five kinds of evidence distinct
+
+| Category | Record for this investigation |
+|---|---|
+| Personal relationships | Kinship, oath, marriage, friendship and hostility, with each observed direction |
+| Institutional relationships | Household service, faction service, territorial appointment and temporary command |
+| Individual attributes | Renown, Alignment, personality, abilities, proficiency and relevant modifiers |
+| Political and career state | Loyalty, Merit, Quarterly Merit, Influence, rank, official title and salary |
+| Events and consequences | Duty completion, credit to each recipient, promotion, review, recruitment, transfer and dismissal |
+
+Link observations from the same action by event and time. Preserve the native result once. A Merit award alone establishes neither authority nor gratitude. Allow strong personal ties, opposing Alignment and low political loyalty to coexist when observed.
+
 ## 3. Prepare the run and inspect sources
 
-1. Use the **current checkout, installed Steam game and existing player profile**. Preserve mods and settings. Record commit, game build, scenario, player, date, difficulty, language, loaded plugins, bridge/sidecar versions, repair state and pending commands. Note autosave behavior. Back up relevant saves before gameplay. Use verified empty manual slots for the baseline and later branches. Preserve existing slots and the private archive.
+1. Use the **current checkout, installed Steam game and existing player profile**. Create no separate worktree, game copy or test profile. Preserve mods and settings. Record commit, game build, scenario, player, date, difficulty, language, loaded plugins, bridge/sidecar versions, repair state and pending commands. Note autosave behavior. Back up relevant saves before gameplay. Use verified empty manual slots for the baseline and later branches. Preserve existing slots and the private archive.
 2. Store new evidence under `%LOCALAPPDATA%\HVTKLab\phase0a-evidence\0a2a\<run>\`. Keep a manifest with run ID, parent, save hashes, slot, timestamp, game day, batch, screenshot names and input filenames. Keep saves, logs, binaries and dumps out of git. Use throwaway SQLite files for replay and leave the live database untouched by replay tools.
 3. Read `ThreeKingdom_Data/StreamingAssets/Json/OfficialRank.json`, `OfficialTitle.json` and `Language/English.json`. Record localized labels and actual runtime lookup keys. Check repeated `userIndex` values before using any catalogue field as an ID. Match scenario placement against the initialized world.
 4. Trace Profile, Officer List, administration screens, title selection and order confirmation from displayed value to getter, underlying record, writer and save/load path. Follow the [native inspection rules](../../../../AGENTS.md#4-native-inspection--decompile-tools). Use wrapper signatures for discovery and recovered bodies or runtime observations for behavior. Keep only curated build-specific notes. Prefer normal UI actions and read-only observations.
@@ -49,11 +65,15 @@ Choose district D with cities A and B, county K in A and, if possible, a same-fa
 
 Use Xun Yu as candidate Viceroy (都督), Guo Jia as Governor (太守), Cheng Yu as county Magistrate (县令) and Xu Shu as ordinary officer if eligible. Record substitutes and the actual gate when a named candidate is unavailable. Save baseline S0 before changing anything. Reuse S0 for an equal-time no-action branch.
 
+Draw the expected Merit recipients beside each jurisdiction. Include the assigned household head, any Magistrate, Governor, Viceroy and ruler. Record repeated hero IDs across offices. Keep a separate list of actual credits for G7.
+
 ### G2 — Explain the Xuchang district display first
 
 1. Read Xun Yu and Xu Shu back-to-back on the same paused date. Record district ID and name, district head, city membership, home posting, physical location, household roster and current duty. Compare with the ordinary control. Record an on-screen dash literally until the backing value is known.
 2. From S0 change only the city's district if allowed. Compare every officer in the city with a stationary officer outside it. Restore S0 and change only the district head. Check whether the label follows the city, individual posting, head name or a stored district name.
 3. Separately transfer one officer and compare with travel without reassignment. If available, repeat household dismissal without a district change and compare with the no-action branch. Capture automatic moves, AI orders and elapsed days. If changes always occur together, retain competing explanations.
+
+Compare one identical duty at home and away. Record the administration of the posting, actual work site and destination at assignment and completion. G7 will test which location selects recipients.
 
 ### G3 — Appoint, replace and remove
 
@@ -70,6 +90,8 @@ Start from S0. After each successful action save or record a reproducible checkp
 
 Try to appoint one incumbent to a second jurisdiction and to a different office. Observe refusal, coexistence, transfer or automatic removal. Record whether the outgoing holder loses title, rank, pay or household service independently.
 
+Where reachable, change one superior between duty assignment and settlement. Keep an unchanged branch to distinguish the original issuer from the incumbent when credit is paid. Repeat across a quarter boundary for G8.
+
 ### G4 — Test actual permissions
 
 For each reachable issuer run one in-scope and one out-of-scope attempt of the same action with matched resources, date, officer availability and prerequisites. Compare the appointed and removed states. Start with the following probes and record the game's actual action names.
@@ -83,6 +105,8 @@ For each reachable issuer run one in-scope and one out-of-scope attempt of the s
 | Regular | Perform assigned work, propose work and try assigning a peer | Repeat after a title grant without appointment |
 
 Distinguish hidden, disabled with reason, proposal submitted, confirmation refused, accepted, queued and executed. Check whose resources were charged and whose state changed. A ruler using a menu proves only ruler access. For NPC authority use a native permission branch, an attributable NPC order or an existing playable role in the same profile. Otherwise mark the issuer untested. Test explicit delegation on and off where available. Never fill a missing permission by transitivity.
+
+For each successful order compare the authorized issuer with the G7 credit recipients. Record any Influence required to submit a proposal, who approves it and when spending occurs. Receiving credit cannot establish permission to issue the order.
 
 ## 5. Separate title, rank, pay and loyalty
 
@@ -100,6 +124,8 @@ Catalogue values are inputs to investigate. Record `isLord`, `needRank`, `needAc
 
 Attempt duplicate grants to different officers, replacement, revocation and an appointment while titled. Capture any automatic changes to the previous holder. If rank, merit and title move together, report the combined transition. Do not add salary columns together without a verified payment path.
 
+Use Xun Yu to distinguish Regular (role), Secretary General (official title), Fourth Rank, King's Advisor (epithet), Agriculture Focus III (strategy), Scholar (type) and Sworn (personal bond). Trace an epithet or strategy only where it changes eligibility, duty output or credit. Compare Merit immediately below, at and above a reachable rank boundary, including after review losses. Determine whether personal earnings and distributed credit both count and whether promotion or demotion waits for review.
+
 ### G6 — Political loyalty
 
 Trace the Loyalty display to storage and at least one writer. Check whether the record names a faction, ruler, supervisor or just the officer. Compare a lower-loyalty officer with Xun Yu at 200 to detect possible clamping. Verify bounds before interpreting a flat reading.
@@ -108,14 +134,69 @@ Branch from the same save for no action, appointment, removal, title grant, reas
 
 If an existing checkpoint supplies succession or faction transfer, compare stable IDs, loyalty and obligations across it. Otherwise defer the target question to 0A.2d. A change after promotion alone cannot identify whom loyalty targets.
 
-## 6. Timing, persistence and evidence sheet
+At the same monthly boundary compare ruler Renown and Alignment separately (G9–G10). Read the ruler's inputs and each officer's Loyalty before and after settlement. Control pay, posting, household membership, rank, personal ties and concurrent events. Compare a non-ruler's attribute change to test role specificity. Keep effects unresolved if only combined changes are observable.
+
+## 6. Follow a duty through credit, review and social effects
+
+### G7 — Merit generation and administrative credit
+
+**Primary experiment.** Pick a repeatable duty with visible personal Merit. Record the actual award before any sharing if observable. Capture the earner, every candidate recipient and an unrelated same-faction officer on the same tick. Repeat without the duty for the same elapsed time. If the gross award is hidden, report net changes only.
+
+| Candidate recipient | Tooltip share | Illustrative gain on 1,000 gross Merit | Question |
+|---|---:|---:|---|
+| Household head | 20% | 200 | Is this deducted from the retainer or added independently? |
+| County Magistrate | Unspecified | ? | Does county work produce any credit here? |
+| City Governor | 5% | 50 | Does eligibility follow the officer, duty site or reporting line? |
+| District Viceroy | 2% | 20 | Which cities and officers qualify? |
+| Faction ruler | 1% | 10 | Does credit include directly governed and delegated cities? |
+
+The example assumes independent shares of one gross award. Each row is a prediction. The duty need not yield exactly 1,000 Merit.
+
+1. **Administrative baseline.** Start with an unrelated non-retainer in a staffed district. Repeat with a vacant post, direct ruler administration, a different county and an officer working away. Compare G1–G4 appointments, permission checks and actual credits independently.
+2. **Household overlap.** From a common sworn checkpoint compare Xun Yu retained versus dismissed while still serving Cao Cao. Confirm oath, posting, title and faction before each duty. Use Xu Shu as a non-sworn retainer control. If accessible, compare a household head who holds no relevant office. Flag any simultaneous role changes.
+3. **One person, multiple roles.** For a gross 1,000, Cao Cao receiving 210 would fit independent household and ruler shares. Compare 200, 10 or other totals against single-role controls and writer order. Check deduplication, precedence, different calculation bases and self-credit. A single total cannot distinguish every explanation.
+4. **Accounting.** Compare the earner's net balance with gross credit. Trace whether shared Merit itself creates further shares, Quarterly Merit, rank progress, Renown or Influence. Compare small awards around 5, 20, 50 and 100 where reachable. Compare repeated small awards with one equal total to detect minimums, caps, rounding and carried fractions.
+5. **Timing.** Separate order issuance, completion, payment and review. Repeat after reassignment or removal between these points. Record whether the roster and office holders are resolved at issue or settlement. Recheck after reload for duplicate awards.
+
+### G8 — Quarterly Merit, review and Influence
+
+The installed text calls Influence 发言力. It mentions the player specifically for quarterly performance. Distinguish officer-player, ruler-player and NPC evidence. Use existing gameplay opportunities in the same profile. Leave unavailable perspectives open.
+
+| Trial | What to compare |
+|---|---|
+| Accumulation | Read total Merit, Quarterly Merit and Influence before and after direct and shared awards. Determine the proportional Influence grant, owner, faction scope and whether bonuses feed another calculation. |
+| Review | Compare high, middle and low performance. Separate absolute thresholds from top-three and bottom-three placement. Record ties, participant count, eligibility, attendance and the described 50 Influence loss for absence. Check whether Quarterly Review and Quarterly Council refer to the same event. |
+| Settlement | Sample before the meeting, after each result and at the first new-quarter tick. Record Merit and Influence gains or losses, reset or carryover, rank changes and eligibility after a mid-quarter appointment or transfer. |
+| Spending and recovery | Trace an assignment-change proposal (one text lists 20 Influence), cancellation, refusal and acceptance. Compare ordinary proposals, officer recommendations and city cession where recorded. Check who pays and who approves. |
+| Political risk | The text links very low Influence and weak ties to the ruler with possible exile or execution. Check the native condition around −501, −500 and −499, the closeness predicate and whose direction it reads. Prefer static inspection or existing events. Record eligibility separately from the actual outcome. |
+
+Compare attendance and performance effects separately. Track continuity through ruler or employer changes where available. Do not assume a personal resource can transfer across factions.
+
+### G9 — Renown sources and ruler effects
+
+1. Trace stored and displayed Renown. Compare awards of 2, 3 and 4 Merit or equivalent cumulative totals against the described 3:1 conversion. Check remainder handling, distributed Merit, review losses and whether recalculation differs from accumulation.
+2. Compare governing cities of different sizes with stationing in them. The tooltip describes 800–1,400 Renown per governed city. Check assignment, loss, replacement and reload for permanent versus current holdings. Separate national tournament finalist bonuses when observed.
+3. Compare matched social interactions at Relationship Levels 1 and 2 with Alignment held steady. Identify whose Renown and which relationship getter are read. Separate willingness, displayed Social Effects, costs and actual counter changes.
+4. Trace the ruler's Renown through recruitment eligibility, displayed chance and monthly Loyalty. Compare ruler and recruiter when different. Give 0A.2b the observed inputs and timing. One acceptance or refusal cannot establish a probability.
+
+### G10 — Alignment and relationship thresholds
+
+1. Map numeric Alignment to native moral categories and identify writers for good and immoral deeds. Compare a recorded action against elapsed time alone. Record source, target and each participant's change.
+2. Test the described strict boundaries with 4,999 / 5,000 / 5,001 opposite −2,501 / −2,500 / −2,499. Check both actor directions and same-alignment controls. Use the native comparisons if exact live values are unavailable.
+3. Cross those cases with Relationship Levels 1 and 2, then a strong oath or marriage where available. Determine whether opposing Alignment applies independently of the low-level rule. Record outgoing level, player-facing stage and actual getter separately. Compare a sworn pair with a comparable non-sworn pair before inferring an override.
+4. Hold Renown steady while checking ruler Alignment in recruitment and monthly Loyalty. Record whose Alignment is compared and whether the effect changes sign or magnitude. Preserve conflicts between personal affection, morality and political service.
+5. For 0A.2d record world-map encounter checks for opposing and matching Alignment, same and different factions, and low versus higher relationship. Distinguish permission, attempted attack and actual outcome. Test the described Alignment loss for attacking righteous officers and gain for attacking wicked officers against existing encounter evidence.
+
+For G9–G10 use the same action, sender, target and date where possible. Capture Social Will, Social Effects, Awe, Obligation, Roused and Romantic alongside health, age, gender, personality and officer type when relevant. Document unmatched changes. A displayed modifier alone cannot explain the earlier 179% → 128% observation.
+
+## 7. Timing, persistence and evidence sheet
 
 | Boundary | Required observation |
 |---|---|
 | S0 | Paused baseline, sources before opening panels, both personal directions and control roster |
 | S1 | Action selected, eligible list, tooltip, cancellation or confirmation, issuer and immediate writes |
 | S2 | Refresh panels, then advance one tick and one day. Separate UI refresh from simulation. |
-| S3 | First relevant pay or monthly boundary and equal-time control. Check quarterly merit when relevant. |
+| S3 | First relevant pay or monthly boundary and equal-time control. Bracket quarterly review separately, including the last pre-review and first post-reset readings. |
 | S4 | Save the changed world and reload twice. Compare first available state, load repairs, first capture and accepted sync. |
 | S5 | Restore S0 after S4. Compare with a direct S0 load and check the next tick for stale authority, duplicate payments or later appointments. |
 
@@ -131,15 +212,30 @@ office / title / rank / merit / posting / present / location / duty
 action / scope / prerequisites / UI state / native decision / committed effect
 loyalty owner and target / pay source / amount / treasury / household
 personal owner -> target / role / kind / outgoing level / player stage / counters
+event ID / duty / gross award / recipient ID / qualifying roles / net credit / settlement time
+Merit / Quarterly Merit / review placement / attendance / Influence / rank before and after
+Renown / Alignment / moral category / social modifiers / ruler ID / control delta
 raw source / displayed value / wire / server row / competing cause / confidence
 ```
 
-## 7. Completion and handoff
+## 8. Completion and handoff
 
 - [ ] Publish `phase-0a-2a-governance-and-authority-findings.md` beside this plan with build, run IDs, source map, before/after rows and unresolved conflicts. Link it from the [index](README.md).
 - [ ] Account for the district discrepancy, the rank/title salary discrepancy and the scope of loyalty. Identify the next discriminating observation for each unresolved case.
 - [ ] Publish a permission table by issuer, action and territory. Include negative controls, delegation, vacancies and replacement. Label each result observed, static only, inferred, contradicted or untested.
 - [ ] Compare reload and rewind for at least one changed appointment and one title where reachable. Record missing coverage and retain replay inputs. Verify the original saves and mod configuration remain intact.
+- [ ] Produce a G7 ledger by event, earner and recipient. Include the Cao Cao overlap comparison, original earner balance, location, rounding and duplicate-credit checks.
+- [ ] Report G8 review order, Influence sources and spending, and any ruler-closeness gate. Compare G9–G10 thresholds, role-specific effects and conflicting observations. Mark tooltip-only claims explicitly.
+- [ ] Replay a duty settlement and review across S4–S5 where possible. Check for duplicated shares, bonuses, rank changes and stale Influence costs.
 - [ ] Hand Phase 0B only supported facts, their direction, identifiers, provenance and observed time bounds. Require evidence of a real authorization decision and scope before deriving a permission. Unknowns cannot authorize an order or trigger automatic repair.
 
-**Next investigations.** Pass issuer and executor distinctions to 0A.2b for domestic work, recruitment and technology research. Pass mandate and attribution to 0A.2c for diplomacy, Rescue, Assassination and Subversion. Pass temporary command, captivity, defection, succession and control transfers to 0A.2d. Keep behavior and scoring decisions for the combined Phase 0B review.
+### Handoff by phase
+
+Track LEA, STR, INT, POL, CHA and DET as controls only when a relevant action reads them. Preserve base and effective values separately. The following proficiencies are candidates for investigation.
+
+| Phase | Follow-up |
+|---|---|
+| 0A.2b | Domestic duties, recruitment and technology research. Check Agriculture, Commerce, Construction, Inspection, Order, Research, Strategy, Diplomacy and Eloquence. Carry forward the payer, recruiter, ruler modifiers and Merit recipients. |
+| 0A.2c | Diplomacy, Rescue, Assassination and Subversion. Check mandate, attribution, Diplomacy, Eloquence, Stealth and Strategy. Identify the actor whose proficiency matters. |
+| 0A.2d | Temporary command, captivity, defection, succession, control transfers and world-map hostility. Check command mastery, weapon and troop proficiency and battle prowess. |
+| 0B | Preserve separate personal, institutional, individual, career and event evidence. Avoid duplicating native gains or inferring AI memories, political motives or permissions from an award. |
