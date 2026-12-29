@@ -2,11 +2,11 @@
 
 [Roadmap](README.md) · [Plan](phase-0a-4-internal-affairs.md) · [Capabilities](phase-0a-2-hero-capabilities-findings.md) · [Governance](phase-0a-3-governance-and-authority-findings.md)
 
-**Status — offline catalogue, reused live evidence and code audit complete; live recruitment/research runs open.** Reference build `27142855`, release `1.1.1`. No new gameplay was run, no saves or mods were modified, and no separate worktree or test profile was created.
+**Status — design handoff complete (offline audit + live Steam `0a4/run1`).** Reference build `27142855`, release `1.1.1`. Existing saves and mods were preserved; no separate worktree or test profile was created.
 
 This report executes checks `I1–I10` from the [0A.4 plan](phase-0a-4-internal-affairs.md) against:
 - installed catalogues and English help text (vocabulary and described rules — **not** proof of execution in a specific save);
-- reused Steam observations from `0a2-0/run1` and `K16–K18` (archived privately outside git under `%LOCALAPPDATA%\HVTKLab\phase0a-evidence\`);
+- reused Steam observations from `0a2-0/run1` and `K16–K18`, plus **new live Steam observations `0a4/run1`** (`Test1`–`Test3` + `LogOutput.log`, archived privately outside git under `%LOCALAPPDATA%\HVTKLab\phase0a-evidence\0a4\run1\`);
 - minimal `ilspycmd` UI/data type-signature checks (no full `cpp2il` dump, to honor the stop rule);
 - current `game-bridge`, `hero-ai-contract` and `hero-ai-server` source code.
 
@@ -128,9 +128,9 @@ Both episodes reload `Slot 11` (`S10102` Guandu, Cao Cao `WJ10001` baseline `Mer
 | **`Retainer Selection`** | `Strategy.json` `1000409` (`400pt`, `540d`), effect `44/0/1/30//` | Distinct **family-targeted** selection strategy (*"recruit a talented individual from the populace to join your family"*). |
 | **Mercenary / Captive / Returning** | `OT102023`, `InteractOption` `1000309`, `0A.6` | Defer custody, defection and returning-service mechanics to **0A.6**. |
 
-### I5 — Candidate lifecycle vocabulary (`English.json` + `GG100208`)
+### I5 — Candidate lifecycle and live recruitment episode (`0a4/run1/Test2`)
 
-No live free-officer recruitment attempt was executed in this offline pass (Xu Shu was already serving in `Slot 11`). Native notification strings in `English.json` cleanly separate every lifecycle boundary we must preserve in Phase 0B:
+Native notification strings in `English.json` separate every lifecycle boundary we must preserve in Phase 0B:
 
 ```mermaid
 flowchart LR
@@ -144,18 +144,33 @@ flowchart LR
     A --> C["Concluded: returning"]
 ```
 
-- **Exact blocker (live gameplay open):** Cannot confirm from text alone (a) exact game day lag between acceptance, return arrival, and active availability, (b) whether recruiting grants native Gratitude/Approval toward the recruiter, ruler, or neither, or (c) whether third-party officers see the sponsor in any notification.
+**Live observation (`0a4/run1/Test2`, `Zou Shi` `WJ10275`, continuous session after `Test1`, `gameDay ~74619 → 74650`):**
+
+| Boundary | Screenshot | Observed state |
+|---|---|---|
+| B0 Before | `042439.png` | `Recruit` screen: `Officer: 122`, `Captives: 0`, `Free: 30`. Toggle `Reject all unsolicited service from unknown officers` visible. |
+| B1 Assigned | `042509.png` | **`Man Chong`** assigned to **`Zou Shi`** (Free, city `Wan`, `Success Rate: >100%`, `Attributes: 450`, progress **`0/30Day`**). `Tao Teng` from `Test1` is visible on the recruiter list (`Ninth Rank`, `Recruit 70`, `Task: -`). |
+| B2 Underway | `042624.png` | Progress **`17/30Day`**, `Persuader: Man Chong`, `Relations: Stranger`. Header shows `Officer: 123`, `Free: 29`. |
+| B4 Confirmed service | `042745.png`, `042748.png` | `Faction: Cao Cao`, **`Viceroy District: Cao Cao`** (not a household retainer), **relocated `Wan → Qiao`** (`Present: Qiao`, `Affiliation: Qiao`), **`Task: Inspection`**, `Rank: Ninth Rank`, `Title: -`, `Loyalty: 110`, `Salary: 50`, `Renown: 0`, `Merit: 0`, `Alignment: 2000 (Lean Good)`, clan badge `The Zhang`. |
+| Native social result | `042745.png` | **`Unacquainted(0)`**, **`Total Relationship Score: 0`** (`Friendship 0/600`, `Respect 0/200`, `Gratitude 0/200`, `Approval 0/200`), **`Connections: (empty)`** — no `Man Chong` or `Cao Cao` link. |
+
+**Key takeaway (Fact):** Successful faction recruitment created **no native Gratitude, Respect, Approval, or Connection** toward the ruler (`Cao Cao`) or recruiter (`Man Chong`), and **no household retainer membership**. Sponsorship is strictly an activity/memory fact unless later simulation adds one.
+
 - **Note on `InteractOption` `1010805` (`Recruitment Order`):** Marked in-game as `*(Likely canceled, missing domestic point check)` with empty `event` — excluded as an inactive/debug entry.
 
-### I6 — `Talent Selection+` (`1000209`) meaning and open ambiguity
+### I6 — `Talent Selection+` (`1000209`) — live activation verified (`0a4/run1/Test1`)
 
-| Evidence | Confirmed fact | Still open (requires 1 live activation or targeted `cpp2il`) |
+**`0a4/run1/Test1`** (`S10102` Guandu, `sessionEpoch = 1798579260230`, `200-06-14` onward) resolves the hero-source and debit/cooldown ambiguity conclusively:
+
+| Boundary | Screenshot / source | Observed fact |
 |---|---|---|
-| `101007.png` (`Test1`) | `Timing: Instant`, `Activation Cost: 200Point`, `Cooldown: 180Day`, tooltip `"Spend 1 month to recruit a talented individual from the military or civilian population to join our forces."` | Does execution **generate a new hero**, unhide an existing hidden hero, or pull from the existing free-officer pool? |
-| `Strategy.json` | Both `1000109` and `1000209` share `effect = 42/0/1/30//` and `instant = 1`. | Does the 1-month delay happen between activation/debit and the arrival notice (`"Following selection, a talent has emerged..."` / `"ANAME has been appointed..."`)? |
-| `C6` (0A.2) | Cao Cao's faction has **4 candidate holders** of `Talent Selection+` (`Xun Yu`, `Liu Bei`, `Mao Jie`, `Chen Qun`). | If the activating holder leaves office during the month, does the selection still complete and whose cooldown persists? |
+| B0 Before | `042120.png` | `Talent Selection+`, `Strategy Points: 874 (+152/Mo)`, `Activation Cost: 200Point`, `Cooldown: 180Day`, presenter `Xun Yu`. |
+| B1 Executed | `042133.png` | `"Talent Selection+ Activated"`, **`Strategy Points: 674 (+152/Mo)`** (`-200` immediate debit), button flips immediately to **`On Cooldown(180Day)`**, `Xun Yu`: `"Dispatch envoys far and wide immediately..."`. |
+| B3 Emerged (~1 mo) | `042254.png`, `042310.png` | `"Following selection, a talent has emerged and is willing to join us."` Candidate **`Tao Teng`** offered with explicit **`Info` / `Accept` / `Decline`** prompt (`City: Xuchang`, `Age: 42`, `Faction: --`, `Father: --`, `Mother: --`, `Total: 385`, `LEA 73 / STR 64 / INT 63 / POL 46 / CHA 55 / DET 84`). Bio: `"A talented officer promoted from the ranks by Cao Cao.Has Excellent skill in DET."` |
+| Catalogue check | `Hero.json` | **`0` matches** for `Tao Teng` / `陶腾` — **confirms a newly generated hero** (no `Hero.json` baseline, directly exposing the `HeroInterop.cs` `C12` fallback gap where `STR/INT/POL/CHA/DET` are lost). |
+| B4 Accepted | `042333.png`, `042337.png` | `Faction: Cao Cao`, **`Viceroy District: Cao Cao`** (not a household retainer), `Present/Affiliation: Xuchang`, `Location: Officer's Quarters`, `Rank: Ninth Rank`, `Title: -`, `Loyalty: 120`, `Salary: 50`, `Renown: 0`, `Merit: 0`, `Alignment: 0 (Neutral)`, `Task: -`. **`Total Relationship Score: 1`** (`Acquainted(1)`, `Friendship 1/600`, `Respect 0/200`, `Gratitude 0/200`, `Approval 0/100`), **`Connections: (empty)`**. |
 
-**Why it matters for Phase 0B:** If `Talent Selection+` spawns a **generated** hero, that hero has no `Hero.json` baseline (triggering the `HeroInterop` fallback gap in `C12`). If it draws from the existing pool, roster identity and prior history survive. **Do not spend scarce points solely to measure cooldowns**; observe during normal play.
+- **Still open (low priority):** Whether cooldown/pending completion persists if the activating officer leaves office mid-month. Do not spend scarce points solely to test this.
 
 ## 6. Technology research (`I7–I8`)
 
@@ -176,14 +191,23 @@ flowchart LR
 - `CityTechnology.json` (83 rows): `type` `0:27 / 1:36 / 2:20`, `isVillageTech` `0:44 / 1:39`, `minCityScale` `0:71 / 1:12`.
 - **`Other` tab `Research -` dash (reused from 0A.2 §7):** Literal hardcoded `"-"`; never use it as a skill score. Eligibility comes from `professions` / `Ability` and `mainAttribute` (`GG101210`).
 
-### I8 — Project lifecycle and transitions
+### I8 — Project lifecycle and live start/halt episode (`0a4/run1/Test3`)
 
-- **Mid-project halt (`GG101210`, text only):** Stopping research refunds **part** of the Treasury Funds, **significantly regresses progress** (not explicitly zeroed), and allows reassigning personnel on restart.
-- **Open live checks (no active research screenshot in existing evidence):**
-  1. Actual debit vs refund on start/cancel;
-  2. Continuity if a contributor leaves, a Viceroy is replaced/restricted mid-project, or the hosting city changes hands;
-  3. Whether Family Tech carryover on founding a faction preserves partial progress or only completed unlocks;
-  4. Whether completing research grants observable attribute/proficiency/Merit gains to assigned contributors (`GG101210` + `English.json` note `Research training` grants INT EXP, distinct from active project completion).
+**Live observation (`0a4/run1/Test3`, `Trade Initiative Office`, `gameDay ~74650 → 74670`):**
+
+| Boundary | Screenshot | Observed state |
+|---|---|---|
+| B0 Before | `042827.png`, `042850.png` | `Tech Points: 2564 (+214/Mo)`, `Treasury Funds: 59649`. **`Restrict Viceroys from researching Technology` is checked** in this save (left untouched). |
+| B1 Team assigned | `042933.png`, `042939.png` | Project requires **`Personnel Required: 1`**, `Stat Requirement: Commerce`, `Primary Attribute: POL`, `Research Cost: 10000`, `Workload: 10000`, `Tech Points: 2564-500`. Player assigns a **cross-city team of 3**: **`Xun Yu`** (`Luoyang`, `POL 99`, idle), **`Dong Zhao`** (`Hongnong`, **`Governor`**, `POL 92`, was `Economy`), **`Zheng Hun`** (`Luoyang`, `POL 93`, was `Economy`). `Efficiency: 222`, `Research Time: 45Day`. |
+| B2 Started | `042950.png`, `043011.png`, `043019.png` | **`Tech Points: 2064`** (`-500` exact), **`Treasury Funds: 49649`** (`-10000` exact), `Progress: 0/10000`, `Time Remaining: 45Day`. Both `Xun Yu` and `Dong Zhao` **stay in their own cities** (`Luoyang`, `Hongnong`, `Officer's Quarters`); `Task` becomes **`Research`**. `Dong Zhao` **retains `Governor` office**. |
+| B2 Day +20 | `043125.png` | `Progress: 4440/10000` (`222 × 20 = 4440` exact), `Time Remaining: 25Day`, `Tech Points: 2064`, `Treasury Funds: 49788` (`+139` unrelated faction income). |
+| B3 Halt prompt | `043131.png` | **`"Halting Research will refund 5560 Funds and reduce progress by 25%. Confirm?"`** (`10000 - 4440 = 5560` proportional refund of uncompleted workload). |
+| B4 After halt | `043141.png` | **`Treasury Funds: 55348`** (`49788 + 5560 = 55348` exact), **`Progress: 3330/10000`** (`4440 × 0.75 = 3330`, exact `-25%`), **`Funds Required` to resume: `6670`** (`10000 - 3330` exact). **`Tech Points` stays `2064` (NOT refunded), and `Tech Points Required` still displays `500` to restart.** |
+
+**Key Phase 0B findings (Fact):**
+1. **Cross-city teams & retained office:** Researchers stay posted in their home cities (`Luoyang`, `Hongnong`), replace their active `Task` with `Research`, and retain civil offices (`Dong Zhao` remains `Governor`).
+2. **Asymmetric halt cost:** Halting refunds Treasury Funds proportionally to uncompleted workload (`5560`), regresses progress by `25%` (`4440 → 3330`), and **does not refund Tech Points** (while keeping the `500` Tech Points requirement on restart).
+3. **Still open (low priority):** Continuity if a contributor leaves, a Viceroy is replaced mid-project, or the hosting city changes hands; whether Family Tech carryover on faction founding preserves partial progress; and whether project completion emits measurable EXP/proficiency/Merit deltas.
 
 ## 7. Three viewer accounts of one episode (`I9`)
 
@@ -221,23 +245,29 @@ Audited directly against `HeroInterop.cs`, `GameMetadataReader.cs`, `SnapshotCap
 
 | Open question | Decision it would change | Next owner |
 |---|---|---|
-| Does `Talent Selection+` / `Retainer Selection` generate a new hero or recruit from an existing/hidden pool, and when does the 1-month delay complete? | Hero provenance (catalogue vs generated), duplicate/identity handling, and service start timestamp | Live 0A.4 spot-check (1 activation during normal play) or targeted `cpp2il` |
-| Exact `Recruit Officer` acceptance → arrival lag, refusal causes, and whether gratitude/approval changes toward recruiter, ruler, or neither | Activity lifecycle duration and whether sponsorship creates a native bond or only a memory | Live 0A.4 spot-check |
-| Live Viceroy permission boundaries (domestic assignment, recruiting, auto-research restriction override) and mid-project research interruption / city capture | Authority matrix and cancellation/ownership transfer model | Live 0A.4 spot-check |
-| Does Family Tech carryover on founding a faction preserve partial progress or only unlocked technologies? | Ownership migration rule on faction founding | Live 0A.4 (only if natural transition occurs) |
-| Do repeated domestic/research completions emit distinguishable EXP/proficiency deltas and praise/review events? | Whether Phase 0B can record native learning directly vs episodic memory only | Live 0A.4 / 0B |
-| External referral / "letter of recommendation" via Minister of Election (`GameTips.json` `Serve`) & sponsor visibility to third parties | Distinction between internal transfer (`Recommend Officer`) and external referral; witness visibility | **0A.5** (sponsor visibility) & live spot-check |
+| Does `Talent Selection+` / `Retainer Selection` complete if the activating officer leaves office mid-month? | Cooldown & pending-effect ownership | Low-priority future observation |
+| Refusal/retry causes on `Recruit Officer`, and whether third-party officers see the sponsor in any notification | Failure taxonomy & witness visibility | **0A.5** (sponsor visibility) & future play |
+| Live Viceroy auto-research override (when unchecked), contributor departure, and city capture during active research | Authority matrix and cancellation/ownership transfer model | **0A.6** / future play |
+| Does Family Tech carryover on founding a faction preserve partial progress or only unlocked technologies? | Ownership migration rule on faction founding | Natural transition only |
+| Do repeated domestic/research completions emit distinguishable EXP/proficiency deltas and praise/review events? | Whether Phase 0B can record native learning directly vs episodic memory only | Phase 0B |
+| External referral / "letter of recommendation" via Minister of Election (`GameTips.json` `Serve`) | Distinction between internal transfer (`Recommend Officer`) and external referral | **0A.5** |
 | Task interruption under battle, capture, recall, and army deployment; returning-officer history | Unified availability state machine and service intervals | **0A.6** |
+
+**Resolved in `0a4/run1` (closed):**
+- `Talent Selection+` (`1000209`) **generates a brand-new hero** (`Tao Teng`, `0` matches in `Hero.json`), debits `200` points and starts the `180`-day cooldown immediately, presents an explicit `Accept`/`Decline` prompt after 1 month, and assigns **no** household membership and `0/0/0` Respect/Gratitude/Approval (`Connections` empty).
+- `Recruit Officer` (`Zou Shi` `WJ10275`) tracks `0/30Day → 17/30Day → recruited`, relocates `Wan → Qiao`, starts `Task: Inspection`, assigns **no** household membership, and leaves `Respect/Gratitude/Approval = 0/0/0` and `Connections` empty.
+- Faction `Research` (`Trade Initiative Office`) allows cross-city teams (`Luoyang` + `Hongnong`) while keeping civil offices (`Governor`), replaces `Task` with `Research`, debits `500` Tech Points + `10000` Treasury Funds immediately, refunds `5560` Funds (`10000 - 4440`) and cuts progress `25%` (`4440 → 3330`) on halt, and does **not** refund Tech Points.
 
 **Suggested small Phase 0B / contract vocabulary refinements (no change made yet):**
 - Rename/distinguish **internal subordination transfer** (`Recommend Officer`) from **external candidate referral** in future docs.
 - Model **research projects** (`Technology.json`, faction or family-owned) separately from **passive city unlocks** (`CityTechnology.json`).
 - Keep **task assignment** (`Economy` continuous district posting) separate from **sub-ratings** (`Commerce`, `Agriculture`, `Construction`) and **activity outcomes**.
+- Prioritize capturing **all six effective attributes for generated heroes** (`C12` fallback gap confirmed live by `Tao Teng`).
 
 ## 10. Completion checklist
 
-- [x] **Domestic episode** has participant map and timeline (two reused real-Steam episodes: Xun Yu `101124→102703`, Xu Shu `101312→102125`). **Recruitment & technology** have full catalogue/UI-signature models and documented live-gameplay blockers (game not running; saves/mods untouched).
-- [x] Failed/interrupted/unavailable actions and conflicting demands documented (`English.json` pauses/terminations, `GG101210` Halt Research, `InteractOption` single-recruiter & active-task replacement, Xu Shu reassignment `Xuchang → Luoyang`).
+- [x] **Domestic** (`D1`/`D2` reused `0a2-0/run1`), **recruitment** (`Test1` `Tao Teng`, `Test2` `Zou Shi`), and **technology** (`Test3` `Trade Initiative Office`) each have a verified participant map and live timeline.
+- [x] Failed/interrupted/unavailable actions and conflicting demands documented (`English.json` pauses/terminations, **live `Test3` Halt Research** refund & regression math, `InteractOption` single-recruiter & task replacement, Xu Shu reassignment `Xuchang → Luoyang`, `Dong Zhao` pulled off `Economy` while keeping `Governor`).
 - [x] Separates household vs faction, recruitment vs sponsorship vs internal transfer, host vs owner, work vs credit, and native learning vs AI interpretation.
 - [x] Trigger, opportunity window and competing commitments identified; best case (`D1`) separates event, receipt, recognition and response with unknowns preserved; rewind behavior audited in `SessionService.kt`.
 - [x] Three viewer accounts distinguish public facts from private experience; capture/rewind table flags unsupported conclusions, duplicate risks and literal-dash semantics.

@@ -12,7 +12,7 @@ Use the [capability findings](phase-0a-2-hero-capabilities-findings.md), [govern
 | 0A.1 | Kinship, gentry and household service | Design handoff ready | [Household findings](phase-0a-1-household-and-kinship-findings.md) · [Design handoff](phase-0a-1-household-and-kinship-semantics.md) |
 | 0A.2 | Hero capabilities | Design handoff with open measurements | [Audit](phase-0a-2-hero-capabilities-findings.md) · [Capabilities plan](phase-0a-2-hero-capabilities.md) |
 | 0A.3 | Governance, authority and officer progression | Design handoff with open measurements | [Audit](phase-0a-3-governance-and-authority-findings.md) · [Gameplay plan](phase-0a-3-governance-and-authority.md) |
-| **0A.4** | **Internal affairs, recruitment and technology research** | **Offline audit complete; live checks open** | [Findings](phase-0a-4-internal-affairs-findings.md) · [Investigation plan](phase-0a-4-internal-affairs.md) |
+| **0A.4** | **Internal affairs, recruitment and technology research** | **Design handoff ready (`0a4/run1`)** | [Findings](phase-0a-4-internal-affairs-findings.md) · [Investigation plan](phase-0a-4-internal-affairs.md) |
 
 I1–I10 identify internal affairs checks. C1–C12 identify capability checks. G1–G10 identify governance checks. K1–K18 identify earlier household evidence runs. Keep these IDs when citing evidence.
 
