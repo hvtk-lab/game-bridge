@@ -9,7 +9,7 @@ Grouped investigation package for Phase 0A (native relationship semantics) and P
    - [Findings](phase-0a-relationship-findings.md)
 2. **Phase 0A.1 — Kinship, Gentry & Household Service**
    - [Plan](phase-0a-1-household-and-kinship.md)
-   - [Findings (K1–K15)](phase-0a-1-household-and-kinship-findings.md)
+   - [Findings (K1–K18)](phase-0a-1-household-and-kinship-findings.md)
    - [Phase 0B Semantics Handoff](phase-0a-1-household-and-kinship-semantics.md)
    - [Progress & Evidence Ledger](phase-0a-1-progress-ledger.md)
 

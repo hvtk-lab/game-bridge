@@ -1,6 +1,6 @@
 # Phase 0A.1 — Kinship, gentry and household service
 
-**Status — Investigation underway.** The [findings report](phase-0a-1-household-and-kinship-findings.md) records the catalogue audit, native resolver trace, checkpoint observations and remaining gameplay trials. The separate [semantics handoff](phase-0a-1-household-and-kinship-semantics.md) records the proposed Phase 0B model. This phase follows the [Phase 0A findings](phase-0a-relationship-findings.md) and the [personal bonds and household design discussion](https://github.com/hvtk-lab/hero-ai-contract/blob/04ec81dbb3c8cdb1445c8a01dde600f9bebd55e0/docs/architecture/relationships/personal-and-household.md).
+**Status — Ready for Phase 0B handoff (K1–K18).** The [findings report](phase-0a-1-household-and-kinship-findings.md) records the catalogue audit, native resolver trace, checkpoint observations, ISIL verification and real-Steam gameplay trials. The separate [semantics handoff](phase-0a-1-household-and-kinship-semantics.md) records the proposed Phase 0B model. This phase follows the [Phase 0A findings](phase-0a-relationship-findings.md) and the [personal bonds and household design discussion](https://github.com/hvtk-lab/hero-ai-contract/blob/04ec81dbb3c8cdb1445c8a01dde600f9bebd55e0/docs/architecture/relationships/personal-and-household.md).
 
 **Primary question.** Cao Cao and Xun Yu swear brotherhood. Cao Cao later invites Xun Yu into his household. Which facts coexist, which change, and what survives dismissal, reload and an earlier-save restore?
 
