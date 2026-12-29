@@ -13,8 +13,9 @@ Grouped investigation package for Phase 0A (native relationship semantics) throu
    - [Phase 0B Semantics Handoff](phase-0a-1-household-and-kinship-semantics.md)
    - [Progress & Evidence Ledger](phase-0a-1-progress-ledger.md)
 
-3. **Phase 0A.2a — Governance and authority**
+3. **Phase 0A.2a — Governance, authority and officer progression**
    - [Investigation plan](phase-0a-2a-governance-and-authority.md)
+   - [Offline audit findings](phase-0a-2a-governance-and-authority-findings.md)
 
 ## Private Evidence Package (Outside Source Control)
 
