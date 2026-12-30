@@ -23,6 +23,8 @@ internal static class GameMetadataReader
             var relations = new Dictionary<string, SpecialRelationType>(hero.Relations, StringComparer.Ordinal);
             var familyRoles = hero.FamilyRoles?.ToDictionary(
                 pair => pair.Key, pair => pair.Value.ToList(), StringComparer.Ordinal);
+            var siblings = hero.ScenarioFamily.Siblings == null
+                ? null : new SortedDictionary<string, SiblingRole>(StringComparer.Ordinal);
             // Sibling roles come from the raw "family" field, not the
             // single-label relations map a later field may have overwritten.
             foreach (var partner in hero.FamilySiblingIds)
@@ -30,14 +32,17 @@ internal static class GameMetadataReader
                 switch (metadata.Heroes.GetValueOrDefault(partner)?.Gender)
                 {
                     case HeroGender.MALE:
+                        if (siblings != null) siblings[partner] = SiblingRole.BROTHER;
                         relations.TryAdd(partner, SpecialRelationType.BROTHER);
                         if (familyRoles != null) AddFamilyRole(familyRoles, partner, FamilyRole.BROTHER);
                         break;
                     case HeroGender.FEMALE:
+                        if (siblings != null) siblings[partner] = SiblingRole.SISTER;
                         relations.TryAdd(partner, SpecialRelationType.SISTER);
                         if (familyRoles != null) AddFamilyRole(familyRoles, partner, FamilyRole.SISTER);
                         break;
                     default:
+                        if (siblings != null) siblings[partner] = SiblingRole.SIBLING;
                         if (familyRoles != null)
                         {
                             log($"Unresolved sibling '{partner}' for hero '{id}'. Family roles unavailable.");
@@ -49,6 +54,7 @@ internal static class GameMetadataReader
             metadata.Heroes[id] = hero with
             {
                 Relations = relations,
+                ScenarioFamily = hero.ScenarioFamily with { Siblings = siblings },
                 FamilyRoles = familyRoles?.ToDictionary(pair => pair.Key,
                     pair => (IReadOnlyList<FamilyRole>)pair.Value.ToArray(), StringComparer.Ordinal),
             };
@@ -86,11 +92,11 @@ internal static class GameMetadataReader
         var relations = new Dictionary<string, SpecialRelationType>(StringComparer.Ordinal);
         var familyRoles = new Dictionary<string, List<FamilyRole>>(StringComparer.Ordinal);
         var familySiblingIds = new List<string>();
-        var complete = true;
-        AddRelationships("family", null);
-        AddRelationships("father", SpecialRelationType.FATHER);
-        AddRelationships("mother", SpecialRelationType.MOTHER);
-        AddRelationships("children", SpecialRelationType.CHILD);
+        var siblings = AddRelationships("family", null);
+        var fathers = AddRelationships("father", SpecialRelationType.FATHER);
+        var mothers = AddRelationships("mother", SpecialRelationType.MOTHER);
+        var children = AddRelationships("children", SpecialRelationType.CHILD);
+        var complete = siblings != null && fathers != null && mothers != null && children != null;
         AddRelationships("brother", SpecialRelationType.SWORN_BOND);
         AddRelationships("couple", SpecialRelationType.SPOUSE);
         // Unlike the single-label legacy map, family roles keep every role a
@@ -118,30 +124,33 @@ internal static class GameMetadataReader
             ReadInt(row, "birth", 0), gender, stats, ReadInt(row, "type", -1) == 0, relations, historical,
             complete ? familyRoles.ToDictionary(pair => pair.Key,
                 pair => (IReadOnlyList<FamilyRole>)pair.Value.ToArray(), StringComparer.Ordinal) : null,
-            familySiblingIds);
+            familySiblingIds,
+            new NativeFamilySnapshot(fathers, mothers, children,
+                siblings?.ToDictionary(id => id, _ => SiblingRole.SIBLING, StringComparer.Ordinal)));
 
-        void AddRelationships(string field, SpecialRelationType? relation)
+        string[]? AddRelationships(string field, SpecialRelationType? relation)
         {
             var family = field is "family" or "father" or "mother" or "children";
             if (!row.TryGetProperty(field, out var value) || value.ValueKind != JsonValueKind.String)
             {
                 if (family)
                 {
-                    complete = false;
                     log($"Malformed relationship field '{field}' for hero '{heroId}': expected string, found {value.ValueKind}.");
                 }
-                return;
+                return null;
             }
+            var targets = new SortedSet<string>(StringComparer.Ordinal);
+            var valid = true;
             foreach (var entry in value.GetString()!.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 var id = entry.Split('/', 2)[0].Trim();
                 if (id.Length == 0 || id == heroId)
                 {
-                    if (family)
-                        complete = false;
+                    valid = false;
                     log($"Malformed relationship entry '{entry}' in field '{field}' for hero '{heroId}'; entry ignored.");
                     continue;
                 }
+                targets.Add(id);
                 if (relation is { } role)
                     relations[id] = role;
                 switch (relation)
@@ -152,6 +161,7 @@ internal static class GameMetadataReader
                     case SpecialRelationType.CHILD: AddFamilyRole(familyRoles, id, FamilyRole.CHILD); break;
                 }
             }
+            return valid ? targets.ToArray() : null;
         }
     }
 
