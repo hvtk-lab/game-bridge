@@ -86,6 +86,10 @@ Evidence archived at `%LOCALAPPDATA%\HVTKLab\phase0a-evidence\0a2-0\run1\` (shar
   - **A − B** gives +20 Merit, +20 Quarterly Merit and +6 Renown for Cao Cao. The branches changed the earner, household status, strategy and rating together. The static deduction path predicts 34 transferred if 136 is the entire 80% retained amount. These totals cannot identify the transfer or explain the difference.
 - **C11.** The two +20% Agriculture effects and earlier 170 versus later 198 scores fit additive stacking at an assumed base of 142. Location, duty and time differed. Keep this separate from actual output and the static modifier trace.
 
+### K19 — Office and location
+
+[K19](phase-0a-1-household-and-kinship-findings.md#k19--zheng-hun-and-the-zheng-clan-of-xingyang) adds a second Magistrate later displayed as Regular with Xuchang affiliation after an oath sequence. G2 supplies a possible reason for the district dash only. G5 explains why First Rank salary can remain 450 despite the separate advertised retainer payment. The appointment, a possible replacement and the cause of the loyalty change remain open. Compare the original jurisdiction when implementing office transitions.
+
 ## 6. Handoff limits
 
 | Area | Safe architectural use | Still open |

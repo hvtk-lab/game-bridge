@@ -16,7 +16,7 @@ Use the [capability findings](phase-0a-2-hero-capabilities-findings.md), [govern
 | **0A.5** | **External affairs — diplomacy, Rescue, Assassination and Subversion** | **Design handoff ready (`0a5/run1`)** | [Findings](phase-0a-5-external-affairs-findings.md) · [Investigation plan](phase-0a-5-external-affairs.md) |
 | **0A.6** | **Military command, availability, captivity and changes of service** | **Design handoff ready (`0a6/run1`)** | [Findings](phase-0a-6-military-service-and-transitions-findings.md) · [Investigation plan](phase-0a-6-military-service-and-transitions.md) |
 
-M1–M10 identify military service checks. E1–E10 identify external affairs checks. I1–I10 identify internal affairs checks. C1–C12 identify capability checks. G1–G10 identify governance checks. K1–K18 identify earlier household evidence runs. Keep these IDs when citing evidence.
+M1–M10 identify military service checks. E1–E10 identify external affairs checks. I1–I10 identify internal affairs checks. C1–C12 identify capability checks. G1–G10 identify governance checks. K1–K19 identify household evidence runs, including [K19](phase-0a-1-household-and-kinship-findings.md#k19--zheng-hun-and-the-zheng-clan-of-xingyang) on a Family Head entering player service. Keep these IDs when citing evidence.
 
 ## Upcoming phases
 
