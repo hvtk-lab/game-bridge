@@ -1,6 +1,6 @@
 # Phase 0A.1 — Kinship, gentry and household service
 
-**Status — Ready for Phase 0B handoff (K1–K18).** The [findings report](phase-0a-1-household-and-kinship-findings.md) records the catalogue audit, native resolver trace, checkpoint observations, ISIL verification and real-Steam gameplay trials. The separate [semantics handoff](phase-0a-1-household-and-kinship-semantics.md) records the proposed Phase 0B model. This phase follows the [Phase 0A findings](phase-0a-relationship-findings.md) and the [personal bonds and household design discussion](https://github.com/hvtk-lab/hero-ai-contract/blob/04ec81dbb3c8cdb1445c8a01dde600f9bebd55e0/docs/architecture/relationships/personal-and-household.md).
+**Status — Ready for Phase 0B handoff (K1–K19).** The [findings report](phase-0a-1-household-and-kinship-findings.md) records the catalogue audit, native resolver trace, checkpoint observations, ISIL verification and real-Steam gameplay trials. The separate [semantics handoff](phase-0a-1-household-and-kinship-semantics.md) records the proposed Phase 0B model. This phase follows the [Phase 0A findings](phase-0a-relationship-findings.md) and the [personal bonds and household design discussion](https://github.com/hvtk-lab/hero-ai-contract/blob/04ec81dbb3c8cdb1445c8a01dde600f9bebd55e0/docs/architecture/relationships/personal-and-household.md).
 
 **Primary question.** Cao Cao and Xun Yu swear brotherhood. Cao Cao later invites Xun Yu into his household. Which facts coexist, which change, and what survives dismissal, reload and an earlier-save restore?
 
@@ -155,5 +155,7 @@ Write a companion findings report in this directory. Include the following items
 - [ ] Gentry audit and dated kinship paths, including multi-membership, generated heroes, death, divorce and rewind.
 - [ ] Metric comparison with source changes and confounders. Identify any effect that the game already applies.
 - [ ] Reproducible server cases and a handoff separating observed membership, derived labels, independent attitudes and unresolved conflicts. Pass faction changes, title effects, political loyalty and officer availability to phases 0A.3–0A.6.
+
+**Clan heads entering service.** [K19](phase-0a-1-household-and-kinship-findings.md#k19--zheng-hun-and-the-zheng-clan-of-xingyang) extends A3–A7. At implementation, compare the original Family Details and appointment with the player roster before relying on a missing profile label. Preserve individual service, temporary borrowing and family annexation separately.
 
 **Proceed to 0B design** when each decision has evidence or an explicit unknown that the model can preserve. An unavailable control leaves the corresponding claim open. If a household-only control triggers Family, exclude that signal as standalone proof of blood. If concurrent facts collapse into one role, require separate representation. If removal changes effective metrics or sources disagree, defer automatic repair. No conclusion in this phase authorizes revoking a marriage or modifying an existing campaign.

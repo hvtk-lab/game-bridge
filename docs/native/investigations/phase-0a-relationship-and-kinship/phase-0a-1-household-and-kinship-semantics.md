@@ -14,3 +14,7 @@ This is a proposed model. See the [investigation plan](phase-0a-1-household-and-
 Project display labels from the underlying facts. A Family label, clan Retainers row, same faction or player-circle membership alone cannot establish typed blood kinship or a specific personal household. Preserve absent, empty, zero and unknown states through capture and replay. A disagreement between the two viewer labels should retain provenance until the source of the conflict is established.
 
 The Phase 0B model can represent concurrent evidence now. Leave automatic repair, household succession, service-derived progression and household rewind behavior open pending matched transition and server persistence tests; K11 verifies one native-only rewind of the player-context field and visible roster. The handoff to phases 0A.3–0A.6 covers formal recruitment, faction, title, political loyalty and assignments.
+
+## When a Family Head enters player service
+
+[K19](phase-0a-1-household-and-kinship-findings.md#k19--zheng-hun-and-the-zheng-clan-of-xingyang) distinguishes one person's admission from borrowing and collective annexation. K9 shows separate historical and player rows even with shared Family terminology. Preserve the source and scope of each roster, leadership claim, affiliation and service episode. Resolve their identities before combining them. A profile can hide a label while the original institution's status remains unknown. Check office, location, faction and each metric on their own evidence. Defer further measurements to the feature that needs them.

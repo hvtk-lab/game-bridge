@@ -26,6 +26,7 @@ The proposed model is in the [semantics handoff](phase-0a-1-household-and-kinshi
 | K16 | Real Steam Guandu (`S10102`) Test 1 — unrelated retainer control (`Xu Shu`) | Invited unrelated free officer `Xu Shu` into Cao Cao's household (`gameDay=74464`); verified Profile, Officer List, Family → Reassign roster, and live bridge `social_display` log. |
 | K17 | Real Steam Guandu (`S10102`) Test 2 — stock `Cao Cao ↔ Xun Yu` oath-first | Confirmed stock **Swear Brotherhood** (without Swift Bonds) on `gameDay=74467`, verified automatic addition to Cao Cao's personal retainer roster, Profile/Connections/Visit labels, and 4-day tick persistence (`74467 → 74471`). |
 | K18 | Real Steam Guandu (`S10102`) Test 3 — Three monthly processing boundaries (`gameDay=74463 → 74559`) | Compared in-household retainers (`Xu Shu`, `WJ10764`, `WJ10104`, `WJ10200`) against dismissed `Xun Yu` (`Sworn(5)`) and non-retainers (`WJ10002`, `WJ10009`, `WJ10012`) across March → June (`monthIndex 2403 → 2405`). |
+| K19 | Cao Cao and Zheng Hun, 2026-12-30 | Ten screenshots around a refused invitation and an oath sequence involving a Family Head. Scenario and exact execution route unverified. |
 
 K3–K5 used the separate Unity profile from Phase 0A, with a temporary observation plugin and bridge repair and live sync inactive. The attempted Yuan Shao checkpoint read returned failure after deserialization and supplied no new world observations. The [Phase 0A report](phase-0a-relationship-findings.md) supplies the earlier spouse, repair and rewind controls.
 
@@ -247,3 +248,42 @@ Test1 `072253` and Test3 `074343` provide Xu Shu's profile endpoints. Test2 `073
 - **Governance lead.** Xun Yu's Viceroy District changed from `–` to `Cao Cao` while Present and Affiliation both showed Xuchang. Xu Shu's district still displayed `–` at the later reading. Xun Yu's Social Effects changed from 179% to 128%. Neither the district label nor the cause of these changes is resolved. See the [0A.3 plan](phase-0a-3-governance-and-authority.md).
 - **Attribution.** Bridge 1.4.0 and sidecar 1.3.0 were active. The monthly summaries for 2403, 2404 and 2405 report 29, 0 and 0 commands queued. They do not identify a cause for any individual delta. Avoid synthetic household gains in Phase 0B. A causal claim needs matched action and no-action runs with command effects accounted for.
 - **Private archive:** Screenshots and `k18-steam-LogOutput.log` archived under `%LOCALAPPDATA%\HVTKLab\phase0a-evidence\screenshots\Test3\` and `traces\`.
+
+## K19 — Zheng Hun and the Zheng clan of Xingyang
+
+**Observed on 2026-12-30.** Installed Steam build 27142855. Cao Cao visits Zheng Hun. Times below identify local screenshots in the [private archive](phase-0a-1-progress-ledger.md), without establishing campaign dates or intervening writes. Hero Social Bridge 1.4.0 was loaded. The available log does not attribute the transition.
+
+| Capture | What the screen establishes |
+|---|---|
+| 123631, 123634 | Profile shows The Zheng. Family Details names Zheng Hun as Family Head and Magistrate. Zheng Mao is the sole listed retainer, marked Not Appeared. Scale 47, Influence 491, private troops 0, family score 300. |
+| 123712 | No Zheng Hun in either visible Reassign column. Xuchang shows ten officers and Luoyang shows Xu Shu. |
+| 123744, 123748 | Invite to Family shows a cost of three social will. The reply cites existing service under Cao Cao and refuses the invitation. This corroborates K13. K12 reached a disabled option. |
+| 123813, 123818 | Swear Brotherhood help and confirmation choice. The choice alone leaves the result open. |
+| 123913 | Sworn is an available action. Best Friend (4), 1300 and the Zheng clan at 300 remain visible. Native option `1013805` matches the tooltip. Swift Bonds is also visible. Neither execution path is established. |
+| 123942, 124005 | Reassign now lists Zheng Hun at Xuchang. Profile shows Sworn (5) with Cao Cao in Connections. The Zheng label is absent. The surrounding officer list differs from 123631. |
+
+### Profile comparison
+
+| Display | 123631 | 124005 |
+|---|---|---|
+| Role, district, task | Magistrate, Cao Cao, Economy | Regular, dash, dash |
+| Faction, rank, salary | Cao Cao, First Rank, 450 | Cao Cao, First Rank, 450 |
+| Present and Affiliation, Location | Both Luoyang, Market | Both Xuchang, Officer's Quarters |
+| Loyalty, Social Effects | 95, 128% | 180, 179% |
+| Total and primary metric | 1300, Friendship 600/800 | 1400, Sworn Bond 700/∞ |
+| Respect, Gratitude, Approval | 200, 300, 200 | 200, 300, 200 |
+| Renown, Merit, Quarterly Merit | 55928, 36146, 60 | 55932, 36158, 72 |
+| Personality | Locked | Eight traits visible |
+
+### Advertised rules and catalogue evidence
+
+- **Invite to Family** (`1000504`) describes attempts from age 12 and level 3, excluding same-faction officers below level 5, other rulers and their relatives. Unrelated friends or partners need sufficiently low current faction loyalty. Spouses and sworn siblings join automatically according to the text. Some story rescues can also lead to admission. K2 found conditional join paths.
+- Retainers can manage private troops or businesses, serve the faction and join the party without term limits. The player owes 50 gold monthly. Insufficient funds reduce relationship score and a total below zero ends service according to the tooltip. The advertised cap rises by 100. The oath advertises an uncapped score. The observed +100 total spans different metrics and cannot establish a cap effect.
+- Admission advertises faction entry and following the player's later resignation. Compare [M7](phase-0a-6-military-service-and-transitions-findings.md#m5m8--described-paths-and-evidence-limits) on retaining private service through political resignation. Neither transition was tested here.
+- **Borrow Retainers** (`1000561`) describes temporary service for half a year by a same-faction officer with sufficient family relations. **Family Marriage** (`1005019`) concerns an alliance. **Family Annexation** (`1005819`) concerns a whole family and requires separate eligibility, property and influence. The catalogue lists Zheng Tai, Zheng Hun (`WJ1027515`) and Zheng Mao under `GI101415` with `canMerge = 1`. This establishes neither current membership nor annexation.
+
+### Interpretation and limits
+
+K10 also shows a Magistrate later displayed as Regular with Xuchang affiliation. K17 establishes roster entry after a stock oath in another run. K19 lacks a successful direct invitation like K16. The oath, admission, reassignment, intervening events and mod effects cannot be separated here. No fixed loyalty gain follows from +85. Compare [G2 and G5](phase-0a-3-governance-and-authority-findings.md#k19--office-and-location) for display limits.
+
+**Unknown.** The original clan's post-transition Family Details were never captured. Membership, suspension, leadership, succession and dissolution remain unresolved. When implementing a dependent feature, compare the original family and appointment records with the profile through the same route. A missing label alone cannot distinguish a changed record from display filtering. K11 and K18 support checking service and the oath independently after dismissal.
