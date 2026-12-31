@@ -5,7 +5,10 @@ public sealed record DayTick(
     GameDate Date,
     IReadOnlyList<HeroSnapshot> Heroes,
     IReadOnlyDictionary<string, string>? ReferencedHeroNames = null,
-    IReadOnlyList<string>? DeceasedHeroIds = null) : BridgeEvent;
+    IReadOnlyList<string>? DeceasedHeroIds = null,
+    IReadOnlyDictionary<string, NativeClanSnapshot>? ScenarioClans = null,
+    IReadOnlyDictionary<string, NativeClanSnapshot>? LiveClans = null,
+    NativeHouseholdSnapshot? PlayerHousehold = null) : BridgeEvent;
 public sealed record BattleSide(
     string? FactionId,
     bool Won,

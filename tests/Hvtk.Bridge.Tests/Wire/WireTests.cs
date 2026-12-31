@@ -432,6 +432,22 @@ public sealed class WireTests
         Assert.Equal(code, wrapper.UnknownCode);
     }
 
+    [Fact]
+    public void RoundTripsOrganizationReplayFixture()
+    {
+        var batch = RoundTrip<EventBatch>("organization-replay.json");
+        Assert.Equal(3, batch.Events.Count);
+        var day100 = Assert.IsType<DayTick>(batch.Events[0]);
+        Assert.NotNull(day100.ScenarioClans);
+        Assert.Equal("head-H", day100.LiveClans!["GI1001"].HeadHeroId);
+        Assert.Equal(new[] { "borrowed-B" }, day100.PlayerHousehold!.BorrowedRetainerHeroIds);
+        var day101 = Assert.IsType<DayTick>(batch.Events[1]);
+        Assert.Null(day101.LiveClans);
+        Assert.Null(day101.PlayerHousehold!.RetainerHeroIds);
+        var day102 = Assert.IsType<DayTick>(batch.Events[2]);
+        Assert.Empty(day102.PlayerHousehold!.BorrowedRetainerHeroIds!);
+    }
+
     private static T RoundTrip<T>(string name)
     {
         var expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", name));

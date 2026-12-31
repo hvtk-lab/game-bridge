@@ -31,6 +31,7 @@ public class BridgeArchitectureTests
         ["Interop/Bonds/NativeConversationBindings.cs"] = InteropBonds + ".NativeConversationBindings",
         ["Interop/World/NativeBattleBindings.cs"] = InteropWorld + ".NativeBattleBindings",
         ["Interop/World/NativeHeroBindings.cs"] = InteropWorld + ".NativeHeroBindings",
+        ["Interop/World/NativeOrganizationBindings.cs"] = InteropWorld + ".NativeOrganizationBindings",
         ["Interop/World/NativeSaveBindings.cs"] = InteropWorld + ".NativeSaveBindings",
         ["Interop/World/NativeVersionHookBindings.cs"] = InteropWorld + ".NativeVersionHookBindings",
         ["Interop/World/NativeWorldBindings.cs"] = InteropWorld + ".NativeWorldBindings",

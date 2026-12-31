@@ -117,3 +117,20 @@ public sealed record NativeFamilySnapshot(
     IReadOnlyList<string>? Children = null,
     IReadOnlyDictionary<string, SiblingRole>? Siblings = null,
     IReadOnlyDictionary<string, int>? UnknownRoleCodes = null);
+
+/// <summary>
+/// Independently optional observations for one native clan/gentry record.
+/// Null means unavailable; an empty list confirms an empty member set.
+/// </summary>
+public sealed record NativeClanSnapshot(
+    string? HeadHeroId = null,
+    IReadOnlyList<string>? MemberHeroIds = null);
+
+/// <summary>
+/// Player personal household observation scoped to <see cref="PrincipalHeroId"/>.
+/// Null slots mean unavailable; empty lists confirm absence in that slot.
+/// </summary>
+public sealed record NativeHouseholdSnapshot(
+    string PrincipalHeroId,
+    IReadOnlyList<string>? RetainerHeroIds = null,
+    IReadOnlyList<string>? BorrowedRetainerHeroIds = null);

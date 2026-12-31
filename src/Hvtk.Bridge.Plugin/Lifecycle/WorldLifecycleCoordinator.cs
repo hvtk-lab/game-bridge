@@ -248,7 +248,23 @@ internal sealed class WorldLifecycleCoordinator
             log.LogWarning(
                 $"Deceased hero IDs unavailable: {ex.GetType().Name}: {ex.Message}");
         }
-        if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(date, capture.Heroes, referencedNames, deceasedHeroIds)))
+        IReadOnlyDictionary<string, NativeClanSnapshot>? scenarioClans = null;
+        if (loadingMetadata.IsCompletedSuccessfully && loadingMetadata.Result.ScenarioClansComplete)
+            scenarioClans = loadingMetadata.Result.ScenarioClans;
+        IReadOnlyDictionary<string, NativeClanSnapshot>? liveClans = null;
+        try { liveClans = NativeOrganizationBindings.CaptureLiveClans(); }
+        catch (Exception ex)
+        {
+            log.LogWarning($"Live clan rosters unavailable: {ex.GetType().Name}: {ex.Message}");
+        }
+        NativeHouseholdSnapshot? playerHousehold = null;
+        try { playerHousehold = NativeOrganizationBindings.CapturePlayerHousehold(playerId!); }
+        catch (Exception ex)
+        {
+            log.LogWarning($"Player household roster unavailable: {ex.GetType().Name}: {ex.Message}");
+        }
+        if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(
+            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold)))
         {
             sentDate = date;
             socialSession!.Roster = capture.SocialRoster.AsReadOnly();

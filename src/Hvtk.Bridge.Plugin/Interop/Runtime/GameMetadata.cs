@@ -25,4 +25,6 @@ internal sealed class GameMetadata
 {
     public Dictionary<string, HeroMetadata> Heroes { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> Provinces { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, NativeClanSnapshot> ScenarioClans { get; } = new(StringComparer.Ordinal);
+    public bool ScenarioClansComplete { get; set; }
 }
