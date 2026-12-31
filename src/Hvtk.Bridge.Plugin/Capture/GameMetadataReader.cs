@@ -75,16 +75,38 @@ internal static class GameMetadataReader
             gentryParsed = true;
             ReadRows("GentryInfo.json", row =>
             {
-                var id = ReadString(row, "id");
-                if (id.Length == 0) return;
-                var members = new SortedSet<string>(StringComparer.Ordinal);
-                foreach (var entry in ReadString(row, "member").Split(';', StringSplitOptions.RemoveEmptyEntries))
+                if (row.ValueKind != JsonValueKind.Object ||
+                    !row.TryGetProperty("id", out var idProp) ||
+                    idProp.ValueKind != JsonValueKind.String)
                 {
-                    var trimmed = entry.Trim();
-                    if (trimmed.Length != 0) members.Add(trimmed);
+                    log("GentryInfo.json row is missing a valid string 'id'; marking scenario clans unavailable.");
+                    gentryParsed = false;
+                    return;
+                }
+                var id = idProp.GetString()?.Trim() ?? "";
+                if (id.Length == 0)
+                {
+                    log("GentryInfo.json row has blank 'id'; marking scenario clans unavailable.");
+                    gentryParsed = false;
+                    return;
+                }
+                string[]? memberIds = null;
+                if (row.TryGetProperty("member", out var memberProp) && memberProp.ValueKind == JsonValueKind.String)
+                {
+                    var members = new SortedSet<string>(StringComparer.Ordinal);
+                    foreach (var entry in (memberProp.GetString() ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var trimmed = entry.Trim();
+                        if (trimmed.Length != 0) members.Add(trimmed);
+                    }
+                    memberIds = members.ToArray();
+                }
+                else
+                {
+                    log($"GentryInfo.json clan '{id}' has missing or non-string 'member'; leaving membership unavailable.");
                 }
                 // Static catalogue does not establish live headship; leave HeadHeroId null.
-                metadata.ScenarioClans[id] = new NativeClanSnapshot(HeadHeroId: null, MemberHeroIds: members.ToArray());
+                metadata.ScenarioClans[id] = new NativeClanSnapshot(HeadHeroId: null, MemberHeroIds: memberIds);
             }, onError: () => gentryParsed = false);
         }
         metadata.ScenarioClansComplete = gentryParsed;

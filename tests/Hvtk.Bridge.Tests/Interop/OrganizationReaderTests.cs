@@ -1,5 +1,6 @@
 using Hvtk.Bridge.Game.Capture;
 using Hvtk.Bridge.Game.Interop.Bonds;
+using Hvtk.Bridge.Game.Interop.Runtime;
 using Hvtk.Bridge.Wire;
 using Xunit;
 
@@ -112,5 +113,61 @@ public sealed class OrganizationReaderTests
         {
             Directory.Delete(temp, recursive: true);
         }
+    }
+
+    [Fact]
+    public void GameMetadataReaderPreservesUncertaintyOnMalformedGentryRows()
+    {
+        GameMetadata ReadGentry(string gentryJson)
+        {
+            var temp = Path.Combine(Path.GetTempPath(), "hvtk-gentry-f1-" + Guid.NewGuid().ToString("N"));
+            var jsonDir = Path.Combine(temp, "ThreeKingdom_Data", "StreamingAssets", "Json");
+            Directory.CreateDirectory(jsonDir);
+            try
+            {
+                File.WriteAllText(Path.Combine(jsonDir, "Hero.json"), "[]");
+                File.WriteAllText(Path.Combine(jsonDir, "Ci_City.json"), "[]");
+                File.WriteAllText(Path.Combine(jsonDir, "GentryInfo.json"), gentryJson);
+                return GameMetadataReader.Read(temp, _ => { });
+            }
+            finally
+            {
+                Directory.Delete(temp, recursive: true);
+            }
+        }
+
+        // 1. Missing 'member' -> clan kept with null (unavailable) member slot.
+        var missingMember = ReadGentry("""[{"id":"missing"}]""");
+        Assert.True(missingMember.ScenarioClansComplete);
+        Assert.Null(missingMember.ScenarioClans["missing"].HeadHeroId);
+        Assert.Null(missingMember.ScenarioClans["missing"].MemberHeroIds);
+
+        // 2. Non-string 'member' -> clan kept with null (unavailable) member slot.
+        var wrongType = ReadGentry("""[{"id":"wrongType","member":42}]""");
+        Assert.True(wrongType.ScenarioClansComplete);
+        Assert.Null(wrongType.ScenarioClans["wrongType"].MemberHeroIds);
+
+        // 3. Explicit empty string 'member' -> confirmed empty set.
+        var explicitEmpty = ReadGentry("""[{"id":"explicit","member":""}]""");
+        Assert.True(explicitEmpty.ScenarioClansComplete);
+        Assert.Empty(explicitEmpty.ScenarioClans["explicit"].MemberHeroIds!);
+
+        // 4. Missing 'id' -> whole scenario map marked unavailable (ScenarioClansComplete = false).
+        var omittedId = ReadGentry("""[{"member":"omitted"}]""");
+        Assert.False(omittedId.ScenarioClansComplete);
+
+        // 5. Combined probe -> whole map unavailable because one row lacks identity.
+        var combined = ReadGentry("""
+            [
+              {"id":"missing"},
+              {"id":"wrongType","member":42},
+              {"id":"explicit","member":""},
+              {"member":"omitted"}
+            ]
+            """);
+        Assert.False(combined.ScenarioClansComplete);
+        Assert.Null(combined.ScenarioClans["missing"].MemberHeroIds);
+        Assert.Null(combined.ScenarioClans["wrongType"].MemberHeroIds);
+        Assert.Empty(combined.ScenarioClans["explicit"].MemberHeroIds!);
     }
 }
