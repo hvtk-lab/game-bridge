@@ -20,7 +20,8 @@ public sealed record RevokeRelation(
     HeroPair Pair,
     BondType Relation,
     RelationLevel? RestoredLevelAToB = null,
-    RelationLevel? RestoredLevelBToA = null) : ServerCommand(CommandId);
+    RelationLevel? RestoredLevelBToA = null,
+    string? RepairSnapshotId = null) : ServerCommand(CommandId);
 public sealed record ShowNotification(
     string CommandId, LocalizedText Title, LocalizedText Message, NotificationImportance Importance = NotificationImportance.DEFAULT,
     string? SubjectHeroId = null) : ServerCommand(CommandId);

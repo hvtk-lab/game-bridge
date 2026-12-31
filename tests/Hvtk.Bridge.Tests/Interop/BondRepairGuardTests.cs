@@ -60,6 +60,71 @@ public sealed class BondRepairGuardTests
     }
 
     [Fact]
+    public void T15_ReverseChildLinksAndIncompleteRosterPreventRemoval()
+    {
+        var roster = new List<(string Id, string? Father, string? Mother)> { ("a", null, null), ("b", null, null) };
+        var empty = new HashSet<string>();
+        Assert.False(BondRepairVerifier.SharedChild(Pair, empty, empty, roster));
+        Assert.Null(BondRepairVerifier.SharedChild(Pair, new HashSet<string> { "missing" }, empty, roster));
+        roster.Add(("off-roster", "a", "b"));
+        Assert.True(BondRepairVerifier.SharedChild(Pair, empty, empty, roster));
+        roster[2] = ("off-roster", "a", "third");
+        Assert.Null(BondRepairVerifier.SharedChild(Pair, empty, empty, roster));
+        Assert.False(BondRepairVerifier.SharedChild(Pair, new HashSet<string> { "off-roster" }, empty, roster));
+    }
+
+    [Fact]
+    public void T10_ConcurrentRomanceOnlyPermitsIsolatedOathRemoval()
+    {
+        var both = new[] { BondType.LOVER, BondType.SWORN_BOND };
+        Assert.Null(BondRepairVerifier.CheckRoles(BondType.SWORN_BOND, both, false));
+        Assert.Equal(BondRepairStatus.SUPERSEDED, BondRepairVerifier.CheckRoles(BondType.SWORN_BOND, both, true));
+        Assert.Equal(BondRepairStatus.SUPERSEDED, BondRepairVerifier.CheckRoles(BondType.BELOVED, new[] { BondType.LOVER }, false));
+        Assert.Equal(BondRepairStatus.SKIPPED_PROTECTED, BondRepairVerifier.CheckRoles(BondType.LOVER, new[] { BondType.SPOUSE }, false));
+    }
+
+    [Fact]
+    public void T08_ExpiredCaptureCannotTouchANewerOath()
+    {
+        var command = new RevokeRelation("old", Pair, BondType.SWORN_BOND, RepairSnapshotId: "snapshot1");
+        Assert.Null(BondRepairVerifier.CheckCapture(command, "snapshot1"));
+        Assert.Equal(BondRepairStatus.SUPERSEDED, BondRepairVerifier.CheckCapture(command, "snapshot2")!.Status);
+        Assert.Equal(BondRepairStatus.SUPERSEDED, BondRepairVerifier.CheckCapture(command, null)!.Status);
+        Assert.Equal(BondRepairStatus.SUPERSEDED,
+            BondRepairVerifier.CheckCapture(command with { RepairSnapshotId = null }, null)!.Status);
+    }
+
+    [Fact]
+    public void T08_OnlyProvenPartialRemovalCanResumeLevelWrites()
+    {
+        var progress = new BondRepairVerifier.Progress();
+        var present = false;
+        var fail = true;
+        int first = 5, second = 5, writes = 0;
+        BondRepairStatus Apply() => BondRepairVerifier.Execute("old", Pair, "player", BondType.SWORN_BOND,
+            RelationLevel.BEST_FRIEND, RelationLevel.GOOD_FRIEND, MapCode,
+            new BondRepairVerifier.Operations(
+                () => false, () => false, () => present, () => present,
+                () => { present = false; return true; }, () => true,
+                code => { first = code; writes++; return true; },
+                code => { if (fail) return false; second = code; writes++; return true; },
+                () => first, () => second, () => true), progress).Status;
+        Assert.Equal(BondRepairStatus.SUPERSEDED, Apply());
+        Assert.Equal((5, 5, 0), (first, second, writes));
+        present = true;
+        Assert.Equal(BondRepairStatus.INCOMPLETE, Apply());
+        Assert.Equal((4, 5, 1), (first, second, writes));
+        fail = false;
+        Assert.Equal(BondRepairStatus.APPLIED, Apply());
+        Assert.Equal((4, 3, 2), (first, second, writes));
+        Assert.Equal(BondRepairStatus.ALREADY_APPLIED, Apply());
+        present = true;
+        Assert.Equal(BondRepairStatus.SUPERSEDED, Apply());
+        Assert.True(present);
+        Assert.Equal(2, writes);
+    }
+
+    [Fact]
     public void T07_ReportsIncompleteOnOneSidedFailureOrFailedReadback()
     {
         var bondA = true;

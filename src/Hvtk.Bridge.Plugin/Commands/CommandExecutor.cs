@@ -19,7 +19,7 @@ internal static class CommandExecutor
     public static void ApplyPending(WorldInterop game, PlayerHandle player, GameDate date,
         IReadOnlyList<ServerCommand> pending, Action<string, int> appliedCommand,
         Action<string> unavailableCommand, Action<string> warn,
-        Action<BondRepairResult, int>? appliedRepairCommand = null)
+        Action<BondRepairResult, int>? appliedRepairCommand = null, string? repairSnapshotId = null)
     {
         PruneRetryStates(pending);
         var now = Stopwatch.GetTimestamp();
@@ -46,7 +46,7 @@ internal static class CommandExecutor
                 }
                 if (command is RevokeRelation revoke)
                 {
-                    var result = game.RevokeBond(
+                    var result = BondRepairVerifier.CheckCapture(revoke, repairSnapshotId) ?? game.RevokeBond(
                         revoke.CommandId,
                         revoke.Pair.HeroA,
                         revoke.Pair.HeroB,
@@ -65,6 +65,8 @@ internal static class CommandExecutor
                     else if (result.Status == BondRepairStatus.INCOMPLETE)
                     {
                         ScheduleNextRetry(command.CommandId, now);
+                        // Report the partial result. The server keeps the command pending for the next poll.
+                        appliedRepairCommand?.Invoke(result, date.GameDay);
                         warn($"Bond repair {command.CommandId} incomplete ({result.Reason ?? "verify_failed"}); will retry safely.");
                     }
                     else

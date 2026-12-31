@@ -233,3 +233,15 @@ missing key, missing map or failed read. No mod write was verified.
 Compare both directions on the same game day before inferring that a
 missing level is intentional. The server histograms count only transmitted
 observations. Use bridge samples to investigate omitted player rows.
+
+## Issue 68 repair worksheet
+
+The reference control comes from the December 21 duplicate investigation above. The affected rows are synthetic verifier observations. No in-game conclusion follows from these rows.
+
+| Direction | Sworn dictionary | Level before | Expected after stale delivery |
+|---|---|---|---|
+| Liu Bei to Guan Yu and reverse, historical control | Present both ways | Absent both ways | Unchanged |
+| A to B, expired oath | Absent | 5 | 5, no removal or level write |
+| B to A, expired oath | Absent | 5 | 5, no removal or level write |
+
+The pre-fix test observed 4 and 3. For live Guandu QA record the actual control and affected IDs, build, save, dictionary, list, stage, levels (absent versus zero), both Profile and Connection rows, parent links and unrelated player relations before and after reload and rewind. All live fields remain unknown. Do not exercise separation on a marriage.

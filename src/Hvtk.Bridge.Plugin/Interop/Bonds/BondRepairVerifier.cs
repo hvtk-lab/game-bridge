@@ -9,6 +9,51 @@ namespace Hvtk.Bridge.Game.Interop.Bonds;
 /// </summary>
 internal static class BondRepairVerifier
 {
+    internal static BondRepairResult? CheckCapture(RevokeRelation command, string? current) =>
+        !string.IsNullOrWhiteSpace(current) && current == command.RepairSnapshotId
+            ? null
+            : new BondRepairResult(command.CommandId, command.Pair, BondRepairStatus.SUPERSEDED, Reason: "obsolete_capture");
+
+    internal static BondRepairStatus? CheckRoles(
+        BondType requested, IReadOnlyCollection<BondType> current, bool writesLevels)
+    {
+        if (current.Contains(BondType.SPOUSE))
+            return BondRepairStatus.SKIPPED_PROTECTED;
+        // A newer romance must never inherit an obsolete command's friendship levels.
+        if (current.Any(role => role != requested) && (writesLevels || requested != BondType.SWORN_BOND))
+            return BondRepairStatus.SUPERSEDED;
+        return null;
+    }
+
+    internal static bool? SharedChild(
+        HeroPair pair, ISet<string> first, ISet<string> second,
+        IEnumerable<(string Id, string? Father, string? Mother)> roster)
+    {
+        if (first.Overlaps(second)) return true;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (id, father, mother) in roster)
+        {
+            if (!seen.Add(id)) return null;
+            var viaA = father == pair.HeroA || mother == pair.HeroA;
+            var viaB = father == pair.HeroB || mother == pair.HeroB;
+            if ((viaA || first.Contains(id)) && (viaB || second.Contains(id))) return true;
+            if (viaA != first.Contains(id) || viaB != second.Contains(id)) return null;
+        }
+        if (!seen.Contains(pair.HeroA) || !seen.Contains(pair.HeroB) ||
+            !first.IsSubsetOf(seen) || !second.IsSubsetOf(seen)) return null;
+        return false;
+    }
+
+    // Scoped to a single command and world. Only a witnessed removal can authorize a later level retry.
+    internal sealed class Progress
+    {
+        public bool ClearedA;
+        public bool ClearedB;
+        public bool LevelsPending;
+        public int? PriorA;
+        public int? PriorB;
+    }
+
     internal sealed record Operations(
         Func<bool?> IsActiveSpouse,
         Func<bool?> IsProtectedChildState,
@@ -30,13 +75,16 @@ internal static class BondRepairVerifier
         RelationLevel? restoredLevelAToB,
         RelationLevel? restoredLevelBToA,
         Func<RelationLevel, int?> mapLevelCode,
-        Operations ops)
+        Operations ops,
+        Progress? progress = null)
     {
+        progress ??= new Progress();
+        if (string.IsNullOrWhiteSpace(playerId))
+            return Result(BondRepairStatus.INCOMPLETE, "player_unavailable");
         if (relation == BondType.SPOUSE)
             return Result(BondRepairStatus.SKIPPED_PROTECTED, "spouse_disallowed");
-        if (!string.IsNullOrWhiteSpace(playerId) &&
-            (string.Equals(pair.HeroA, playerId, StringComparison.Ordinal) ||
-             string.Equals(pair.HeroB, playerId, StringComparison.Ordinal)))
+        if (string.Equals(pair.HeroA, playerId, StringComparison.Ordinal) ||
+            string.Equals(pair.HeroB, playerId, StringComparison.Ordinal))
             return Result(BondRepairStatus.SKIPPED_PROTECTED, "player_exempt");
 
         var spouse = ops.IsActiveSpouse();
@@ -74,18 +122,35 @@ internal static class BondRepairVerifier
                 return Result(BondRepairStatus.INCOMPLETE, "unsupported_level_b");
         }
 
+        if ((hadA == true && progress.ClearedA) || (hadB == true && progress.ClearedB))
+            return Result(BondRepairStatus.SUPERSEDED, "bond_reappeared");
+
         var alreadyAbsent = hadA == false && hadB == false;
+        var priorA = expectedCodeA.HasValue ? ops.ReadLevelFirstToSecond() : null;
+        var priorB = expectedCodeB.HasValue ? ops.ReadLevelSecondToFirst() : null;
+        if (alreadyAbsent && (priorA != expectedCodeA || priorB != expectedCodeB))
+        {
+            if (!progress.LevelsPending ||
+                (priorA != expectedCodeA && priorA != progress.PriorA) ||
+                (priorB != expectedCodeB && priorB != progress.PriorB))
+                return Result(BondRepairStatus.SUPERSEDED, "levels_changed");
+        }
         if (!alreadyAbsent)
         {
             if (hadA == true && !ops.RemoveFirstToSecond())
                 return Result(BondRepairStatus.INCOMPLETE, "remove_failed_a_to_b");
+            progress.ClearedA = true;
             if (hadB == true && !ops.RemoveSecondToFirst())
                 return Result(BondRepairStatus.INCOMPLETE, "remove_failed_b_to_a");
 
+            progress.ClearedB = true;
             var afterA = ops.HasBondFirstToSecond();
             var afterB = ops.HasBondSecondToFirst();
             if (afterA != false || afterB != false)
                 return Result(BondRepairStatus.INCOMPLETE, "bond_still_present_after_remove");
+            progress.PriorA = priorA;
+            progress.PriorB = priorB;
+            progress.LevelsPending = true;
         }
 
         var wroteAnyLevel = false;
@@ -117,6 +182,7 @@ internal static class BondRepairVerifier
         if (!ops.ProtectedRolesIntact())
             return Result(BondRepairStatus.INCOMPLETE, "protected_role_check_failed");
 
+        progress.LevelsPending = false;
         return Result(
             alreadyAbsent && !wroteAnyLevel ? BondRepairStatus.ALREADY_APPLIED : BondRepairStatus.APPLIED,
             reason: null);

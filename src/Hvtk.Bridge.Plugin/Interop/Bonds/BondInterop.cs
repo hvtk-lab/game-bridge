@@ -23,6 +23,7 @@ internal sealed class BondInterop
     private static readonly Type[] StatePropertyTypes = { typeof(NativeList), typeof(NativeDict) };
 
     private readonly GameMetadata metadata;
+    private readonly Dictionary<string, BondRepairVerifier.Progress> repairProgress = new(StringComparer.Ordinal);
     private readonly SocialDiagnostics diagnostics = new();
 
     private Binding? sworn;
@@ -37,7 +38,11 @@ internal sealed class BondInterop
 
     public BondInterop(GameMetadata metadata) => this.metadata = metadata;
 
-    public void BeginCapture(int gameDay) => diagnostics.Begin(gameDay);
+    public void BeginCapture(int gameDay)
+    {
+        repairProgress.Clear();
+        diagnostics.Begin(gameDay);
+    }
     public void EndCapture() => diagnostics.End();
 
     [System.Diagnostics.Conditional("HVTK_ROSTER_TRACE")]
@@ -46,6 +51,7 @@ internal sealed class BondInterop
 
     public void Discover(IReadOnlyList<string> heroIds, Action<string>? log = null)
     {
+        repairProgress.Clear();
         diagnostics.Reset(log);
         sworn = Find(SpecialRelationType.SWORN_BOND, heroIds, null, log, out var swornHealth);
         SwornHealth = swornHealth;
@@ -816,6 +822,15 @@ internal sealed class BondInterop
         if (first?.State() == null || second?.State() == null)
             return new BondRepairResult(commandId, pair, BondRepairStatus.INCOMPLETE, Reason: "hero_unavailable");
 
+        var rolesA = CaptureMutableBonds(first, pair.HeroA, playerId ?? "");
+        var rolesB = CaptureMutableBonds(second, pair.HeroB, playerId ?? "");
+        if (rolesA == null || rolesB == null)
+            return new BondRepairResult(commandId, pair, BondRepairStatus.INCOMPLETE, Reason: "role_check_unavailable");
+        var current = (rolesA.GetValueOrDefault(pair.HeroB) ?? Array.Empty<BondType>())
+            .Union(rolesB.GetValueOrDefault(pair.HeroA) ?? Array.Empty<BondType>()).ToArray();
+        if (BondRepairVerifier.CheckRoles(relation, current, restoredLevelAToB != null || restoredLevelBToA != null) is { } stop)
+            return new BondRepairResult(commandId, pair, stop, Reason: "protected_or_changed_role");
+
         bool? HasBond(HeroRecord owner, string partnerId)
         {
             try
@@ -890,6 +905,8 @@ internal sealed class BondInterop
         {
             try
             {
+                if (first.State()?.SpouseList() == null || second.State()?.SpouseList() == null)
+                    return null;
                 return AreSpouses(first, second) ||
                     first.State()?.SpouseList()?.Contains(pair.HeroB) == true ||
                     second.State()?.SpouseList()?.Contains(pair.HeroA) == true;
@@ -915,14 +932,22 @@ internal sealed class BondInterop
                         return null;
                     setA.Add(id);
                 }
+                var setB = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var id in cB)
                 {
                     if (string.IsNullOrWhiteSpace(id) || id.Trim() != id)
                         return null;
                     if (setA.Contains(id))
                         return true;
+                    setB.Add(id);
                 }
-                return false;
+                // Include deceased, generated and off-roster records, not just visible heroes.
+                var roster = WorldInterop.RosterIds().Select(id =>
+                {
+                    var child = WorldInterop.FindHero(id) ?? throw new InvalidOperationException("Incomplete roster");
+                    return (id, child.FatherId(), child.MotherId());
+                });
+                return BondRepairVerifier.SharedChild(pair, setA, setB, roster);
             }
             catch (Exception)
             {
@@ -951,7 +976,10 @@ internal sealed class BondInterop
                         sorted.Add(list[i]);
                 return string.Join(",", sorted);
             }
-            return $"{owner.FatherId() ?? "<null>"}|{owner.MotherId() ?? "<null>"}|{JoinSet(owner.ChildIds())}|{JoinSet(owner.SiblingIds())}|{JoinSpouses(owner)}";
+            var protectedRomance = relation == BondType.SWORN_BOND
+                ? owner.State()?.SpouseBonds()?.ContainsKey(owner.NativeId() == pair.HeroA ? pair.HeroB : pair.HeroA)
+                : null;
+            return $"{protectedRomance}|{owner.FatherId() ?? "<null>"}|{owner.MotherId() ?? "<null>"}|{JoinSet(owner.ChildIds())}|{JoinSet(owner.SiblingIds())}|{JoinSpouses(owner)}";
         }
 
         string? beforeProtectedA = null;
@@ -979,6 +1007,8 @@ internal sealed class BondInterop
             }
         }
 
+        if (!repairProgress.TryGetValue(commandId, out var progress))
+            repairProgress[commandId] = progress = new BondRepairVerifier.Progress();
         var result = BondRepairVerifier.Execute(
             commandId: commandId,
             pair: pair,
@@ -998,7 +1028,8 @@ internal sealed class BondInterop
                 WriteLevelSecondToFirst: code => WriteLevel(second, pair.HeroA, code),
                 ReadLevelFirstToSecond: () => ReadLevel(first, pair.HeroB),
                 ReadLevelSecondToFirst: () => ReadLevel(second, pair.HeroA),
-                ProtectedRolesIntact: CheckProtectedRolesIntact));
+                ProtectedRolesIntact: CheckProtectedRolesIntact),
+            progress: progress);
         log?.Invoke($"BondInterop.RevokeWithVerification {commandId} {pair.HeroA}<->{pair.HeroB} ({relation}): status={result.Status}, reason={result.Reason ?? "ok"}.");
         return result;
     }

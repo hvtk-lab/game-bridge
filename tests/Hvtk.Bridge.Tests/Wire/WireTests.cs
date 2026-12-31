@@ -471,6 +471,8 @@ public sealed class WireTests
             {
                 var extended = Assert.IsType<RevokeRelation>(c);
                 Assert.Equal(BondType.BELOVED, extended.Relation);
+                Assert.Equal("capture-42", tick.RepairSnapshotId);
+                Assert.Equal(tick.RepairSnapshotId, extended.RepairSnapshotId);
                 Assert.Equal(RelationLevel.BEST_FRIEND, extended.RestoredLevelAToB);
                 Assert.Equal(RelationLevel.GOOD_FRIEND, extended.RestoredLevelBToA);
             });
