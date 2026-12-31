@@ -71,6 +71,21 @@ internal static class NativeRelationCodes
             _ => MapLevel(code),
         };
 
+    /// <summary>Maps positive friendship restoration levels to native `RelationLevels` codes (1–4).</summary>
+    public static bool TryToFriendshipCode(RelationLevel level, out int code)
+    {
+        var mapped = level switch
+        {
+            RelationLevel.ACQUAINTED => 1,
+            RelationLevel.FRIEND => 2,
+            RelationLevel.GOOD_FRIEND => 3,
+            RelationLevel.BEST_FRIEND => 4,
+            _ => (int?)null,
+        };
+        code = mapped ?? 0;
+        return mapped != null;
+    }
+
     /// <summary>Wraps a raw stage code as a known stage or a preserved unknown code.</summary>
     public static NativeRelationStage MapStage(int code) =>
         code >= 0 && code < StagesByCode.Length

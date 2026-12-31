@@ -763,13 +763,101 @@ internal sealed class BondInterop
     // partner twice, once per bond). Removal is best-effort per direction.
     public void ClearSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
     {
+        var firstId = first.NativeId();
+        var secondId = second.NativeId();
         var removed = false;
-        try { removed |= first.State()?.SwornBonds()?.Remove(second.NativeId()) == true; }
+        try { removed |= first.State()?.SwornBonds()?.Remove(secondId) == true; }
         catch (Exception) { }
-        try { removed |= second.State()?.SwornBonds()?.Remove(first.NativeId()) == true; }
+        try { removed |= second.State()?.SwornBonds()?.Remove(firstId) == true; }
+        catch (Exception) { }
+        try { removed |= RemoveHero(sworn?.Hero?.GetValue(first) as NativeBondList, secondId); }
+        catch (Exception) { }
+        try { removed |= RemoveHero(sworn?.Hero?.GetValue(second) as NativeBondList, firstId); }
         catch (Exception) { }
         if (removed)
-            log?.Invoke($"BondInterop.ClearSworn {first.NativeId()}<->{second.NativeId()}: removed stale sworn entries.");
+            log?.Invoke($"BondInterop.ClearSworn {firstId}<->{secondId}: removed stale sworn entries.");
+    }
+
+    // Revokes an invalid non-spouse romantic bond (BELOVED / LOVER) while strictly preserving
+    // any confirmed SPOUSE entry (SpouseList / AreSpouses).
+    public void ClearNonSpouseRomance(HeroRecord first, HeroRecord second, Action<string>? log = null)
+    {
+        var firstId = first.NativeId();
+        var secondId = second.NativeId();
+        if (AreSpouses(first, second) ||
+            first.State()?.SpouseList()?.Contains(secondId) == true ||
+            second.State()?.SpouseList()?.Contains(firstId) == true)
+        {
+            log?.Invoke($"BondInterop.ClearNonSpouseRomance skipped {firstId}<->{secondId}: active spouse preserved.");
+            return;
+        }
+        var removed = false;
+        try { removed |= first.State()?.SpouseBonds()?.Remove(secondId) == true; }
+        catch (Exception) { }
+        try { removed |= second.State()?.SpouseBonds()?.Remove(firstId) == true; }
+        catch (Exception) { }
+        try { removed |= RemoveHero(spouses?.Hero?.GetValue(first) as NativeBondList, secondId); }
+        catch (Exception) { }
+        try { removed |= RemoveHero(spouses?.Hero?.GetValue(second) as NativeBondList, firstId); }
+        catch (Exception) { }
+        if (removed)
+            log?.Invoke($"BondInterop.ClearNonSpouseRomance {firstId}<->{secondId}: removed invalid romantic entries.");
+    }
+
+    // Restores positive directional friendship tiers in CDGIJNJECOF after revoking an extended/curated
+    // kinship bond so the pair displays Friend/Good Friend/Best Friend instead of unacquainted.
+    public void SetRelationLevels(
+        HeroRecord first,
+        HeroRecord second,
+        RelationLevel? levelFirstToSecond,
+        RelationLevel? levelSecondToFirst,
+        Action<string>? log = null)
+    {
+        var firstId = first.NativeId();
+        var secondId = second.NativeId();
+        var updated = false;
+        if (levelFirstToSecond is { } a && NativeRelationCodes.TryToFriendshipCode(a, out var codeA))
+        {
+            try
+            {
+                if (first.State()?.RelationLevels() is { } dictA)
+                {
+                    dictA[secondId] = codeA;
+                    updated = true;
+                }
+            }
+            catch (Exception) { }
+        }
+        if (levelSecondToFirst is { } b && NativeRelationCodes.TryToFriendshipCode(b, out var codeB))
+        {
+            try
+            {
+                if (second.State()?.RelationLevels() is { } dictB)
+                {
+                    dictB[firstId] = codeB;
+                    updated = true;
+                }
+            }
+            catch (Exception) { }
+        }
+        if (updated)
+            log?.Invoke($"BondInterop.SetRelationLevels {firstId}<->{secondId}: restored {levelFirstToSecond}/{levelSecondToFirst}.");
+    }
+
+    private static bool RemoveHero(NativeBondList? list, string id)
+    {
+        if (list == null)
+            return false;
+        var removed = false;
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            if (list[i]?.PartnerId() == id)
+            {
+                list.RemoveAt(i);
+                removed = true;
+            }
+        }
+        return removed;
     }
 
     // Remove duplicate friendship-tier rows (CDGIJNJECOF) when an NPC<->NPC

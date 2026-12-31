@@ -47,6 +47,7 @@ internal static class CommandExecutor
                 {
                     AdjustRelationMetrics adjust => ApplyMetrics(game, adjust, player.Id),
                     SetRelation relation => ApplyRelation(game, relation, warn),
+                    RevokeRelation revoke => ApplyRevocation(game, player.Id, revoke, warn),
                     ShowNotification notice => NotificationRenderer.Notify(notice),
                     _ => false,
                 };
@@ -113,4 +114,20 @@ internal static class CommandExecutor
 
     private static bool ApplyRelation(WorldInterop game, SetRelation command, Action<string> warn) =>
         game.ApplyBond(command.CommandId, command.Pair.HeroA, command.Pair.HeroB, command.Relation, warn);
+
+    private static bool ApplyRevocation(WorldInterop game, string player, RevokeRelation command, Action<string> warn)
+    {
+        if (command.Relation == BondType.SPOUSE)
+            throw new InvalidOperationException("RevokeRelation cannot revoke SPOUSE bonds (D3 = A).");
+        if (command.Pair.HeroA == player || command.Pair.HeroB == player)
+            throw new InvalidOperationException("RevokeRelation cannot revoke player-involved bonds.");
+        return game.RevokeBond(
+            command.CommandId,
+            command.Pair.HeroA,
+            command.Pair.HeroB,
+            command.Relation,
+            command.RestoredLevelAToB,
+            command.RestoredLevelBToA,
+            warn);
+    }
 }
