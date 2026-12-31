@@ -18,7 +18,8 @@ internal static class CommandExecutor
 
     public static void ApplyPending(WorldInterop game, PlayerHandle player, GameDate date,
         IReadOnlyList<ServerCommand> pending, Action<string, int> appliedCommand,
-        Action<string> unavailableCommand, Action<string> warn)
+        Action<string> unavailableCommand, Action<string> warn,
+        Action<BondRepairResult, int>? appliedRepairCommand = null, string? repairSnapshotId = null)
     {
         PruneRetryStates(pending);
         var now = Stopwatch.GetTimestamp();
@@ -41,6 +42,44 @@ internal static class CommandExecutor
                     RetryStates.Remove(command.CommandId);
                     unavailableCommand(command.CommandId);
                     warn($"Social Bridge received an unsupported command: {unknown.Type}");
+                    continue;
+                }
+                if (command is RevokeRelation revoke)
+                {
+                    var result = BondRepairVerifier.CheckCapture(revoke, repairSnapshotId) ?? game.RevokeBond(
+                        revoke.CommandId,
+                        revoke.Pair.HeroA,
+                        revoke.Pair.HeroB,
+                        revoke.Relation,
+                        revoke.RestoredLevelAToB,
+                        revoke.RestoredLevelBToA,
+                        warn);
+                    if (result.Status is BondRepairStatus.APPLIED or BondRepairStatus.ALREADY_APPLIED)
+                    {
+                        RetryStates.Remove(command.CommandId);
+                        if (appliedRepairCommand != null)
+                            appliedRepairCommand(result, date.GameDay);
+                        else
+                            appliedCommand(command.CommandId, date.GameDay);
+                    }
+                    else if (result.Status == BondRepairStatus.INCOMPLETE)
+                    {
+                        ScheduleNextRetry(command.CommandId, now);
+                        // Report the partial result. The server keeps the command pending for the next poll.
+                        appliedRepairCommand?.Invoke(result, date.GameDay);
+                        warn($"Bond repair {command.CommandId} incomplete ({result.Reason ?? "verify_failed"}); will retry safely.");
+                    }
+                    else
+                    {
+                        RetryStates.Remove(command.CommandId);
+                        if (appliedRepairCommand != null)
+                            appliedRepairCommand(result, date.GameDay);
+                        else
+                            unavailableCommand(command.CommandId);
+                        warn($"Bond repair {command.CommandId} stopped ({result.Status}: {result.Reason ?? "protected"}).");
+                    }
+                    if (--remaining == 0)
+                        break;
                     continue;
                 }
                 var applied = command switch

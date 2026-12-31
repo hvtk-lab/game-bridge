@@ -194,7 +194,8 @@ internal sealed class WorldLifecycleCoordinator
             CollectSnapshot(date, player);
             if (WorldInterop.CanShowSocialUi())
                 CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
-                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning);
+                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning,
+                    session.AppliedRepairCommand, session.RepairSnapshotId);
 #if HVTK_DEVTOOLS
             DrainDevToolsQueue();
 #endif
@@ -263,8 +264,25 @@ internal sealed class WorldLifecycleCoordinator
         {
             log.LogWarning($"Player household roster unavailable: {ex.GetType().Name}: {ex.Message}");
         }
+        NativeScenarioProfileSnapshot? scenarioProfile = null;
+        try
+        {
+            scenarioProfile = ScenarioProfileCapture.Capture(
+                loadingMetadata.IsCompletedSuccessfully ? loadingMetadata.Result : null,
+                id =>
+                {
+                    var hero = WorldInterop.FindHero(id);
+                    return hero == null
+                        ? null
+                        : FamilyReader.Read(id, hero.FatherId, hero.MotherId, hero.ChildIds, hero.SiblingIds);
+                });
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning($"Scenario profile proof unavailable: {ex.GetType().Name}: {ex.Message}");
+        }
         if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(
-            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold)))
+            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold, scenarioProfile, session.RepairSnapshotId)))
         {
             sentDate = date;
             socialSession!.Roster = capture.SocialRoster.AsReadOnly();
@@ -291,6 +309,7 @@ internal sealed class WorldLifecycleCoordinator
         session = null;
         observedDate = null;
         sentDate = null;
+        game?.ResetRepairProgress();
         capture = null;
         battles.Clear();
     }

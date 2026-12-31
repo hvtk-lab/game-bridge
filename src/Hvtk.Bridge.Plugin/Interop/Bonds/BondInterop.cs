@@ -23,6 +23,7 @@ internal sealed class BondInterop
     private static readonly Type[] StatePropertyTypes = { typeof(NativeList), typeof(NativeDict) };
 
     private readonly GameMetadata metadata;
+    private readonly Dictionary<string, BondRepairVerifier.Progress> repairProgress = new(StringComparer.Ordinal);
     private readonly SocialDiagnostics diagnostics = new();
 
     private Binding? sworn;
@@ -37,6 +38,8 @@ internal sealed class BondInterop
 
     public BondInterop(GameMetadata metadata) => this.metadata = metadata;
 
+    public void ResetRepairProgress() => repairProgress.Clear();
+
     public void BeginCapture(int gameDay) => diagnostics.Begin(gameDay);
     public void EndCapture() => diagnostics.End();
 
@@ -46,6 +49,7 @@ internal sealed class BondInterop
 
     public void Discover(IReadOnlyList<string> heroIds, Action<string>? log = null)
     {
+        ResetRepairProgress();
         diagnostics.Reset(log);
         sworn = Find(SpecialRelationType.SWORN_BOND, heroIds, null, log, out var swornHealth);
         SwornHealth = swornHealth;
@@ -473,12 +477,13 @@ internal sealed class BondInterop
         var liveFamily = FamilyReader.Read(ownerId, hero.FatherId, hero.MotherId, hero.ChildIds, hero.SiblingIds);
         var scenarioFamily = baseline?.ScenarioFamily;
         var specialRelations = CaptureSpecialRelations(hero, baseline, ownerId, playerId);
+        var mutableBonds = CaptureMutableBonds(hero, ownerId, playerId);
         diagnostics.ObserveStorage(hero, ownerId, specialRelations);
         diagnostics.ObserveProfile(hero, ownerId, playerId, traits);
         var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId, specialRelations);
 
         if (playerRelationship == null && outgoingLevels == null && specialRelations == null &&
-            scenarioFamily == null && liveFamily == null)
+            scenarioFamily == null && liveFamily == null && mutableBonds == null)
             return null;
 
         return new NativeSocialSnapshot(
@@ -486,7 +491,46 @@ internal sealed class BondInterop
             OutgoingLevels: outgoingLevels,
             SpecialRelations: specialRelations,
             ScenarioFamily: scenarioFamily,
-            LiveFamily: liveFamily);
+            LiveFamily: liveFamily,
+            MutableBonds: mutableBonds);
+    }
+
+    // Independent mutable-bond observations so blood roles in specialRelations never hide
+    // a concurrent SWORN_BOND, BELOVED, LOVER, or SPOUSE bond (#68, R4).
+    private IReadOnlyDictionary<string, IReadOnlyList<BondType>>? CaptureMutableBonds(
+        HeroRecord hero,
+        string ownerId,
+        string playerId)
+    {
+        var swornIds = CaptureDictIds(() => hero.State()?.SwornBonds());
+        var romanticIds = CaptureDictIds(() => hero.State()?.SpouseBonds());
+        var spouseIds = CaptureSpouseIds(hero);
+        if (swornIds == null || romanticIds == null || spouseIds == null)
+            return null;
+        var belovedIds = CaptureBelovedPartners(hero, ownerId, playerId, romanticIds, spouseIds);
+
+        var partners = new SortedSet<string>(StringComparer.Ordinal);
+        partners.UnionWith(swornIds);
+        partners.UnionWith(romanticIds);
+        partners.UnionWith(spouseIds);
+        partners.Remove(ownerId);
+
+        var result = new SortedDictionary<string, IReadOnlyList<BondType>>(StringComparer.Ordinal);
+        foreach (var partner in partners)
+        {
+            if (string.IsNullOrWhiteSpace(partner))
+                continue;
+            var held = new List<BondType>(2);
+            if (swornIds.Contains(partner))
+                held.Add(BondType.SWORN_BOND);
+            if (spouseIds.Contains(partner))
+                held.Add(BondType.SPOUSE);
+            else if (romanticIds.Contains(partner))
+                held.Add(belovedIds?.Contains(partner) == true ? BondType.BELOVED : BondType.LOVER);
+            if (held.Count > 0)
+                result[partner] = held.ToArray();
+        }
+        return result;
     }
 
     // Family, sworn, romance and spouse sources collapse to one role per
@@ -758,18 +802,336 @@ internal sealed class BondInterop
         return true;
     }
 
+    public BondRepairResult RevokeWithVerification(
+        string commandId,
+        string firstId,
+        string secondId,
+        string? playerId,
+        BondType relation,
+        RelationLevel? restoredLevelAToB,
+        RelationLevel? restoredLevelBToA,
+        Action<string>? log = null)
+    {
+        var pair = string.CompareOrdinal(firstId, secondId) <= 0
+            ? new HeroPair(firstId, secondId)
+            : new HeroPair(secondId, firstId);
+        var first = WorldInterop.FindHero(pair.HeroA);
+        var second = WorldInterop.FindHero(pair.HeroB);
+        if (first?.State() == null || second?.State() == null)
+            return new BondRepairResult(commandId, pair, BondRepairStatus.INCOMPLETE, Reason: "hero_unavailable");
+
+        var rolesA = CaptureMutableBonds(first, pair.HeroA, playerId ?? "");
+        var rolesB = CaptureMutableBonds(second, pair.HeroB, playerId ?? "");
+        if (rolesA == null || rolesB == null)
+            return new BondRepairResult(commandId, pair, BondRepairStatus.INCOMPLETE, Reason: "role_check_unavailable");
+        var current = (rolesA.GetValueOrDefault(pair.HeroB) ?? Array.Empty<BondType>())
+            .Union(rolesB.GetValueOrDefault(pair.HeroA) ?? Array.Empty<BondType>()).ToArray();
+        if (BondRepairVerifier.CheckRoles(relation, current, restoredLevelAToB != null || restoredLevelBToA != null) is { } stop)
+            return new BondRepairResult(commandId, pair, stop, Reason: "protected_or_changed_role");
+
+        bool? HasBond(HeroRecord owner, string partnerId)
+        {
+            try
+            {
+                if (relation == BondType.SWORN_BOND)
+                {
+                    var dict = owner.State()?.SwornBonds();
+                    var list = sworn?.Hero?.GetValue(owner) as NativeBondList;
+                    if (dict == null) return null;
+                    return dict.ContainsKey(partnerId) || (list != null && Contains(list, partnerId));
+                }
+                else
+                {
+                    var dict = owner.State()?.SpouseBonds();
+                    var list = spouses?.Hero?.GetValue(owner) as NativeBondList;
+                    if (dict == null) return null;
+                    return dict.ContainsKey(partnerId) || (list != null && Contains(list, partnerId));
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        bool RemoveBond(HeroRecord owner, string partnerId)
+        {
+            try
+            {
+                if (relation == BondType.SWORN_BOND)
+                {
+                    owner.State()?.SwornBonds()?.Remove(partnerId);
+                    RemoveHero(sworn?.Hero?.GetValue(owner) as NativeBondList, partnerId);
+                }
+                else
+                {
+                    owner.State()?.SpouseBonds()?.Remove(partnerId);
+                    RemoveHero(spouses?.Hero?.GetValue(owner) as NativeBondList, partnerId);
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                log?.Invoke($"BondInterop.RevokeWithVerification remove failed {owner.NativeId()}->{partnerId}: {ex.Message}");
+                return false;
+            }
+        }
+
+        bool WriteLevel(HeroRecord owner, string partnerId, int code)
+        {
+            try
+            {
+                if (owner.State()?.RelationLevels() is not { } dict)
+                    return false;
+                dict[partnerId] = code;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                log?.Invoke($"BondInterop.RevokeWithVerification level write failed {owner.NativeId()}->{partnerId}: {ex.Message}");
+                return false;
+            }
+        }
+
+        int? ReadLevel(HeroRecord owner, string partnerId)
+        {
+            try { return owner.State()?.RelationLevels()?.TryGetValue(partnerId, out var code) == true ? code : null; }
+            catch (Exception) { return null; }
+        }
+
+        bool? IsSpouseBoth()
+        {
+            try
+            {
+                if (first.State()?.SpouseList() == null || second.State()?.SpouseList() == null)
+                    return null;
+                return AreSpouses(first, second) ||
+                    first.State()?.SpouseList()?.Contains(pair.HeroB) == true ||
+                    second.State()?.SpouseList()?.Contains(pair.HeroA) == true;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        bool? HasSharedChild()
+        {
+            try
+            {
+                var cA = first.ChildIds();
+                var cB = second.ChildIds();
+                if (cA == null || cB == null)
+                    return null;
+                var setA = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var id in cA)
+                {
+                    if (string.IsNullOrWhiteSpace(id) || id.Trim() != id)
+                        return null;
+                    setA.Add(id);
+                }
+                var setB = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var id in cB)
+                {
+                    if (string.IsNullOrWhiteSpace(id) || id.Trim() != id)
+                        return null;
+                    if (setA.Contains(id))
+                        return true;
+                    setB.Add(id);
+                }
+                // Include deceased, generated and off-roster records, not just visible heroes.
+                var roster = WorldInterop.RosterIds().Select(id =>
+                {
+                    var child = WorldInterop.FindHero(id) ?? throw new InvalidOperationException("Incomplete roster");
+                    return (id, child.FatherId(), child.MotherId());
+                });
+                return BondRepairVerifier.SharedChild(pair, setA, setB, roster);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        string SnapshotProtectedRoles(HeroRecord owner)
+        {
+            static string JoinSet(IEnumerable<string>? values)
+            {
+                if (values == null) return "<null>";
+                var sorted = new SortedSet<string>(StringComparer.Ordinal);
+                foreach (var v in values)
+                    if (!string.IsNullOrWhiteSpace(v))
+                        sorted.Add(v);
+                return string.Join(",", sorted);
+            }
+            static string JoinSpouses(HeroRecord h)
+            {
+                var list = h.State()?.SpouseList();
+                if (list == null) return "<null>";
+                var sorted = new SortedSet<string>(StringComparer.Ordinal);
+                for (var i = 0; i < list.Count; i++)
+                    if (!string.IsNullOrWhiteSpace(list[i]))
+                        sorted.Add(list[i]);
+                return string.Join(",", sorted);
+            }
+            var protectedRomance = relation == BondType.SWORN_BOND
+                ? owner.State()?.SpouseBonds()?.ContainsKey(owner.NativeId() == pair.HeroA ? pair.HeroB : pair.HeroA)
+                : null;
+            return $"{protectedRomance}|{owner.FatherId() ?? "<null>"}|{owner.MotherId() ?? "<null>"}|{JoinSet(owner.ChildIds())}|{JoinSet(owner.SiblingIds())}|{JoinSpouses(owner)}";
+        }
+
+        string? beforeProtectedA = null;
+        string? beforeProtectedB = null;
+        try
+        {
+            beforeProtectedA = SnapshotProtectedRoles(first);
+            beforeProtectedB = SnapshotProtectedRoles(second);
+        }
+        catch (Exception)
+        {
+            return new BondRepairResult(commandId, pair, BondRepairStatus.INCOMPLETE, Reason: "protected_role_snapshot_failed");
+        }
+
+        bool CheckProtectedRolesIntact()
+        {
+            try
+            {
+                return beforeProtectedA == SnapshotProtectedRoles(first) &&
+                    beforeProtectedB == SnapshotProtectedRoles(second);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        if (!repairProgress.TryGetValue(commandId, out var progress))
+            repairProgress[commandId] = progress = new BondRepairVerifier.Progress();
+        var result = BondRepairVerifier.Execute(
+            commandId: commandId,
+            pair: pair,
+            playerId: playerId,
+            relation: relation,
+            restoredLevelAToB: restoredLevelAToB,
+            restoredLevelBToA: restoredLevelBToA,
+            mapLevelCode: lvl => NativeRelationCodes.TryToFriendshipCode(lvl, out var code) ? code : null,
+            ops: new BondRepairVerifier.Operations(
+                IsActiveSpouse: IsSpouseBoth,
+                IsProtectedChildState: HasSharedChild,
+                HasBondFirstToSecond: () => HasBond(first, pair.HeroB),
+                HasBondSecondToFirst: () => HasBond(second, pair.HeroA),
+                RemoveFirstToSecond: () => RemoveBond(first, pair.HeroB),
+                RemoveSecondToFirst: () => RemoveBond(second, pair.HeroA),
+                WriteLevelFirstToSecond: code => WriteLevel(first, pair.HeroB, code),
+                WriteLevelSecondToFirst: code => WriteLevel(second, pair.HeroA, code),
+                ReadLevelFirstToSecond: () => ReadLevel(first, pair.HeroB),
+                ReadLevelSecondToFirst: () => ReadLevel(second, pair.HeroA),
+                ProtectedRolesIntact: CheckProtectedRolesIntact),
+            progress: progress);
+        log?.Invoke($"BondInterop.RevokeWithVerification {commandId} {pair.HeroA}<->{pair.HeroB} ({relation}): status={result.Status}, reason={result.Reason ?? "ok"}.");
+        return result;
+    }
+
     // Priority Spouse > Lover > Sworn: a stale sworn entry must not survive
     // a spouse/lover bond between the same pair (the panel then lists the
     // partner twice, once per bond). Removal is best-effort per direction.
     public void ClearSworn(HeroRecord first, HeroRecord second, Action<string>? log = null)
     {
+        var firstId = first.NativeId();
+        var secondId = second.NativeId();
         var removed = false;
-        try { removed |= first.State()?.SwornBonds()?.Remove(second.NativeId()) == true; }
+        try { removed |= first.State()?.SwornBonds()?.Remove(secondId) == true; }
         catch (Exception) { }
-        try { removed |= second.State()?.SwornBonds()?.Remove(first.NativeId()) == true; }
+        try { removed |= second.State()?.SwornBonds()?.Remove(firstId) == true; }
+        catch (Exception) { }
+        try { removed |= RemoveHero(sworn?.Hero?.GetValue(first) as NativeBondList, secondId); }
+        catch (Exception) { }
+        try { removed |= RemoveHero(sworn?.Hero?.GetValue(second) as NativeBondList, firstId); }
         catch (Exception) { }
         if (removed)
-            log?.Invoke($"BondInterop.ClearSworn {first.NativeId()}<->{second.NativeId()}: removed stale sworn entries.");
+            log?.Invoke($"BondInterop.ClearSworn {firstId}<->{secondId}: removed stale sworn entries.");
+    }
+
+    // Revokes an invalid non-spouse romantic bond (BELOVED / LOVER) while strictly preserving
+    // any confirmed SPOUSE entry (SpouseList / AreSpouses).
+    public void ClearNonSpouseRomance(HeroRecord first, HeroRecord second, Action<string>? log = null)
+    {
+        var firstId = first.NativeId();
+        var secondId = second.NativeId();
+        if (AreSpouses(first, second) ||
+            first.State()?.SpouseList()?.Contains(secondId) == true ||
+            second.State()?.SpouseList()?.Contains(firstId) == true)
+        {
+            log?.Invoke($"BondInterop.ClearNonSpouseRomance skipped {firstId}<->{secondId}: active spouse preserved.");
+            return;
+        }
+        var removed = false;
+        try { removed |= first.State()?.SpouseBonds()?.Remove(secondId) == true; }
+        catch (Exception) { }
+        try { removed |= second.State()?.SpouseBonds()?.Remove(firstId) == true; }
+        catch (Exception) { }
+        try { removed |= RemoveHero(spouses?.Hero?.GetValue(first) as NativeBondList, secondId); }
+        catch (Exception) { }
+        try { removed |= RemoveHero(spouses?.Hero?.GetValue(second) as NativeBondList, firstId); }
+        catch (Exception) { }
+        if (removed)
+            log?.Invoke($"BondInterop.ClearNonSpouseRomance {firstId}<->{secondId}: removed invalid romantic entries.");
+    }
+
+    // Restores positive directional friendship tiers in CDGIJNJECOF after revoking an extended/curated
+    // kinship bond so the pair displays Friend/Good Friend/Best Friend instead of unacquainted.
+    public void SetRelationLevels(
+        HeroRecord first,
+        HeroRecord second,
+        RelationLevel? levelFirstToSecond,
+        RelationLevel? levelSecondToFirst,
+        Action<string>? log = null)
+    {
+        var firstId = first.NativeId();
+        var secondId = second.NativeId();
+        var updated = false;
+        if (levelFirstToSecond is { } a && NativeRelationCodes.TryToFriendshipCode(a, out var codeA))
+        {
+            try
+            {
+                if (first.State()?.RelationLevels() is { } dictA)
+                {
+                    dictA[secondId] = codeA;
+                    updated = true;
+                }
+            }
+            catch (Exception) { }
+        }
+        if (levelSecondToFirst is { } b && NativeRelationCodes.TryToFriendshipCode(b, out var codeB))
+        {
+            try
+            {
+                if (second.State()?.RelationLevels() is { } dictB)
+                {
+                    dictB[firstId] = codeB;
+                    updated = true;
+                }
+            }
+            catch (Exception) { }
+        }
+        if (updated)
+            log?.Invoke($"BondInterop.SetRelationLevels {firstId}<->{secondId}: restored {levelFirstToSecond}/{levelSecondToFirst}.");
+    }
+
+    private static bool RemoveHero(NativeBondList? list, string id)
+    {
+        if (list == null)
+            return false;
+        var removed = false;
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            if (list[i]?.PartnerId() == id)
+            {
+                list.RemoveAt(i);
+                removed = true;
+            }
+        }
+        return removed;
     }
 
     // Remove duplicate friendship-tier rows (CDGIJNJECOF) when an NPC<->NPC

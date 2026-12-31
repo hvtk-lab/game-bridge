@@ -77,6 +77,8 @@ internal sealed class WorldInterop
         return ids;
     }
 
+    public void ResetRepairProgress() => bonds.ResetRepairProgress();
+
     public void BindBonds(IReadOnlyList<string> ids, Action<string>? log = null) => bonds.Discover(ids, log);
 
     public InteropHealthReport CheckHealth(PlayerHandle player, GameDate date, IReadOnlyList<string> ids, string? scenarioId)
@@ -277,6 +279,24 @@ internal sealed class WorldInterop
             throw new InvalidOperationException($"Persistent {relation} bindings could not be verified.");
         return true;
     }
+
+    public BondRepairResult RevokeBond(
+        string commandId,
+        string firstId,
+        string secondId,
+        BondType relation,
+        RelationLevel? restoredLevelAToB,
+        RelationLevel? restoredLevelBToA,
+        Action<string>? log = null) =>
+        bonds.RevokeWithVerification(
+            commandId,
+            firstId,
+            secondId,
+            Player?.Id,
+            relation,
+            restoredLevelAToB,
+            restoredLevelBToA,
+            log);
 
     public static void ResetPendingBonds()
     {

@@ -16,6 +16,7 @@
   <ItemGroup>
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Runtime/GameMetadata.cs" Link="Interop/Runtime/GameMetadata.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Capture/GameMetadataReader.cs" Link="Capture/GameMetadataReader.cs" />
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Capture/ScenarioProfileCapture.cs" Link="Capture/ScenarioProfileCapture.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Runtime/RuntimeFieldMatcher.cs" Link="Interop/Runtime/RuntimeFieldMatcher.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Runtime/InteropHealthReport.cs" Link="Interop/Runtime/InteropHealthReport.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Runtime/GameVersionCheck.cs" Link="Interop/Runtime/GameVersionCheck.cs" />
@@ -23,6 +24,7 @@
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/DisplaySamples.cs" Link="Interop/Bonds/DisplaySamples.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/RosterTrace.cs" Link="Interop/Bonds/RosterTrace.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/ProfileTrace.cs" Link="Interop/Bonds/ProfileTrace.cs" />
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/BondRepairVerifier.cs" Link="Interop/Bonds/BondRepairVerifier.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/SpecialRelationsNormalizer.cs" Link="Interop/Bonds/SpecialRelationsNormalizer.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/FamilyReader.cs" Link="Interop/Bonds/FamilyReader.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/OrganizationReader.cs" Link="Interop/Bonds/OrganizationReader.cs" />

@@ -9,17 +9,20 @@ namespace Hvtk.Bridge.Game.Interop.Bonds;
 /// never mutates native storage; the load-time auto-sweep in
 /// <c>SwornBondSaveInterop</c> remains the only capture-adjacent cleanup.
 ///
-/// Resolution per partner:
-/// - a spouse-list entry wins as <c>SPOUSE</c> (a romance-dictionary entry
-///   for the same partner is the same spouse, deduplicated);
+/// Resolution per partner (`kinship > SPOUSE > BELOVED > LOVER > SWORN_BOND`):
+/// - a single unambiguous native blood role wins over any mutable bond
+///   (<c>SPOUSE</c>, <c>BELOVED</c>, <c>LOVER</c>, or <c>SWORN_BOND</c>) so
+///   legacy saves do not drop the owner's entire map;
+/// - conflicting intra-family roles (for example <c>FATHER</c> and
+///   <c>BROTHER</c> for the same partner) remain unresolved;
+/// - otherwise a spouse-list entry wins as <c>SPOUSE</c> (a romance-dictionary
+///   entry for the same partner is the same spouse, deduplicated);
 /// - otherwise a romance-dictionary entry is <c>BELOVED</c> when the native
 ///   stage confirms unmarried courtship (<c>GIRLFRIEND</c>), or <c>LOVER</c>
 ///   otherwise, only after absence from the spouse list has been verified;
 /// - stale sworn membership beside a confirmed beloved, lover or spouse
 ///   yields to the romantic role (bridge PR #55 policy);
-/// - a single remaining candidate stands as-is;
-/// - anything else (for example <c>FATHER</c> and <c>BROTHER</c> from family
-///   metadata for the same partner) is an unresolved conflict.
+/// - a single remaining candidate stands as-is.
 ///
 /// Any unavailable input or unresolved conflict fails the whole map for the
 /// owner; the caller omits <c>specialRelations</c> for that tick and keeps
@@ -125,6 +128,14 @@ internal static class SpecialRelationsNormalizer
     private static bool TryResolve(HashSet<SpecialRelationType> candidates, out SpecialRelationType role)
     {
         role = default;
+        var bloodRoles = candidates.Where(IsBloodRole).ToList();
+        if (bloodRoles.Count > 1)
+            return false;
+        if (bloodRoles.Count == 1)
+        {
+            role = bloodRoles[0];
+            return true;
+        }
         if (candidates.Contains(SpecialRelationType.SPOUSE))
         {
             if (candidates.IsSubsetOf(new[]
@@ -165,6 +176,13 @@ internal static class SpecialRelationsNormalizer
         }
         return false;
     }
+
+    private static bool IsBloodRole(SpecialRelationType role) => role is
+        SpecialRelationType.FATHER or
+        SpecialRelationType.MOTHER or
+        SpecialRelationType.CHILD or
+        SpecialRelationType.BROTHER or
+        SpecialRelationType.SISTER;
 
     private static void AddPartner(SortedSet<string> partners, string? partner, string ownerId)
     {

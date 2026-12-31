@@ -106,13 +106,47 @@ public sealed class SpecialRelationsNormalizerTests
     }
 
     [Fact]
-    public void FamilyRoleBesideSpouseMembershipIsUnresolved()
+    public void SingleBloodRoleWinsOverSpouseBelovedLoverAndSworn()
     {
-        Assert.False(TryNormalize(
-            Inputs(family: Family(("wife", FamilyRole.SISTER)), spouses: Set("wife")),
+        Assert.True(TryNormalize(
+            Inputs(
+                family: Family(
+                    ("wife", FamilyRole.SISTER),
+                    ("beloved", FamilyRole.CHILD),
+                    ("lover", FamilyRole.MOTHER),
+                    ("sworn", FamilyRole.BROTHER)),
+                sworn: Set("sworn", "wife"),
+                romantic: Set("beloved", "lover", "wife"),
+                spouses: Set("wife"),
+                beloved: Set("beloved")),
             out var result, out var diagnostics));
-        Assert.Null(result);
-        Assert.Contains(diagnostics, d => d.Contains("wife"));
+        Assert.Empty(diagnostics);
+        Assert.Equal(SpecialRelationType.SISTER, result!["wife"]);
+        Assert.Equal(SpecialRelationType.CHILD, result["beloved"]);
+        Assert.Equal(SpecialRelationType.MOTHER, result["lover"]);
+        Assert.Equal(SpecialRelationType.BROTHER, result["sworn"]);
+    }
+
+    [Theory]
+    [InlineData(RelationLevel.ACQUAINTED, 1)]
+    [InlineData(RelationLevel.FRIEND, 2)]
+    [InlineData(RelationLevel.GOOD_FRIEND, 3)]
+    [InlineData(RelationLevel.BEST_FRIEND, 4)]
+    public void MapsPositiveFriendshipRestorationLevels(RelationLevel level, int expected)
+    {
+        Assert.True(Hvtk.Bridge.Game.Interop.World.NativeRelationCodes.TryToFriendshipCode(level, out var code));
+        Assert.Equal(expected, code);
+    }
+
+    [Theory]
+    [InlineData(RelationLevel.UNACQUAINTED)]
+    [InlineData(RelationLevel.GRUDGE)]
+    [InlineData(RelationLevel.BONDED)]
+    [InlineData(RelationLevel.KINDRED)]
+    [InlineData(RelationLevel.LIFEBOUND)]
+    public void RejectsNonFriendshipRestorationLevels(RelationLevel level)
+    {
+        Assert.False(Hvtk.Bridge.Game.Interop.World.NativeRelationCodes.TryToFriendshipCode(level, out _));
     }
 
     [Theory]

@@ -1,0 +1,203 @@
+using Hvtk.Bridge.Game.Interop.Bonds;
+using Hvtk.Bridge.Game.Interop.World;
+using Hvtk.Bridge.Sync;
+using Hvtk.Bridge.Wire;
+using Xunit;
+
+namespace Hvtk.Bridge.Tests.Interop;
+
+public sealed class BondRepairGuardTests
+{
+    private static readonly HeroPair Pair = new("a", "b");
+
+    private static int? MapCode(RelationLevel level) =>
+        NativeRelationCodes.TryToFriendshipCode(level, out var code) ? code : null;
+
+    [Fact]
+    public void T06_StopsBeforeWritingLevelsWhenPlayerSpouseOrSharedChildProtectsPair()
+    {
+        var wroteLevel = false;
+        var removed = false;
+        BondRepairVerifier.Operations BaseOps(bool isSpouse = false, bool? hasChild = false) => new(
+            IsActiveSpouse: () => isSpouse,
+            IsProtectedChildState: () => hasChild,
+            HasBondFirstToSecond: () => true,
+            HasBondSecondToFirst: () => true,
+            RemoveFirstToSecond: () => { removed = true; return true; },
+            RemoveSecondToFirst: () => { removed = true; return true; },
+            WriteLevelFirstToSecond: _ => { wroteLevel = true; return true; },
+            WriteLevelSecondToFirst: _ => { wroteLevel = true; return true; },
+            ReadLevelFirstToSecond: () => 4,
+            ReadLevelSecondToFirst: () => 3,
+            ProtectedRolesIntact: () => true);
+
+        // Player exempt.
+        var playerRes = BondRepairVerifier.Execute("c1", Pair, "a", BondType.SWORN_BOND, RelationLevel.BEST_FRIEND, RelationLevel.GOOD_FRIEND, MapCode, BaseOps());
+        Assert.Equal(BondRepairStatus.SKIPPED_PROTECTED, playerRes.Status);
+        Assert.False(removed);
+        Assert.False(wroteLevel);
+
+        // Active spouse blocks removal AND level writes.
+        var spouseRes = BondRepairVerifier.Execute("c2", Pair, "player", BondType.LOVER, RelationLevel.BEST_FRIEND, RelationLevel.GOOD_FRIEND, MapCode, BaseOps(isSpouse: true));
+        Assert.Equal(BondRepairStatus.SKIPPED_PROTECTED, spouseRes.Status);
+        Assert.False(removed);
+        Assert.False(wroteLevel);
+
+        // Shared child blocks romance removal AND level writes.
+        var childRes = BondRepairVerifier.Execute("c3", Pair, "player", BondType.BELOVED, RelationLevel.BEST_FRIEND, RelationLevel.GOOD_FRIEND, MapCode, BaseOps(hasChild: true));
+        Assert.Equal(BondRepairStatus.SKIPPED_PROTECTED, childRes.Status);
+        Assert.False(removed);
+        Assert.False(wroteLevel);
+
+        // Unknown child evidence returns INCOMPLETE (no write).
+        var unknownChild = BondRepairVerifier.Execute("c4", Pair, "player", BondType.LOVER, RelationLevel.BEST_FRIEND, RelationLevel.GOOD_FRIEND, MapCode, BaseOps(hasChild: null));
+        Assert.Equal(BondRepairStatus.INCOMPLETE, unknownChild.Status);
+        Assert.False(removed);
+        Assert.False(wroteLevel);
+
+        // Legacy SPOUSE command always skipped.
+        var legacySpouse = BondRepairVerifier.Execute("c5", Pair, "player", BondType.SPOUSE, null, null, MapCode, BaseOps());
+        Assert.Equal(BondRepairStatus.SKIPPED_PROTECTED, legacySpouse.Status);
+    }
+
+    [Fact]
+    public void T15_ReverseChildLinksAndIncompleteRosterPreventRemoval()
+    {
+        var roster = new List<(string Id, string? Father, string? Mother)> { ("a", null, null), ("b", null, null) };
+        var empty = new HashSet<string>();
+        Assert.False(BondRepairVerifier.SharedChild(Pair, empty, empty, roster));
+        Assert.Null(BondRepairVerifier.SharedChild(Pair, new HashSet<string> { "missing" }, empty, roster));
+        roster.Add(("off-roster", "a", "b"));
+        Assert.True(BondRepairVerifier.SharedChild(Pair, empty, empty, roster));
+        roster[2] = ("off-roster", "a", "third");
+        Assert.Null(BondRepairVerifier.SharedChild(Pair, empty, empty, roster));
+        Assert.False(BondRepairVerifier.SharedChild(Pair, new HashSet<string> { "off-roster" }, empty, roster));
+    }
+
+    [Fact]
+    public void T10_ConcurrentRomanceOnlyPermitsIsolatedOathRemoval()
+    {
+        var both = new[] { BondType.LOVER, BondType.SWORN_BOND };
+        Assert.Null(BondRepairVerifier.CheckRoles(BondType.SWORN_BOND, both, false));
+        Assert.Equal(BondRepairStatus.SUPERSEDED, BondRepairVerifier.CheckRoles(BondType.SWORN_BOND, both, true));
+        Assert.Equal(BondRepairStatus.SUPERSEDED, BondRepairVerifier.CheckRoles(BondType.BELOVED, new[] { BondType.LOVER }, false));
+        Assert.Equal(BondRepairStatus.SKIPPED_PROTECTED, BondRepairVerifier.CheckRoles(BondType.LOVER, new[] { BondType.SPOUSE }, false));
+    }
+
+    [Fact]
+    public void T08_RepairSurvivesNextDayCaptureButExpiresOnReload()
+    {
+        var date = new GameDate(190, 3, 15);
+        var request = new SessionSyncRequest(new CampaignRef("p", "S10102", "P", 155),
+            date, new HeroRef("p", "P"), 1);
+        var world = new WorldSession(request);
+        var command = new RevokeRelation("pending", Pair, BondType.SWORN_BOND,
+            RepairSnapshotId: world.RepairSnapshotId);
+        var tomorrow = date with { Day = 16 };
+        world.ObserveDate(tomorrow);
+        Assert.Null(BondRepairVerifier.CheckCapture(command, world.RepairSnapshotId));
+        Assert.True(world.Enqueue(new DayTick(tomorrow, Array.Empty<HeroSnapshot>(),
+            RepairSnapshotId: world.RepairSnapshotId)));
+        var tick = Assert.IsType<DayTick>(Assert.Single(world.DrainEvents()));
+        Assert.Null(BondRepairVerifier.CheckCapture(command, tick.RepairSnapshotId));
+        var reloaded = new WorldSession(request);
+        Assert.Equal(BondRepairStatus.SUPERSEDED,
+            BondRepairVerifier.CheckCapture(command, reloaded.RepairSnapshotId)!.Status);
+    }
+
+    [Fact]
+    public void T08_ExpiredCaptureCannotTouchANewerOath()
+    {
+        var command = new RevokeRelation("old", Pair, BondType.SWORN_BOND, RepairSnapshotId: "snapshot1");
+        Assert.Null(BondRepairVerifier.CheckCapture(command, "snapshot1"));
+        Assert.Equal(BondRepairStatus.SUPERSEDED, BondRepairVerifier.CheckCapture(command, "snapshot2")!.Status);
+        Assert.Equal(BondRepairStatus.SUPERSEDED, BondRepairVerifier.CheckCapture(command, null)!.Status);
+        Assert.Equal(BondRepairStatus.SUPERSEDED,
+            BondRepairVerifier.CheckCapture(command with { RepairSnapshotId = null }, null)!.Status);
+    }
+
+    [Fact]
+    public void T08_OnlyProvenPartialRemovalCanResumeLevelWrites()
+    {
+        var progress = new BondRepairVerifier.Progress();
+        var present = false;
+        var fail = true;
+        int first = 5, second = 5, writes = 0;
+        BondRepairStatus Apply() => BondRepairVerifier.Execute("old", Pair, "player", BondType.SWORN_BOND,
+            RelationLevel.BEST_FRIEND, RelationLevel.GOOD_FRIEND, MapCode,
+            new BondRepairVerifier.Operations(
+                () => false, () => false, () => present, () => present,
+                () => { present = false; return true; }, () => true,
+                code => { first = code; writes++; return true; },
+                code => { if (fail) return false; second = code; writes++; return true; },
+                () => first, () => second, () => true), progress).Status;
+        Assert.Equal(BondRepairStatus.SUPERSEDED, Apply());
+        Assert.Equal((5, 5, 0), (first, second, writes));
+        present = true;
+        Assert.Equal(BondRepairStatus.INCOMPLETE, Apply());
+        Assert.Equal((4, 5, 1), (first, second, writes));
+        fail = false;
+        Assert.Equal(BondRepairStatus.APPLIED, Apply());
+        Assert.Equal((4, 3, 2), (first, second, writes));
+        Assert.Equal(BondRepairStatus.ALREADY_APPLIED, Apply());
+        present = true;
+        Assert.Equal(BondRepairStatus.SUPERSEDED, Apply());
+        Assert.True(present);
+        Assert.Equal(2, writes);
+    }
+
+    [Fact]
+    public void T07_ReportsIncompleteOnOneSidedFailureOrFailedReadback()
+    {
+        var bondA = true;
+        var bondB = true;
+        int? lvlA = null;
+        int? lvlB = null;
+
+        // Second direction remove fails -> INCOMPLETE, no level written.
+        var partialRemove = BondRepairVerifier.Execute(
+            "c1", Pair, "player", BondType.SWORN_BOND, RelationLevel.BEST_FRIEND, RelationLevel.GOOD_FRIEND, MapCode,
+            new BondRepairVerifier.Operations(
+                () => false, () => false,
+                () => bondA, () => bondB,
+                () => { bondA = false; return true; },
+                () => false,
+                c => { lvlA = c; return true; },
+                c => { lvlB = c; return true; },
+                () => lvlA, () => lvlB,
+                () => true));
+        Assert.Equal(BondRepairStatus.INCOMPLETE, partialRemove.Status);
+        Assert.Null(lvlA);
+        Assert.Null(lvlB);
+
+        // Retry finishes remaining side + writes & verifies levels -> APPLIED.
+        var retry = BondRepairVerifier.Execute(
+            "c1", Pair, "player", BondType.SWORN_BOND, RelationLevel.BEST_FRIEND, RelationLevel.GOOD_FRIEND, MapCode,
+            new BondRepairVerifier.Operations(
+                () => false, () => false,
+                () => bondA, () => bondB,
+                () => { bondA = false; return true; },
+                () => { bondB = false; return true; },
+                c => { lvlA = c; return true; },
+                c => { lvlB = c; return true; },
+                () => lvlA, () => lvlB,
+                () => true));
+        Assert.Equal(BondRepairStatus.APPLIED, retry.Status);
+        Assert.Equal(4, lvlA);
+        Assert.Equal(3, lvlB);
+
+        // T08: Re-delivering the same command when already clean -> ALREADY_APPLIED idempotently.
+        var dup = BondRepairVerifier.Execute(
+            "c1", Pair, "player", BondType.SWORN_BOND, RelationLevel.BEST_FRIEND, RelationLevel.GOOD_FRIEND, MapCode,
+            new BondRepairVerifier.Operations(
+                () => false, () => false,
+                () => bondA, () => bondB,
+                () => throw new InvalidOperationException("must not re-remove"),
+                () => throw new InvalidOperationException("must not re-remove"),
+                _ => throw new InvalidOperationException("must not rewrite level"),
+                _ => throw new InvalidOperationException("must not rewrite level"),
+                () => lvlA, () => lvlB,
+                () => true));
+        Assert.Equal(BondRepairStatus.ALREADY_APPLIED, dup.Status);
+    }
+}
