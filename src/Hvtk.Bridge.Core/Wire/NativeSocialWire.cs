@@ -134,3 +134,14 @@ public sealed record NativeHouseholdSnapshot(
     string PrincipalHeroId,
     IReadOnlyList<string>? RetainerHeroIds = null,
     IReadOnlyList<string>? BorrowedRetainerHeroIds = null);
+
+/// <summary>
+/// Optional runtime identity proof for the loaded scenario catalogue and anchor hero family records
+/// (including deceased/absent anchors outside the playable roster).
+/// </summary>
+public sealed record NativeScenarioProfileSnapshot(
+    string? ProfileId = null,
+    string? HeroCatalogueSha256 = null,
+    string? StoryHeroCatalogueSha256 = null,
+    string? GentryCatalogueSha256 = null,
+    IReadOnlyDictionary<string, NativeFamilySnapshot>? AnchorFamilies = null);

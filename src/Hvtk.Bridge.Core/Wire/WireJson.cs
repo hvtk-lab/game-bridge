@@ -66,6 +66,7 @@ public static class WireJson
         {
             "adjust_relation_metrics" => payload.Deserialize<AdjustRelationMetrics>(options)!,
             "set_relation" => payload.Deserialize<SetRelation>(options)!,
+            "revoke_relation" => payload.Deserialize<RevokeRelation>(options)!,
             "show_notification" => payload.Deserialize<ShowNotification>(options)!,
             "prompt_player_choice" => payload.Deserialize<PromptPlayerChoice>(options)!,
             _ => new UnknownCommand(payload.GetProperty("commandId").GetString()!, type, payload.Clone()),
@@ -75,6 +76,7 @@ public static class WireJson
         {
             AdjustRelationMetrics => "adjust_relation_metrics",
             SetRelation => "set_relation",
+            RevokeRelation => "revoke_relation",
             ShowNotification => "show_notification",
             PromptPlayerChoice => "prompt_player_choice",
             _ => throw new JsonException($"Unknown command {value.GetType().Name}."),

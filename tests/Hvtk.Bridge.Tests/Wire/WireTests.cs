@@ -448,6 +448,34 @@ public sealed class WireTests
         Assert.Empty(day102.PlayerHousehold!.BorrowedRetainerHeroIds!);
     }
 
+    [Fact]
+    public void RoundTripsProposalEligibilityAndRevokeRelationFixtures()
+    {
+        var batch = RoundTrip<EventBatch>("proposal-eligibility-replay.json");
+        var tick = Assert.IsType<DayTick>(Assert.Single(batch.Events));
+        Assert.Equal("vanilla-example", tick.ScenarioProfile!.ProfileId);
+        Assert.Equal(5, tick.ScenarioProfile.AnchorFamilies!.Count);
+        Assert.Equal(new[] { "anchor-S" }, tick.ScenarioProfile.AnchorFamilies["anchor-D"].Fathers);
+
+        var commands = RoundTrip<CommandBatch>("revoke-relation-command.json");
+        Assert.Collection(
+            commands.Commands,
+            c =>
+            {
+                var direct = Assert.IsType<RevokeRelation>(c);
+                Assert.Equal(BondType.SWORN_BOND, direct.Relation);
+                Assert.Null(direct.RestoredLevelAToB);
+                Assert.Null(direct.RestoredLevelBToA);
+            },
+            c =>
+            {
+                var extended = Assert.IsType<RevokeRelation>(c);
+                Assert.Equal(BondType.BELOVED, extended.Relation);
+                Assert.Equal(RelationLevel.BEST_FRIEND, extended.RestoredLevelAToB);
+                Assert.Equal(RelationLevel.GOOD_FRIEND, extended.RestoredLevelBToA);
+            });
+    }
+
     private static T RoundTrip<T>(string name)
     {
         var expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", name));

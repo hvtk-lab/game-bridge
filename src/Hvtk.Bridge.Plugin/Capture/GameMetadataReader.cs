@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Hvtk.Bridge.Game.Interop.Runtime;
 using Hvtk.Bridge.Wire;
@@ -109,6 +110,9 @@ internal static class GameMetadataReader
                 metadata.ScenarioClans[id] = new NativeClanSnapshot(HeadHeroId: null, MemberHeroIds: memberIds);
             }, onError: () => gentryParsed = false);
         }
+        metadata.HeroCatalogueSha256 = TryHashFile(Path.Combine(path, "Hero.json"), log);
+        metadata.StoryHeroCatalogueSha256 = TryHashFile(Path.Combine(path, "GameStoryHero.json"), log);
+        metadata.GentryCatalogueSha256 = TryHashFile(gentryPath, log);
         metadata.ScenarioClansComplete = gentryParsed;
         return metadata;
 
@@ -228,5 +232,22 @@ internal static class GameMetadataReader
             return number;
         return int.TryParse(ReadString(row, field), NumberStyles.Integer, CultureInfo.InvariantCulture, out number)
             ? number : fallback;
+    }
+
+    private static string? TryHashFile(string filePath, Action<string> log)
+    {
+        try
+        {
+            if (!File.Exists(filePath))
+                return null;
+            using var stream = File.OpenRead(filePath);
+            using var sha = SHA256.Create();
+            return Convert.ToHexString(sha.ComputeHash(stream)).ToLowerInvariant();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log($"Could not hash local {Path.GetFileName(filePath)}: {ex.Message}");
+            return null;
+        }
     }
 }

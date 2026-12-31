@@ -27,4 +27,7 @@ internal sealed class GameMetadata
     public Dictionary<string, string> Provinces { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, NativeClanSnapshot> ScenarioClans { get; } = new(StringComparer.Ordinal);
     public bool ScenarioClansComplete { get; set; }
+    public string? HeroCatalogueSha256 { get; set; }
+    public string? StoryHeroCatalogueSha256 { get; set; }
+    public string? GentryCatalogueSha256 { get; set; }
 }

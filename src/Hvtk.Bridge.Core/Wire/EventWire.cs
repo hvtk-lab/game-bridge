@@ -8,7 +8,8 @@ public sealed record DayTick(
     IReadOnlyList<string>? DeceasedHeroIds = null,
     IReadOnlyDictionary<string, NativeClanSnapshot>? ScenarioClans = null,
     IReadOnlyDictionary<string, NativeClanSnapshot>? LiveClans = null,
-    NativeHouseholdSnapshot? PlayerHousehold = null) : BridgeEvent;
+    NativeHouseholdSnapshot? PlayerHousehold = null,
+    NativeScenarioProfileSnapshot? ScenarioProfile = null) : BridgeEvent;
 public sealed record BattleSide(
     string? FactionId,
     bool Won,
