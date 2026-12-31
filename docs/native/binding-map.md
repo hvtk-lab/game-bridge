@@ -152,6 +152,20 @@ Observed in `TKManager.dll` (`1.x`) / `TKUIKit.dll` (`1.1.0`) on 2026-12-26:
   `CloseAll()` before reassigning `mine`, firing the old window's `OnClose` and
   clearing `confirmReset` back to `false`. Per-entry **Default** works normally.
 
+## Clan and player household bindings (`#67`)
+
+[NativeOrganizationBindings.cs](../../src/Hvtk.Bridge.Plugin/Interop/World/NativeOrganizationBindings.cs) — `ClanRecord = COFAFGHCFPE`, `PlayerContext = FDJBDOAONLG` (verified against Steam build `27142855` ISIL):
+
+| Bridge accessor | Native member | Notes |
+|---|---|---|
+| `NativeOrganizationBindings.CaptureLiveClans()` | `FDJBDOAONLG.MFOHPLAPPMK` (`List<COFAFGHCFPE>`, static `+0x430`) | All live runtime clans (`PDDBBNKKEHG` at `+0x438` holds the same instances keyed by ID). |
+| Clan stable ID | `COFAFGHCFPE.GNBJMIDPNMF` (`+0x10`, `string`) | Matches `GentryInfo.json` row ID (e.g. `GI100715`, `GI101415`). |
+| Clan head & members | `COFAFGHCFPE.FHOEIEHGOGH` (`+0x30`, `List<string>`) | Ordered member hero IDs; `FHOEIEHGOGH[0]` is the Clan Head (`INLCPLFCBPP`, `JHOOMKLBEOC`, `JBJFDGLIKDF`). |
+| `NativeOrganizationBindings.CapturePlayerHousehold()` | `FDJBDOAONLG.BJKBMIBJOOD` (`List<string>`, static `+0x38`) | Active player personal retainer IDs. |
+| Temporary borrowed retainers | `FDJBDOAONLG.OJGMGOJBPGK` (`Dictionary<string, int>`, static `+0x448`) | Read independently (`null` on error without affecting `BJKBMIBJOOD`); positive values mark active borrowed retainers. |
+
+- **Limits (`Q1 = A`, `Q2 = A`, `Q3 = A`):** Native runtime has no separate per-NPC private household store; `UI_GentryListInfoUI` renders `COFAFGHCFPE` clans plus one player row (`FDJBDOAONLG.OBOCPJLFONF`). Permanent admission (`PKAEHJJMFNG` when `HBIABCELCFK != "BorrowHero"`) removes the hero from `COFAFGHCFPE.FHOEIEHGOGH` via `JBJFDGLIKDF`, while `"BorrowHero"` skips removal so borrowed retainers concurrently appear in both rosters. Same-day transitions between day ticks are not separately sequenced.
+
 ## Bond entries and ceremonies
 
 | File | Native aliases | Role |

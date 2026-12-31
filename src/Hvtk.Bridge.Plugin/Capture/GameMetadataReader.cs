@@ -68,9 +68,29 @@ internal static class GameMetadataReader
             if (id.Length != 0 && province.Length != 0)
                 metadata.Provinces[id] = province;
         });
+        var gentryPath = Path.Combine(path, "GentryInfo.json");
+        var gentryParsed = false;
+        if (File.Exists(gentryPath))
+        {
+            gentryParsed = true;
+            ReadRows("GentryInfo.json", row =>
+            {
+                var id = ReadString(row, "id");
+                if (id.Length == 0) return;
+                var members = new SortedSet<string>(StringComparer.Ordinal);
+                foreach (var entry in ReadString(row, "member").Split(';', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var trimmed = entry.Trim();
+                    if (trimmed.Length != 0) members.Add(trimmed);
+                }
+                // Static catalogue does not establish live headship; leave HeadHeroId null.
+                metadata.ScenarioClans[id] = new NativeClanSnapshot(HeadHeroId: null, MemberHeroIds: members.ToArray());
+            }, onError: () => gentryParsed = false);
+        }
+        metadata.ScenarioClansComplete = gentryParsed;
         return metadata;
 
-        void ReadRows(string name, Action<JsonElement> parse)
+        void ReadRows(string name, Action<JsonElement> parse, Action? onError = null)
         {
             try
             {
@@ -81,6 +101,7 @@ internal static class GameMetadataReader
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
             {
+                onError?.Invoke();
                 log($"Could not read local {name}: {ex.Message}");
             }
         }
