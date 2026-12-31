@@ -470,18 +470,23 @@ internal sealed class BondInterop
     {
         var ownerId = hero.NativeId();
         var outgoingLevels = CaptureOutgoingLevels(hero, ownerId);
+        var liveFamily = FamilyReader.Read(ownerId, hero.FatherId, hero.MotherId, hero.ChildIds, hero.SiblingIds);
+        var scenarioFamily = baseline?.ScenarioFamily;
         var specialRelations = CaptureSpecialRelations(hero, baseline, ownerId, playerId);
         diagnostics.ObserveStorage(hero, ownerId, specialRelations);
         diagnostics.ObserveProfile(hero, ownerId, playerId, traits);
         var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId, specialRelations);
 
-        if (playerRelationship == null && outgoingLevels == null && specialRelations == null)
+        if (playerRelationship == null && outgoingLevels == null && specialRelations == null &&
+            scenarioFamily == null && liveFamily == null)
             return null;
 
         return new NativeSocialSnapshot(
             PlayerRelationship: playerRelationship,
             OutgoingLevels: outgoingLevels,
-            SpecialRelations: specialRelations);
+            SpecialRelations: specialRelations,
+            ScenarioFamily: scenarioFamily,
+            LiveFamily: liveFamily);
     }
 
     // Family, sworn, romance and spouse sources collapse to one role per

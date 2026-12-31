@@ -9,6 +9,28 @@ namespace Hvtk.Bridge.Tests;
 public sealed class WireTests
 {
     [Fact]
+    public void FamilyReplayKeepsUnavailableDistinctFromEmpty()
+    {
+        var batch = RoundTrip<EventBatch>("family-replay.json");
+        var ticks = batch.Events.Cast<DayTick>().ToArray();
+        Assert.Equal(new[] { 100, 101, 102 }, ticks.Select(t => t.Date.GameDay));
+        foreach (var tick in ticks)
+        {
+            var child = tick.Heroes.Single(h => h.HeroId == "child-A").NativeSocial!;
+            var parent = tick.Heroes.Single(h => h.HeroId == "parent-B").NativeSocial!;
+            Assert.Equal("parent-B", Assert.Single(child.ScenarioFamily!.Fathers!));
+            Assert.Equal("child-A", Assert.Single(parent.LiveFamily!.Children!));
+            Assert.Null(parent.ScenarioFamily);
+            Assert.Equal(SiblingRole.SIBLING, child.LiveFamily!.Siblings!["sibling-C"]);
+            Assert.Equal(0, child.LiveFamily.UnknownRoleCodes!["other-D"]);
+            Assert.Empty(child.LiveFamily.Mothers!);
+        }
+        Assert.Equal("parent-B", Assert.Single(ticks[0].Heroes[0].NativeSocial!.LiveFamily!.Fathers!));
+        Assert.Null(ticks[1].Heroes[0].NativeSocial!.LiveFamily!.Fathers);
+        Assert.Empty(ticks[2].Heroes[0].NativeSocial!.LiveFamily!.Fathers!);
+    }
+
+    [Fact]
     public void FailedLegacyReadCannotReplaceStoredCountersWithZero()
     {
         Assert.Throws<InvalidOperationException>(() =>

@@ -12,6 +12,19 @@ internal static class NativeHeroBindings
 {
     public static string NativeId(this HeroRecord hero) => hero.GNBJMIDPNMF;
 
+    public static string? FatherId(this HeroRecord hero) => hero.GFLAPCGOHMM;
+    public static string? MotherId(this HeroRecord hero) => hero.PPGAGIAPNOE;
+    public static IEnumerable<string>? ChildIds(this HeroRecord hero) => FamilyKeys(hero.DLPNFPNPEHG);
+    public static IEnumerable<string>? SiblingIds(this HeroRecord hero) => FamilyKeys(hero.FBEGOHJCMHH);
+
+    private static IEnumerable<string>? FamilyKeys(Il2CppSystem.Collections.Generic.Dictionary<string, int>? relatives)
+    {
+        if (relatives == null) return null;
+        var ids = new List<string>(relatives.Count);
+        foreach (var entry in relatives) ids.Add(entry.Key);
+        return ids;
+    }
+
     public static BondState State(this HeroRecord hero) => hero.AMPFPDCFKML;
 
     public static int Favor(this HeroRecord hero, string otherId) => hero.AEGOGDEFHJD(otherId);

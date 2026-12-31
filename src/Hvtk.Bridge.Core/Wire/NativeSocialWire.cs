@@ -99,12 +99,21 @@ public sealed record NativePlayerRelationship(
     int Total);
 
 /// <summary>
-/// Complete native observations per owner. A null field means the source was
-/// unavailable in this read; an empty map confirms absence. The three fields
-/// are independent: omitting one never suppresses the others. Neither map
-/// may contain the owning hero.
+/// Independent observations per owner. Missing sources remain unavailable.
 /// </summary>
 public sealed record NativeSocialSnapshot(
     NativePlayerRelationship? PlayerRelationship = null,
     IReadOnlyDictionary<string, NativeRelationLevel>? OutgoingLevels = null,
-    IReadOnlyDictionary<string, SpecialRelationType>? SpecialRelations = null);
+    IReadOnlyDictionary<string, SpecialRelationType>? SpecialRelations = null,
+    NativeFamilySnapshot? ScenarioFamily = null,
+    NativeFamilySnapshot? LiveFamily = null);
+
+public enum SiblingRole { BROTHER, SISTER, SIBLING }
+
+/// <summary>Distinct target IDs per source. Null is unreadable, empty is confirmed empty.</summary>
+public sealed record NativeFamilySnapshot(
+    IReadOnlyList<string>? Fathers = null,
+    IReadOnlyList<string>? Mothers = null,
+    IReadOnlyList<string>? Children = null,
+    IReadOnlyDictionary<string, SiblingRole>? Siblings = null,
+    IReadOnlyDictionary<string, int>? UnknownRoleCodes = null);
