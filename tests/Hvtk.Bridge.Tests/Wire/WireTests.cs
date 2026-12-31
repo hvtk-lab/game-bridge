@@ -474,6 +474,13 @@ public sealed class WireTests
                 Assert.Equal(RelationLevel.BEST_FRIEND, extended.RestoredLevelAToB);
                 Assert.Equal(RelationLevel.GOOD_FRIEND, extended.RestoredLevelBToA);
             });
+
+        Assert.Equal(new[] { BondType.SWORN_BOND }, tick.Heroes[0].NativeSocial!.MutableBonds!["anchor-D"]);
+        var ack = RoundTrip<CommandAck>("bond-repair-ack.json");
+        Assert.Equal(2, ack.RepairResults!.Count);
+        Assert.Equal(BondRepairStatus.APPLIED, ack.RepairResults[0].Status);
+        Assert.Equal(RelationLevel.BEST_FRIEND, ack.RepairResults[1].RestoredLevelAToB);
+        Assert.Equal(RelationLevel.GOOD_FRIEND, ack.RepairResults[1].RestoredLevelBToA);
     }
 
     private static T RoundTrip<T>(string name)

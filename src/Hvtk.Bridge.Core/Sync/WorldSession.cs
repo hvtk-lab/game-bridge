@@ -7,6 +7,7 @@ public sealed class WorldSession
     private readonly object gate = new();
     private readonly List<BridgeEvent> outbox = new();
     private readonly Dictionary<string, int> applied = new();
+    private readonly Dictionary<string, BondRepairResult> repairResults = new();
     private readonly HashSet<string> submittedChoices = new();
     private readonly HashSet<string> unavailable = new();
     private IReadOnlyList<ServerCommand> polledCommands = Array.Empty<ServerCommand>();
@@ -86,6 +87,15 @@ public sealed class WorldSession
             applied[id] = gameDay;
     }
 
+    public void AppliedRepairCommand(BondRepairResult result, int gameDay)
+    {
+        lock (gate)
+        {
+            applied[result.CommandId] = gameDay;
+            repairResults[result.CommandId] = result;
+        }
+    }
+
     public void UnavailableCommand(string id)
     {
         lock (gate)
@@ -102,14 +112,19 @@ public sealed class WorldSession
         }
     }
 
-    internal (int Day, string[] Ids)? PendingAcks()
+    internal (int Day, string[] Ids, BondRepairResult[]? RepairResults)? PendingAcks()
     {
         lock (gate)
         {
             if (applied.Count == 0)
                 return null;
             var day = applied.First().Value;
-            return (day, applied.Where(entry => entry.Value == day).Take(64).Select(entry => entry.Key).ToArray());
+            var ids = applied.Where(entry => entry.Value == day).Take(64).Select(entry => entry.Key).ToArray();
+            var repairs = ids
+                .Where(repairResults.ContainsKey)
+                .Select(id => repairResults[id])
+                .ToArray();
+            return (day, ids, repairs.Length > 0 ? repairs : null);
         }
     }
 
@@ -120,7 +135,10 @@ public sealed class WorldSession
             var acknowledged = ids.ToHashSet();
             polledCommands = polledCommands.Where(c => !acknowledged.Contains(c.CommandId)).ToArray();
             foreach (var id in ids)
+            {
                 applied.Remove(id);
+                repairResults.Remove(id);
+            }
         }
     }
 
@@ -143,6 +161,7 @@ public sealed class WorldSession
             Sequence = 1;
             polledCommands = Array.Empty<ServerCommand>();
             applied.Clear();
+            repairResults.Clear();
             unavailable.Clear();
         }
     }

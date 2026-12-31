@@ -18,7 +18,8 @@ internal static class CommandExecutor
 
     public static void ApplyPending(WorldInterop game, PlayerHandle player, GameDate date,
         IReadOnlyList<ServerCommand> pending, Action<string, int> appliedCommand,
-        Action<string> unavailableCommand, Action<string> warn)
+        Action<string> unavailableCommand, Action<string> warn,
+        Action<BondRepairResult, int>? appliedRepairCommand = null)
     {
         PruneRetryStates(pending);
         var now = Stopwatch.GetTimestamp();
@@ -43,11 +44,46 @@ internal static class CommandExecutor
                     warn($"Social Bridge received an unsupported command: {unknown.Type}");
                     continue;
                 }
+                if (command is RevokeRelation revoke)
+                {
+                    var result = game.RevokeBond(
+                        revoke.CommandId,
+                        revoke.Pair.HeroA,
+                        revoke.Pair.HeroB,
+                        revoke.Relation,
+                        revoke.RestoredLevelAToB,
+                        revoke.RestoredLevelBToA,
+                        warn);
+                    if (result.Status is BondRepairStatus.APPLIED or BondRepairStatus.ALREADY_APPLIED)
+                    {
+                        RetryStates.Remove(command.CommandId);
+                        if (appliedRepairCommand != null)
+                            appliedRepairCommand(result, date.GameDay);
+                        else
+                            appliedCommand(command.CommandId, date.GameDay);
+                    }
+                    else if (result.Status == BondRepairStatus.INCOMPLETE)
+                    {
+                        ScheduleNextRetry(command.CommandId, now);
+                        warn($"Bond repair {command.CommandId} incomplete ({result.Reason ?? "verify_failed"}); will retry safely.");
+                    }
+                    else
+                    {
+                        RetryStates.Remove(command.CommandId);
+                        if (appliedRepairCommand != null)
+                            appliedRepairCommand(result, date.GameDay);
+                        else
+                            unavailableCommand(command.CommandId);
+                        warn($"Bond repair {command.CommandId} stopped ({result.Status}: {result.Reason ?? "protected"}).");
+                    }
+                    if (--remaining == 0)
+                        break;
+                    continue;
+                }
                 var applied = command switch
                 {
                     AdjustRelationMetrics adjust => ApplyMetrics(game, adjust, player.Id),
                     SetRelation relation => ApplyRelation(game, relation, warn),
-                    RevokeRelation revoke => ApplyRevocation(game, player.Id, revoke, warn),
                     ShowNotification notice => NotificationRenderer.Notify(notice),
                     _ => false,
                 };
@@ -114,20 +150,4 @@ internal static class CommandExecutor
 
     private static bool ApplyRelation(WorldInterop game, SetRelation command, Action<string> warn) =>
         game.ApplyBond(command.CommandId, command.Pair.HeroA, command.Pair.HeroB, command.Relation, warn);
-
-    private static bool ApplyRevocation(WorldInterop game, string player, RevokeRelation command, Action<string> warn)
-    {
-        if (command.Relation == BondType.SPOUSE)
-            throw new InvalidOperationException("RevokeRelation cannot revoke SPOUSE bonds (D3 = A).");
-        if (command.Pair.HeroA == player || command.Pair.HeroB == player)
-            throw new InvalidOperationException("RevokeRelation cannot revoke player-involved bonds.");
-        return game.RevokeBond(
-            command.CommandId,
-            command.Pair.HeroA,
-            command.Pair.HeroB,
-            command.Relation,
-            command.RestoredLevelAToB,
-            command.RestoredLevelBToA,
-            warn);
-    }
 }

@@ -24,6 +24,7 @@
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/DisplaySamples.cs" Link="Interop/Bonds/DisplaySamples.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/RosterTrace.cs" Link="Interop/Bonds/RosterTrace.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/ProfileTrace.cs" Link="Interop/Bonds/ProfileTrace.cs" />
+    <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/BondRepairVerifier.cs" Link="Interop/Bonds/BondRepairVerifier.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/SpecialRelationsNormalizer.cs" Link="Interop/Bonds/SpecialRelationsNormalizer.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/FamilyReader.cs" Link="Interop/Bonds/FamilyReader.cs" />
     <Compile Include="../../src/Hvtk.Bridge.Plugin/Interop/Bonds/OrganizationReader.cs" Link="Interop/Bonds/OrganizationReader.cs" />

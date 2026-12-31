@@ -106,7 +106,8 @@ public sealed record NativeSocialSnapshot(
     IReadOnlyDictionary<string, NativeRelationLevel>? OutgoingLevels = null,
     IReadOnlyDictionary<string, SpecialRelationType>? SpecialRelations = null,
     NativeFamilySnapshot? ScenarioFamily = null,
-    NativeFamilySnapshot? LiveFamily = null);
+    NativeFamilySnapshot? LiveFamily = null,
+    IReadOnlyDictionary<string, IReadOnlyList<BondType>>? MutableBonds = null);
 
 public enum SiblingRole { BROTHER, SISTER, SIBLING }
 

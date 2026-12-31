@@ -278,45 +278,23 @@ internal sealed class WorldInterop
         return true;
     }
 
-    public bool RevokeBond(
+    public BondRepairResult RevokeBond(
         string commandId,
         string firstId,
         string secondId,
         BondType relation,
         RelationLevel? restoredLevelAToB,
         RelationLevel? restoredLevelBToA,
-        Action<string>? log = null)
-    {
-        if (relation == BondType.SPOUSE)
-            throw new InvalidOperationException($"RevokeRelation {commandId} cannot revoke SPOUSE bonds (D3 = A).");
-        var playerId = Player?.Id;
-        if (!string.IsNullOrWhiteSpace(playerId) &&
-            (string.Equals(firstId, playerId, StringComparison.Ordinal) ||
-             string.Equals(secondId, playerId, StringComparison.Ordinal)))
-            throw new InvalidOperationException($"RevokeRelation {commandId} cannot revoke player-involved bonds.");
-
-        var first = FindHero(firstId);
-        var second = FindHero(secondId);
-        if (first?.State() == null || second?.State() == null)
-            return false;
-
-        switch (relation)
-        {
-            case BondType.SWORN_BOND:
-                bonds.ClearSworn(first, second, log);
-                break;
-            case BondType.BELOVED:
-            case BondType.LOVER:
-                bonds.ClearNonSpouseRomance(first, second, log);
-                break;
-            default:
-                throw new InvalidOperationException($"Unsupported RevokeRelation bond type: {relation}.");
-        }
-
-        if (restoredLevelAToB != null || restoredLevelBToA != null)
-            bonds.SetRelationLevels(first, second, restoredLevelAToB, restoredLevelBToA, log);
-        return true;
-    }
+        Action<string>? log = null) =>
+        bonds.RevokeWithVerification(
+            commandId,
+            firstId,
+            secondId,
+            Player?.Id,
+            relation,
+            restoredLevelAToB,
+            restoredLevelBToA,
+            log);
 
     public static void ResetPendingBonds()
     {

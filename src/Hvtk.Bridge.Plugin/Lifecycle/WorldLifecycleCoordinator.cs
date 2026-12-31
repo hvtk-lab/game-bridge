@@ -194,7 +194,8 @@ internal sealed class WorldLifecycleCoordinator
             CollectSnapshot(date, player);
             if (WorldInterop.CanShowSocialUi())
                 CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
-                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning);
+                    session.AppliedCommand, session.UnavailableCommand, log.LogWarning,
+                    session.AppliedRepairCommand);
 #if HVTK_DEVTOOLS
             DrainDevToolsQueue();
 #endif

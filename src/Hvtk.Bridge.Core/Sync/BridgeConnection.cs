@@ -226,7 +226,7 @@ public sealed class BridgeConnection : IDisposable
 
         if (session.PendingAcks() is { } acknowledgement)
         {
-            await http.Ack(new CommandAck(key, acknowledgement.Ids, epoch, acknowledgement.Day), ct).ConfigureAwait(false);
+            await http.Ack(new CommandAck(key, acknowledgement.Ids, epoch, acknowledgement.Day, acknowledgement.RepairResults), ct).ConfigureAwait(false);
             session.ConfirmAcks(acknowledgement.Ids);
         }
 
