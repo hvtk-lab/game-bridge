@@ -23,6 +23,9 @@ public sealed class WorldSession
         get { lock (gate) return syncRequest; }
     }
 
+    // Polling and partial repair retries can span multiple day captures.
+    public string RepairSnapshotId { get; } = Guid.NewGuid().ToString("N");
+
     public void ObserveDate(GameDate date)
     {
         lock (gate)

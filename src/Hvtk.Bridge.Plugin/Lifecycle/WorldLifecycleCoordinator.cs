@@ -19,7 +19,6 @@ internal sealed class WorldLifecycleCoordinator
     private WorldSession? session;
     private GameDate? observedDate;
     private GameDate? sentDate;
-    private string? repairSnapshotId;
     private IntPtr playerPointer;
     private string? playerId;
     private SocialSession? socialSession;
@@ -196,7 +195,7 @@ internal sealed class WorldLifecycleCoordinator
             if (WorldInterop.CanShowSocialUi())
                 CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
                     session.AppliedCommand, session.UnavailableCommand, log.LogWarning,
-                    session.AppliedRepairCommand, sentDate == date ? repairSnapshotId : null);
+                    session.AppliedRepairCommand, session.RepairSnapshotId);
 #if HVTK_DEVTOOLS
             DrainDevToolsQueue();
 #endif
@@ -282,12 +281,10 @@ internal sealed class WorldLifecycleCoordinator
         {
             log.LogWarning($"Scenario profile proof unavailable: {ex.GetType().Name}: {ex.Message}");
         }
-        var snapshotId = Guid.NewGuid().ToString("N");
         if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(
-            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold, scenarioProfile, snapshotId)))
+            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold, scenarioProfile, session.RepairSnapshotId)))
         {
             sentDate = date;
-            repairSnapshotId = snapshotId;
             socialSession!.Roster = capture.SocialRoster.AsReadOnly();
             socialSession!.ReferencedHeroNames = referencedNames ?? new Dictionary<string, string>(StringComparer.Ordinal);
             socialSession!.DeceasedHeroIds = deceasedHeroIds != null
@@ -312,7 +309,7 @@ internal sealed class WorldLifecycleCoordinator
         session = null;
         observedDate = null;
         sentDate = null;
-        repairSnapshotId = null;
+        game?.ResetRepairProgress();
         capture = null;
         battles.Clear();
     }

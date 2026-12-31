@@ -38,11 +38,9 @@ internal sealed class BondInterop
 
     public BondInterop(GameMetadata metadata) => this.metadata = metadata;
 
-    public void BeginCapture(int gameDay)
-    {
-        repairProgress.Clear();
-        diagnostics.Begin(gameDay);
-    }
+    public void ResetRepairProgress() => repairProgress.Clear();
+
+    public void BeginCapture(int gameDay) => diagnostics.Begin(gameDay);
     public void EndCapture() => diagnostics.End();
 
     [System.Diagnostics.Conditional("HVTK_ROSTER_TRACE")]
@@ -51,7 +49,7 @@ internal sealed class BondInterop
 
     public void Discover(IReadOnlyList<string> heroIds, Action<string>? log = null)
     {
-        repairProgress.Clear();
+        ResetRepairProgress();
         diagnostics.Reset(log);
         sworn = Find(SpecialRelationType.SWORN_BOND, heroIds, null, log, out var swornHealth);
         SwornHealth = swornHealth;

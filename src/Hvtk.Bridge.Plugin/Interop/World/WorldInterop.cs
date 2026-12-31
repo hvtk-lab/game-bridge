@@ -77,6 +77,8 @@ internal sealed class WorldInterop
         return ids;
     }
 
+    public void ResetRepairProgress() => bonds.ResetRepairProgress();
+
     public void BindBonds(IReadOnlyList<string> ids, Action<string>? log = null) => bonds.Discover(ids, log);
 
     public InteropHealthReport CheckHealth(PlayerHandle player, GameDate date, IReadOnlyList<string> ids, string? scenarioId)

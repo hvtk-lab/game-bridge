@@ -1,5 +1,6 @@
 using Hvtk.Bridge.Game.Interop.Bonds;
 using Hvtk.Bridge.Game.Interop.World;
+using Hvtk.Bridge.Sync;
 using Hvtk.Bridge.Wire;
 using Xunit;
 
@@ -81,6 +82,27 @@ public sealed class BondRepairGuardTests
         Assert.Equal(BondRepairStatus.SUPERSEDED, BondRepairVerifier.CheckRoles(BondType.SWORN_BOND, both, true));
         Assert.Equal(BondRepairStatus.SUPERSEDED, BondRepairVerifier.CheckRoles(BondType.BELOVED, new[] { BondType.LOVER }, false));
         Assert.Equal(BondRepairStatus.SKIPPED_PROTECTED, BondRepairVerifier.CheckRoles(BondType.LOVER, new[] { BondType.SPOUSE }, false));
+    }
+
+    [Fact]
+    public void T08_RepairSurvivesNextDayCaptureButExpiresOnReload()
+    {
+        var date = new GameDate(190, 3, 15);
+        var request = new SessionSyncRequest(new CampaignRef("p", "S10102", "P", 155),
+            date, new HeroRef("p", "P"), 1);
+        var world = new WorldSession(request);
+        var command = new RevokeRelation("pending", Pair, BondType.SWORN_BOND,
+            RepairSnapshotId: world.RepairSnapshotId);
+        var tomorrow = date with { Day = 16 };
+        world.ObserveDate(tomorrow);
+        Assert.Null(BondRepairVerifier.CheckCapture(command, world.RepairSnapshotId));
+        Assert.True(world.Enqueue(new DayTick(tomorrow, Array.Empty<HeroSnapshot>(),
+            RepairSnapshotId: world.RepairSnapshotId)));
+        var tick = Assert.IsType<DayTick>(Assert.Single(world.DrainEvents()));
+        Assert.Null(BondRepairVerifier.CheckCapture(command, tick.RepairSnapshotId));
+        var reloaded = new WorldSession(request);
+        Assert.Equal(BondRepairStatus.SUPERSEDED,
+            BondRepairVerifier.CheckCapture(command, reloaded.RepairSnapshotId)!.Status);
     }
 
     [Fact]
