@@ -29,28 +29,49 @@ public sealed class NativeBondReaderTests
     }
 
     [Fact]
-    public void MarksRomanceUnavailableWhenSpouseListOrStageReadFails()
+    public void MarksRomanceUnavailableWhenSpouseListFailsAndPlacesUnclassifiedPartnersSeparately()
     {
         var sworn = new HashSet<string>(StringComparer.Ordinal) { "b" };
-        var romantic = new HashSet<string>(StringComparer.Ordinal) { "c" };
+        var romantic = new HashSet<string>(StringComparer.Ordinal) { "c", "d" };
 
         // Auxiliary spouse list unavailable -> romance cannot distinguish spouse vs unmarried romance.
         var noSpouse = NativeBondReader.Build("a", sworn, romantic, spouseIds: null, AlwaysBeloved);
         Assert.NotNull(noSpouse);
         Assert.Equal(new[] { "b" }, noSpouse!.Sworn);
         Assert.Null(noSpouse.Romance);
+        Assert.Null(noSpouse.UnclassifiedRomance);
         Assert.Null(noSpouse.Spouse);
 
-        // Auxiliary stage classification fails -> romance becomes unavailable without guessing.
-        var stageFailed = NativeBondReader.Build("a", sworn, romantic, new HashSet<string>(), _ => null);
-        Assert.NotNull(stageFailed);
-        Assert.Equal(new[] { "b" }, stageFailed!.Sworn);
-        Assert.Null(stageFailed.Romance);
-        Assert.Empty(stageFailed.Spouse!);
+        // D22: stage classification fails -> partner moves to UnclassifiedRomance without guessing LOVER
+        // or discarding other classified partners or sworn/spouse slots.
+        var mixed = NativeBondReader.Build(
+            "a", sworn, romantic, new HashSet<string>(),
+            id => id == "c" ? BondType.BELOVED : null);
+        Assert.NotNull(mixed);
+        Assert.Equal(new[] { "b" }, mixed!.Sworn);
+        Assert.Empty(mixed.Spouse!);
+        Assert.Equal(BondType.BELOVED, Assert.Single(mixed.Romance!).Value);
+        Assert.Equal("c", mixed.Romance!.Keys.Single());
+        Assert.Equal(new[] { "d" }, mixed.UnclassifiedRomance);
 
-        // Returning SPOUSE or SWORN_BOND from classifier is also rejected safely.
-        var invalidClass = NativeBondReader.Build("a", sworn, romantic, new HashSet<string>(), _ => BondType.SPOUSE);
-        Assert.Null(invalidClass!.Romance);
+        // Returning SPOUSE or SWORN_BOND from classifier is rejected into UnclassifiedRomance (never guessed).
+        var invalidClass = NativeBondReader.Build(
+            "a", sworn, new HashSet<string> { "c" }, new HashSet<string>(),
+            _ => BondType.SPOUSE);
+        Assert.Empty(invalidClass!.Romance!);
+        Assert.Equal(new[] { "c" }, invalidClass.UnclassifiedRomance);
+    }
+
+    [Fact]
+    public void ClassifyUnmarriedStageFollowsD22()
+    {
+        Assert.Null(NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: true, NativeRelationStage.Known(RelationStage.LOVER)));
+        Assert.Null(NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: true, NativeRelationStage.Known(RelationStage.GIRLFRIEND)));
+        Assert.Equal(BondType.BELOVED, NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: false, NativeRelationStage.Known(RelationStage.GIRLFRIEND)));
+        Assert.Equal(BondType.LOVER, NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: false, NativeRelationStage.Known(RelationStage.LOVER)));
+        Assert.Null(NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: false, NativeRelationStage.Unknown(99)));
+        Assert.Null(NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: false, NativeRelationStage.Known(RelationStage.FRIEND)));
+        Assert.Null(NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: false, observedStage: null));
     }
 
     [Fact]

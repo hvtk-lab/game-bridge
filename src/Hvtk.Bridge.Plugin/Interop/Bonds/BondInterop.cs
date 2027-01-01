@@ -518,43 +518,36 @@ internal sealed class BondInterop
         return result;
     }
 
-    private static BondType? ClassifyUnmarriedRomance(
+    private BondType? ClassifyUnmarriedRomance(
         HeroRecord hero,
         string ownerId,
         string playerId,
         string partnerId)
     {
-        if (ownerId != playerId)
-        {
-            if (partnerId != playerId)
-                return BondType.LOVER;
-            return TryIsGirlfriendStage(hero) switch
-            {
-                true => BondType.BELOVED,
-                false => BondType.LOVER,
-                null => null,
-            };
-        }
+        if (ownerId != playerId && partnerId != playerId)
+            return NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: true, observedStage: null);
 
-        var partner = WorldInterop.FindHero(partnerId);
-        if (partner == null)
+        var npc = ownerId != playerId ? hero : WorldInterop.FindHero(partnerId);
+        if (npc == null)
             return null;
-        return TryIsGirlfriendStage(partner) switch
-        {
-            true => BondType.BELOVED,
-            false => BondType.LOVER,
-            null => null,
-        };
+
+        var observed = TryReadRelationStage(npc, ownerId, partnerId);
+        return NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: false, observedStage: observed);
     }
 
-    private static bool? TryIsGirlfriendStage(HeroRecord npc)
+    private NativeRelationStage? TryReadRelationStage(HeroRecord npc, string ownerId, string partnerId)
     {
         try
         {
-            return NativeRelationCodes.MapStage(npc.RelationStageCode()).Stage == RelationStage.GIRLFRIEND;
+            var code = npc.RelationStageCode();
+            var stage = NativeRelationCodes.MapStage(code);
+            if (stage.UnknownCode != null)
+                diagnostics.Warn($"BondInterop.ClassifyUnmarriedRomance unknown stage code={stage.UnknownCode} for {ownerId}->{partnerId}.");
+            return stage;
         }
-        catch
+        catch (Exception ex)
         {
+            diagnostics.Warn($"BondInterop.ClassifyUnmarriedRomance stage read failed for {ownerId}->{partnerId}: {ex.Message}");
             return null;
         }
     }

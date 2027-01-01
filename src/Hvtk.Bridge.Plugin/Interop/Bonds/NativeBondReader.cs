@@ -3,20 +3,40 @@ using Hvtk.Bridge.Wire;
 namespace Hvtk.Bridge.Game.Interop.Bonds;
 
 /// <summary>
-/// Builds an independent three-slot <see cref="NativeBondSnapshot"/> from single-pass native reads (#81, D11/D17).
+/// Builds an independent three-slot <see cref="NativeBondSnapshot"/> from single-pass native reads (#81, D11/D17/D22).
 ///
 /// Guarantees:
 /// - Each slot (<c>sworn</c>, <c>romance</c>, <c>spouse</c>) is resolved independently.
 /// - Self-references and blank IDs are stripped.
 /// - <c>romance</c> carries only <see cref="BondType.BELOVED"/> or <see cref="BondType.LOVER"/>;
 ///   partners confirmed in <c>spouse</c> belong strictly to <c>spouse</c>.
-/// - When <c>romanticIds</c> has entries but <c>spouseIds</c> is unavailable, or when auxiliary
-///   stage classification fails for an unmarried romantic partner, <c>romance</c> is marked
-///   unavailable (<c>null</c>) without guessing — while <c>sworn</c> and <c>spouse</c> survive.
+/// - Partners confirmed in <c>romanticIds</c> (with readable <c>spouseIds</c>) whose unmarried subtype
+///   cannot be proven are placed in <c>unclassifiedRomance</c> — never guessed as <see cref="BondType.LOVER"/>,
+///   never turned into empty, and never discarding already-classified partners in <c>romance</c> (D22).
+/// - When <c>romanticIds</c> has entries but <c>spouseIds</c> is unavailable, <c>romance</c> is marked
+///   unavailable (<c>null</c>) — while <c>sworn</c> and <c>spouse</c> survive.
 /// - Returns <c>null</c> only when all three slots are unavailable (never serializes empty maps for failures).
 /// </summary>
 internal static class NativeBondReader
 {
+    /// <summary>
+    /// Pure D22 stage classifier for unmarried romantic partners.
+    /// NPC-to-NPC pairs never infer <see cref="BondType.LOVER"/> from dictionary presence alone.
+    /// </summary>
+    public static BondType? ClassifyUnmarriedStage(
+        bool isNpcToNpc,
+        NativeRelationStage? observedStage)
+    {
+        if (isNpcToNpc || observedStage == null)
+            return null;
+        return observedStage.Stage switch
+        {
+            RelationStage.GIRLFRIEND => BondType.BELOVED,
+            RelationStage.LOVER => BondType.LOVER,
+            _ => null,
+        };
+    }
+
     public static NativeBondSnapshot? Build(
         string ownerId,
         IReadOnlySet<string>? swornIds,
@@ -41,6 +61,7 @@ internal static class NativeBondReader
                 .ToArray();
 
         IReadOnlyDictionary<string, BondType>? romance = null;
+        IReadOnlyList<string>? unclassifiedRomance = null;
         if (romanticIds != null)
         {
             var filteredRomantic = romanticIds
@@ -63,20 +84,19 @@ internal static class NativeBondReader
             {
                 var spouseSet = new HashSet<string>(spouse, StringComparer.Ordinal);
                 var map = new SortedDictionary<string, BondType>(StringComparer.Ordinal);
-                var complete = true;
+                var unclassified = new List<string>();
                 foreach (var partnerId in filteredRomantic)
                 {
                     if (spouseSet.Contains(partnerId))
                         continue;
                     var classified = classifyUnmarriedRomance(partnerId);
-                    if (classified is not (BondType.BELOVED or BondType.LOVER))
-                    {
-                        complete = false;
-                        break;
-                    }
-                    map[partnerId] = classified.Value;
+                    if (classified is BondType.BELOVED or BondType.LOVER)
+                        map[partnerId] = classified.Value;
+                    else
+                        unclassified.Add(partnerId);
                 }
-                romance = complete ? map : null;
+                romance = map;
+                unclassifiedRomance = unclassified.Count == 0 ? null : unclassified.ToArray();
             }
         }
 
@@ -86,6 +106,7 @@ internal static class NativeBondReader
         return new NativeBondSnapshot(
             Sworn: sworn,
             Romance: romance,
-            Spouse: spouse);
+            Spouse: spouse,
+            UnclassifiedRomance: unclassifiedRomance);
     }
 }

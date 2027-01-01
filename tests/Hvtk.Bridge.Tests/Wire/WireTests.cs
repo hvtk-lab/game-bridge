@@ -325,7 +325,19 @@ public sealed class WireTests
         Assert.Empty(decoded.NativeSocial.Bonds!.Sworn!);
         Assert.Empty(decoded.NativeSocial.Bonds.Romance!);
         Assert.Empty(decoded.NativeSocial.Bonds.Spouse!);
+        Assert.Null(decoded.NativeSocial.Bonds.UnclassifiedRomance);
         Assert.Null(decoded.NativeSocial.PlayerRelationship);
+
+        var unclassified = new NativeBondSnapshot(
+            Sworn: new[] { "s1" },
+            Romance: new Dictionary<string, BondType> { ["b1"] = BondType.BELOVED },
+            Spouse: Array.Empty<string>(),
+            UnclassifiedRomance: new[] { "u1", "u2" });
+        var uJson = JsonSerializer.Serialize(unclassified, WireJson.Options);
+        Assert.Contains("\"unclassifiedRomance\":[\"u1\",\"u2\"]", uJson);
+        var uDecoded = JsonSerializer.Deserialize<NativeBondSnapshot>(uJson, WireJson.Options)!;
+        Assert.Equal(new[] { "u1", "u2" }, uDecoded.UnclassifiedRomance);
+        Assert.Equal(BondType.BELOVED, uDecoded.Romance!["b1"]);
     }
 
     [Fact]
@@ -511,12 +523,13 @@ public sealed class WireTests
     public void RoundTripsNativeBondSlotsFixtureWithZeroAndPartialStates()
     {
         var samples = RoundTrip<NativeSocialSnapshot[]>("native-bond-slots.json");
-        Assert.Equal(5, samples.Length);
+        Assert.Equal(7, samples.Length);
         Assert.Equal(RelationLevel.UNACQUAINTED, samples[0].OutgoingLevels!["hero_zero"].Level);
         Assert.Equal(new[] { "hero_sworn" }, samples[0].Bonds!.Sworn);
         Assert.Equal(BondType.BELOVED, samples[0].Bonds!.Romance!["hero_beloved"]);
         Assert.Equal(BondType.LOVER, samples[0].Bonds!.Romance!["hero_lover"]);
         Assert.Equal(new[] { "hero_spouse" }, samples[0].Bonds!.Spouse);
+        Assert.Null(samples[0].Bonds!.UnclassifiedRomance);
         Assert.Null(samples[1].Bonds!.Sworn);
         Assert.Empty(samples[1].Bonds!.Spouse!);
         Assert.Null(samples[2].Bonds!.Romance);
@@ -524,6 +537,10 @@ public sealed class WireTests
         Assert.Empty(samples[4].Bonds!.Sworn!);
         Assert.Empty(samples[4].Bonds!.Romance!);
         Assert.Empty(samples[4].Bonds!.Spouse!);
+        Assert.Equal(BondType.BELOVED, samples[5].Bonds!.Romance!["hero_beloved"]);
+        Assert.Equal(new[] { "hero_unknown_romance" }, samples[5].Bonds!.UnclassifiedRomance);
+        Assert.Empty(samples[6].Bonds!.Romance!);
+        Assert.Equal(new[] { "hero_npc_romance" }, samples[6].Bonds!.UnclassifiedRomance);
     }
 
     private static T RoundTrip<T>(string name)

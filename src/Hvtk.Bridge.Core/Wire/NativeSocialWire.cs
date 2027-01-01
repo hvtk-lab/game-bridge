@@ -32,12 +32,14 @@ public enum BondType
 /// <summary>
 /// Independently nullable mutable-bond observations per owner (contract <c>NativeBondSnapshot</c>).
 /// Null means unavailable; empty collection confirms absence. <see cref="Romance"/> carries only
-/// <see cref="BondType.BELOVED"/> or <see cref="BondType.LOVER"/>.
+/// <see cref="BondType.BELOVED"/> or <see cref="BondType.LOVER"/>. <see cref="UnclassifiedRomance"/>
+/// carries confirmed unmarried-romantic partners whose subtype cannot be proven from native stage (D22).
 /// </summary>
 public sealed record NativeBondSnapshot(
     IReadOnlyList<string>? Sworn = null,
     IReadOnlyDictionary<string, BondType>? Romance = null,
-    IReadOnlyList<string>? Spouse = null);
+    IReadOnlyList<string>? Spouse = null,
+    IReadOnlyList<string>? UnclassifiedRomance = null);
 
 /// <summary>
 /// A recognized directional level or the unmapped native code observed in
