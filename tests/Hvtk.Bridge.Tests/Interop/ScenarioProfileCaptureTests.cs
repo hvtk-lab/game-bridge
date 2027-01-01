@@ -42,4 +42,26 @@ public sealed class ScenarioProfileCaptureTests
         Assert.Equal(ScenarioProfileCapture.VanillaProfileId, snap!.ProfileId);
         Assert.Null(snap.AnchorFamilies);
     }
+
+    [Fact]
+    public void CapturesAllScenarioGentryClanMembersGenericallyWithoutHardcodingFamilyIds()
+    {
+        var metadata = VanillaMetadata();
+        metadata.ScenarioClansComplete = true;
+        metadata.ScenarioClans["GI103215"] = new NativeClanSnapshot(
+            HeadHeroId: null,
+            MemberHeroIds: new[] { "WJ10034", "WJ10035", "WJ10427", "WJ99999" });
+
+        var anchors = new Dictionary<string, NativeFamilySnapshot>(StringComparer.Ordinal)
+        {
+            ["WJ10034"] = new(Fathers: Array.Empty<string>(), Children: new[] { "WJ10427" }),
+            ["WJ10427"] = new(Fathers: new[] { "WJ10034" }),
+            ["WJ99999"] = new(Fathers: Array.Empty<string>()),
+        };
+
+        var snap = ScenarioProfileCapture.Capture(metadata, id => anchors.GetValueOrDefault(id));
+        Assert.Equal(ScenarioProfileCapture.VanillaProfileId, snap!.ProfileId);
+        Assert.Equal(3, snap.AnchorFamilies!.Count);
+        Assert.True(snap.AnchorFamilies.ContainsKey("WJ99999"));
+    }
 }

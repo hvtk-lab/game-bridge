@@ -118,10 +118,11 @@ internal static class GameMetadataReader
 
         void ReadRows(string name, Action<JsonElement> parse, Action? onError = null)
         {
+            var filePath = Path.Combine(path, name);
             try
             {
-                using var stream = File.OpenRead(Path.Combine(path, name));
-                using var document = JsonDocument.Parse(stream, new JsonDocumentOptions { AllowTrailingCommas = true });
+                using var stream = File.OpenRead(filePath);
+                using var document = ParseJsonDocument(stream);
                 foreach (var row in document.RootElement.EnumerateArray())
                     parse(row);
             }
@@ -131,6 +132,71 @@ internal static class GameMetadataReader
                 log($"Could not read local {name}: {ex.Message}");
             }
         }
+    }
+
+    private static JsonDocument ParseJsonDocument(Stream stream)
+    {
+        var options = new JsonDocumentOptions { AllowTrailingCommas = true };
+        try
+        {
+            return JsonDocument.Parse(stream, options);
+        }
+        catch (JsonException)
+        {
+            stream.Position = 0;
+            using var reader = new StreamReader(stream, leaveOpen: true);
+            var sanitized = EscapeControlCharsInJsonStrings(reader.ReadToEnd());
+            return JsonDocument.Parse(sanitized, options);
+        }
+    }
+
+    private static string EscapeControlCharsInJsonStrings(string raw)
+    {
+        var sb = new System.Text.StringBuilder(raw.Length + 32);
+        var inString = false;
+        var escaped = false;
+        foreach (var ch in raw)
+        {
+            if (inString)
+            {
+                if (escaped)
+                {
+                    sb.Append(ch);
+                    escaped = false;
+                }
+                else if (ch == '\\')
+                {
+                    sb.Append(ch);
+                    escaped = true;
+                }
+                else if (ch == '"')
+                {
+                    sb.Append(ch);
+                    inString = false;
+                }
+                else if (ch < 0x20)
+                {
+                    sb.Append(ch switch
+                    {
+                        '\t' => "\\t",
+                        '\r' => "\\r",
+                        '\n' => "\\n",
+                        _ => $"\\u{(int)ch:x4}",
+                    });
+                }
+                else
+                {
+                    sb.Append(ch);
+                }
+            }
+            else
+            {
+                sb.Append(ch);
+                if (ch == '"')
+                    inString = true;
+            }
+        }
+        return sb.ToString();
     }
 
     private static HeroMetadata ParseHero(JsonElement row, Action<string> log)
