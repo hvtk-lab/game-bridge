@@ -1,8 +1,8 @@
 {
   "contract": {
-    "version": "4.0.0",
-    "commit": "cf2b0386459d4bd11411d1db619f8ea220dad94c",
-    "sha256": "875f0ef8c59912e7931dccff6e2494607e7afae1fbebdb6539740de0f10dbd0a"
+    "version": "3.0.0",
+    "commit": "7f613b18e5fc5a191815ef36fdfb919ebb76ecb5",
+    "sha256": "fc1a456f9840eabb47e1a4ad30af7eef050d290e36d8803f75e4d990c5324e3f"
   },
   "server": {
     "version": "1.3.0",
