@@ -105,4 +105,27 @@ public sealed class GameMetadataReaderTests
             root.Delete(recursive: true);
         }
     }
+
+    [Fact]
+    public void ParsesGentryInfoContainingRawControlCharactersInsideStrings()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var json = root.CreateSubdirectory("ThreeKingdom_Data/StreamingAssets/Json");
+            File.WriteAllText(Path.Combine(json.FullName, "Hero.json"), "[]");
+            File.WriteAllText(Path.Combine(json.FullName, "Ci_City.json"), "[]");
+            File.WriteAllText(
+                Path.Combine(json.FullName, "GentryInfo.json"),
+                "[{\"id\":\"GI100715\",\"name\":\"Cao\tClan\r\",\"member\":\"WJ10001;WJ10036\"}]");
+
+            var metadata = GameMetadataReader.Read(root.FullName, message => Assert.Fail(message));
+            Assert.True(metadata.ScenarioClansComplete);
+            Assert.Equal(new[] { "WJ10001", "WJ10036" }, metadata.ScenarioClans["GI100715"].MemberHeroIds);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
 }
