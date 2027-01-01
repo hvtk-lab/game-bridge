@@ -17,6 +17,7 @@ internal sealed class SnapshotCapturer
     private readonly Action<string>? log;
     public List<HeroSnapshot> Heroes { get; } = new();
     public List<(HeroRef Hero, bool InPlayerCircle)> SocialRoster { get; } = new();
+    public Dictionary<string, HeroGender> HeroGenders { get; } = new(StringComparer.Ordinal);
     private int index;
 
     public bool Advance(HeroInterop heroes, string playerId, PlayerHandle player)
@@ -34,6 +35,8 @@ internal sealed class SnapshotCapturer
                 if (snapshot == null)
                     continue;
                 Heroes.Add(snapshot);
+                if (snapshot.Gender != HeroGender.UNKNOWN)
+                    HeroGenders[id] = snapshot.Gender;
                 SocialRoster.Add((new HeroRef(id, snapshot.Name, snapshot.FactionId),
                     id == playerId || HeroInterop.IsInPlayerCircle(snapshot, playerFaction, playerId)));
             }

@@ -10,6 +10,7 @@ public static class WireJson
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters =
         {
+            new LookupFactCodeConverter(),
             new JsonStringEnumConverter(allowIntegerValues: false),
             new EventConverter(),
             new CommandConverter(),
@@ -90,4 +91,54 @@ public static class WireJson
                 base.Write(writer, value, options);
         }
     }
+}
+
+internal sealed class UpperSnakeCaseNamingPolicy : JsonNamingPolicy
+{
+    public static UpperSnakeCaseNamingPolicy Instance { get; } = new();
+
+    public override string ConvertName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return name;
+        var sb = new System.Text.StringBuilder(name.Length + 4);
+        for (var i = 0; i < name.Length; i++)
+        {
+            var ch = name[i];
+            if (i > 0 && char.IsUpper(ch))
+                sb.Append('_');
+            sb.Append(char.ToUpperInvariant(ch));
+        }
+        return sb.ToString();
+    }
+}
+
+internal sealed class LookupFactCodeConverter : JsonConverter<LookupFactCode>
+{
+    private static readonly Dictionary<string, LookupFactCode> FromWire;
+    private static readonly Dictionary<LookupFactCode, string> ToWire;
+
+    static LookupFactCodeConverter()
+    {
+        var values = Enum.GetValues<LookupFactCode>();
+        FromWire = new Dictionary<string, LookupFactCode>(values.Length, StringComparer.Ordinal);
+        ToWire = new Dictionary<LookupFactCode, string>(values.Length);
+        foreach (var value in values)
+        {
+            var wire = UpperSnakeCaseNamingPolicy.Instance.ConvertName(value.ToString());
+            FromWire[wire] = value;
+            ToWire[value] = wire;
+        }
+    }
+
+    public override LookupFactCode Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String &&
+            reader.GetString() is { } text &&
+            FromWire.TryGetValue(text, out var value))
+            return value;
+        throw new JsonException($"Invalid LookupFactCode value.");
+    }
+
+    public override void Write(Utf8JsonWriter writer, LookupFactCode value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(ToWire[value]);
 }
