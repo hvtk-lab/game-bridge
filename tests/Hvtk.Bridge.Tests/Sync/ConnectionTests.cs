@@ -332,4 +332,155 @@ public sealed class ConnectionTests
         Assert.False(unmarked.IsCrush);
         Assert.Empty(unmarked.CrushHeroIds);
     }
+
+    [Theory]
+    [InlineData(2, "bad-2")]
+    [InlineData(0, "bad-0")]
+    [InlineData(99, "bad-99")]
+    public async Task RejectsPolledCommandBatchWithUnsupportedSchemaVersion(int badSchema, string commandId)
+    {
+        var logs = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var handler = new ControlledPollHandler(
+            () => $$"""{"schemaVersion":{{badSchema}},"campaignKey":"camp-key","commands":[{"type":"set_relation","commandId":"{{commandId}}","pair":{"heroA":"a","heroB":"b"},"relation":"SWORN_BOND"}]}""");
+        using var connection = new BridgeConnection(18420, logs.Add, handler);
+        var session = connection.EnterWorld(Campaign, Date, Player);
+
+        await handler.WaitForPoll(1);
+        await WaitUntil(() => logs.Any(l => l.Contains("schemaVersion", StringComparison.OrdinalIgnoreCase)) || session.PendingCommands().Any());
+
+        Assert.DoesNotContain(session.PendingCommands(), c => c.CommandId == commandId);
+        Assert.DoesNotContain(commandId, handler.AckedIds);
+        Assert.Contains(logs, l => l.Contains("schemaVersion", StringComparison.OrdinalIgnoreCase) && l.Contains(badSchema.ToString()));
+    }
+
+    [Theory]
+    [InlineData(true, "ok-1")]
+    [InlineData(false, "ok-default")]
+    public async Task AcceptsValidAndDefaultSchemaCommandBatches(bool includeSchema, string commandId)
+    {
+        var schemaField = includeSchema ? "\"schemaVersion\":1," : "";
+        var handler = new ControlledPollHandler(
+            () => $$"""{{{schemaField}}"campaignKey":"camp-key","commands":[{"type":"set_relation","commandId":"{{commandId}}","pair":{"heroA":"a","heroB":"b"},"relation":"SWORN_BOND"}]}""");
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+        var session = connection.EnterWorld(Campaign, Date, Player);
+
+        await handler.WaitForPoll(1);
+        await WaitUntil(() => session.PendingCommands().Any(c => c.CommandId == commandId));
+        session.AppliedCommand(commandId, Date.GameDay);
+        await WaitUntil(() => handler.AckedIds.Contains(commandId));
+    }
+
+    [Fact]
+    public async Task RejectsWrongCampaignBatchThenRecovers()
+    {
+        var responses = new Queue<string>(new[]
+        {
+            """{"schemaVersion":1,"campaignKey":"wrong-camp","commands":[{"type":"set_relation","commandId":"bad-camp","pair":{"heroA":"a","heroB":"b"},"relation":"SWORN_BOND"}]}""",
+            """{"schemaVersion":1,"campaignKey":"camp-key","commands":[{"type":"set_relation","commandId":"good-camp","pair":{"heroA":"a","heroB":"b"},"relation":"SWORN_BOND"}]}""",
+        });
+        var handler = new ControlledPollHandler(() => responses.Count > 1 ? responses.Dequeue() : responses.Peek());
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+        var session = connection.EnterWorld(Campaign, Date, Player);
+
+        await handler.WaitForPoll(1);
+        Assert.DoesNotContain(session.PendingCommands(), c => c.CommandId == "bad-camp");
+        await WaitUntil(() => session.PendingCommands().Any(c => c.CommandId == "good-camp"));
+        Assert.DoesNotContain(session.PendingCommands(), c => c.CommandId == "bad-camp");
+        Assert.DoesNotContain("bad-camp", handler.AckedIds);
+    }
+
+    [Fact]
+    public async Task RecoversAfterInvalidSchemaPollWithoutApplyingBadCommand()
+    {
+        var responses = new Queue<string>(new[]
+        {
+            """{"schemaVersion":2,"campaignKey":"camp-key","commands":[{"type":"set_relation","commandId":"bad-schema","pair":{"heroA":"a","heroB":"b"},"relation":"SWORN_BOND"}]}""",
+            """{"schemaVersion":1,"campaignKey":"camp-key","commands":[{"type":"set_relation","commandId":"good-next","pair":{"heroA":"a","heroB":"b"},"relation":"SWORN_BOND"}]}""",
+        });
+        var handler = new ControlledPollHandler(() => responses.Count > 1 ? responses.Dequeue() : responses.Peek());
+        using var connection = new BridgeConnection(18420, _ => { }, handler);
+        var session = connection.EnterWorld(Campaign, Date, Player);
+
+        await handler.WaitForPoll(1);
+        Assert.DoesNotContain(session.PendingCommands(), c => c.CommandId == "bad-schema");
+        await WaitUntil(() => session.PendingCommands().Any(c => c.CommandId == "good-next"));
+        Assert.DoesNotContain(session.PendingCommands(), c => c.CommandId == "bad-schema");
+        Assert.DoesNotContain("bad-schema", handler.AckedIds);
+    }
+
+    private sealed class ControlledPollHandler : HttpMessageHandler
+    {
+        private readonly Func<string> nextPollJson;
+        private readonly object gate = new();
+        private readonly List<TaskCompletionSource> pollWaiters = new();
+        public int PollCount;
+        public System.Collections.Concurrent.ConcurrentBag<string> AckedIds { get; } = new();
+
+        public ControlledPollHandler(Func<string> nextPollJson) => this.nextPollJson = nextPollJson;
+
+        public Task WaitForPoll(int targetCount)
+        {
+            lock (gate)
+            {
+                if (PollCount >= targetCount) return Task.CompletedTask;
+                while (pollWaiters.Count < targetCount)
+                    pollWaiters.Add(new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+                return pollWaiters[targetCount - 1].Task.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            switch (path)
+            {
+                case "/ready":
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(new ServerIdentity("hero-ai-server", "test", WireProtocol.Version, "ready"), options: WireJson.Options),
+                    };
+                case "/api/v1/session/sync":
+                    var sync = await request.Content!.ReadFromJsonAsync<SessionSyncRequest>(WireJson.Options, ct);
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(new SessionSyncResponse("camp-key", "test", SessionEpoch: sync?.SessionEpoch), options: WireJson.Options),
+                    };
+                case "/api/v1/social/settings":
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(new SocialSettings(), options: WireJson.Options),
+                    };
+                case "/api/v1/commands":
+                    string json;
+                    int count;
+                    lock (gate)
+                    {
+                        json = nextPollJson();
+                        count = ++PollCount;
+                        for (var i = 0; i < Math.Min(count, pollWaiters.Count); i++)
+                            pollWaiters[i].TrySetResult();
+                    }
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+                    };
+                case "/api/v1/commands/ack":
+                    var ack = await request.Content!.ReadFromJsonAsync<CommandAck>(WireJson.Options, ct);
+                    if (ack != null)
+                    {
+                        foreach (var id in ack.CommandIds)
+                            AckedIds.Add(id);
+                    }
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json"),
+                    };
+                default:
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json"),
+                    };
+            }
+        }
+    }
 }

@@ -246,7 +246,9 @@ public sealed class BridgeConnection : IDisposable
             return;
         var commands = await http.Poll(key, epoch, ct).ConfigureAwait(false);
         if (commands.CampaignKey != key)
-            throw new JsonException("The polled commands did not match the active campaign.");
+            throw new JsonException($"The polled commands campaign '{commands.CampaignKey}' did not match active campaign '{key}'.");
+        if (commands.SchemaVersion != CommandBatch.CurrentSchemaVersion)
+            throw new JsonException($"Unsupported command batch schemaVersion {commands.SchemaVersion} (expected {CommandBatch.CurrentSchemaVersion}).");
         session.ReplaceCommands(commands.Commands);
         session.NextPoll = DateTimeOffset.UtcNow.AddSeconds(1);
     }
