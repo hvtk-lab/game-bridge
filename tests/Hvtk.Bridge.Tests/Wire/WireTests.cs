@@ -262,13 +262,11 @@ public sealed class WireTests
                     ["hero_c"] = NativeRelationLevel.Known(RelationLevel.UNACQUAINTED),
                     ["hero_d"] = NativeRelationLevel.Unknown(8),
                 },
-                SpecialRelations: new Dictionary<string, SpecialRelationType>
-                {
-                    ["hero_e"] = SpecialRelationType.FATHER,
-                    ["hero_f"] = SpecialRelationType.SWORN_BOND,
-                    ["hero_g"] = SpecialRelationType.SPOUSE,
-                    ["hero_h"] = SpecialRelationType.BELOVED,
-                }),
+                Bonds: new NativeBondSnapshot(
+                    Sworn: new[] { "hero_f" },
+                    Romance: new Dictionary<string, BondType> { ["hero_h"] = BondType.BELOVED },
+                    Spouse: new[] { "hero_g" }),
+                LiveFamily: new NativeFamilySnapshot(Fathers: new[] { "hero_e" })),
         };
         var json = JsonSerializer.Serialize(snapshot, WireJson.Options);
         Assert.Contains("\"stage\":{\"unknownCode\":99}", json);
@@ -276,7 +274,9 @@ public sealed class WireTests
         Assert.Contains("\"hero_d\":{\"unknownCode\":8}", json);
         Assert.Contains("\"hero_b\":{\"level\":\"ANTAGONISTIC\"}", json);
         Assert.Contains("\"hero_c\":{\"level\":\"UNACQUAINTED\"}", json);
-        Assert.Contains("\"hero_e\":\"FATHER\"", json);
+        Assert.Contains("\"fathers\":[\"hero_e\"]", json);
+        Assert.DoesNotContain("specialRelations", json);
+        Assert.DoesNotContain("mutableBonds", json);
 
         var decoded = JsonSerializer.Deserialize<HeroSnapshot>(json, WireJson.Options)!;
         var social = decoded.NativeSocial;
@@ -288,9 +288,10 @@ public sealed class WireTests
         Assert.Equal(-340, social.PlayerRelationship.Total);
         Assert.Equal(RelationLevel.ANTAGONISTIC, social.OutgoingLevels!["hero_b"].Level);
         Assert.Equal(8, social.OutgoingLevels["hero_d"].UnknownCode);
-        Assert.Equal(SpecialRelationType.FATHER, social.SpecialRelations!["hero_e"]);
-        Assert.Equal(SpecialRelationType.SWORN_BOND, social.SpecialRelations["hero_f"]);
-        Assert.Equal(SpecialRelationType.SPOUSE, social.SpecialRelations["hero_g"]);
+        Assert.Equal(new[] { "hero_e" }, social.LiveFamily!.Fathers);
+        Assert.Equal(new[] { "hero_f" }, social.Bonds!.Sworn);
+        Assert.Equal(new[] { "hero_g" }, social.Bonds.Spouse);
+        Assert.Equal(BondType.BELOVED, social.Bonds.Romance!["hero_h"]);
     }
 
     [Fact]
@@ -307,15 +308,23 @@ public sealed class WireTests
             Name = "A",
             NativeSocial = new NativeSocialSnapshot(
                 OutgoingLevels: new Dictionary<string, NativeRelationLevel>(),
-                SpecialRelations: new Dictionary<string, SpecialRelationType>()),
+                Bonds: new NativeBondSnapshot(
+                    Sworn: Array.Empty<string>(),
+                    Romance: new Dictionary<string, BondType>(),
+                    Spouse: Array.Empty<string>())),
         };
         var json = JsonSerializer.Serialize(observed, WireJson.Options);
         Assert.Contains("\"outgoingLevels\":{}", json);
-        Assert.Contains("\"specialRelations\":{}", json);
+        Assert.Contains("\"sworn\":[]", json);
+        Assert.Contains("\"romance\":{}", json);
+        Assert.Contains("\"spouse\":[]", json);
+        Assert.DoesNotContain("specialRelations", json);
         var decoded = JsonSerializer.Deserialize<HeroSnapshot>(json, WireJson.Options)!;
         Assert.NotNull(decoded.NativeSocial);
         Assert.Empty(decoded.NativeSocial!.OutgoingLevels!);
-        Assert.Empty(decoded.NativeSocial.SpecialRelations!);
+        Assert.Empty(decoded.NativeSocial.Bonds!.Sworn!);
+        Assert.Empty(decoded.NativeSocial.Bonds.Romance!);
+        Assert.Empty(decoded.NativeSocial.Bonds.Spouse!);
         Assert.Null(decoded.NativeSocial.PlayerRelationship);
     }
 
@@ -490,12 +499,31 @@ public sealed class WireTests
                 Assert.Equal(RelationLevel.GOOD_FRIEND, extended.RestoredLevelBToA);
             });
 
-        Assert.Equal(new[] { BondType.SWORN_BOND }, tick.Heroes[0].NativeSocial!.MutableBonds!["anchor-D"]);
+        Assert.Equal(new[] { "anchor-D" }, tick.Heroes[0].NativeSocial!.Bonds!.Sworn);
         var ack = RoundTrip<CommandAck>("bond-repair-ack.json");
         Assert.Equal(2, ack.RepairResults!.Count);
         Assert.Equal(BondRepairStatus.APPLIED, ack.RepairResults[0].Status);
         Assert.Equal(RelationLevel.BEST_FRIEND, ack.RepairResults[1].RestoredLevelAToB);
         Assert.Equal(RelationLevel.GOOD_FRIEND, ack.RepairResults[1].RestoredLevelBToA);
+    }
+
+    [Fact]
+    public void RoundTripsNativeBondSlotsFixtureWithZeroAndPartialStates()
+    {
+        var samples = RoundTrip<NativeSocialSnapshot[]>("native-bond-slots.json");
+        Assert.Equal(5, samples.Length);
+        Assert.Equal(RelationLevel.UNACQUAINTED, samples[0].OutgoingLevels!["hero_zero"].Level);
+        Assert.Equal(new[] { "hero_sworn" }, samples[0].Bonds!.Sworn);
+        Assert.Equal(BondType.BELOVED, samples[0].Bonds!.Romance!["hero_beloved"]);
+        Assert.Equal(BondType.LOVER, samples[0].Bonds!.Romance!["hero_lover"]);
+        Assert.Equal(new[] { "hero_spouse" }, samples[0].Bonds!.Spouse);
+        Assert.Null(samples[1].Bonds!.Sworn);
+        Assert.Empty(samples[1].Bonds!.Spouse!);
+        Assert.Null(samples[2].Bonds!.Romance);
+        Assert.Null(samples[3].Bonds!.Spouse);
+        Assert.Empty(samples[4].Bonds!.Sworn!);
+        Assert.Empty(samples[4].Bonds!.Romance!);
+        Assert.Empty(samples[4].Bonds!.Spouse!);
     }
 
     private static T RoundTrip<T>(string name)

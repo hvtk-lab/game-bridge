@@ -21,23 +21,23 @@ public enum RelationStage
 }
 
 /// <summary>
-/// The single normalized special role of a partner relative to the owner
-/// (contract <c>SpecialRelationType</c>). <c>BROTHER</c> here denotes
-/// kinship, unlike the player-progression stage of the same name.
-/// </summary>
-public enum SpecialRelationType
-{
-    FATHER, MOTHER, CHILD, BROTHER, SISTER, SWORN_BOND, BELOVED, LOVER, SPOUSE
-}
-
-/// <summary>
 /// Mutable social bond that can be established or changed during play via
-/// <see cref="SetRelation"/> (contract <c>BondType</c>). Excludes blood kinship.
+/// <see cref="SetRelation"/> or <see cref="RevokeRelation"/> (contract <c>BondType</c>). Excludes blood kinship.
 /// </summary>
 public enum BondType
 {
     SWORN_BOND, BELOVED, LOVER, SPOUSE
 }
+
+/// <summary>
+/// Independently nullable mutable-bond observations per owner (contract <c>NativeBondSnapshot</c>).
+/// Null means unavailable; empty collection confirms absence. <see cref="Romance"/> carries only
+/// <see cref="BondType.BELOVED"/> or <see cref="BondType.LOVER"/>.
+/// </summary>
+public sealed record NativeBondSnapshot(
+    IReadOnlyList<string>? Sworn = null,
+    IReadOnlyDictionary<string, BondType>? Romance = null,
+    IReadOnlyList<string>? Spouse = null);
 
 /// <summary>
 /// A recognized directional level or the unmapped native code observed in
@@ -104,10 +104,9 @@ public sealed record NativePlayerRelationship(
 public sealed record NativeSocialSnapshot(
     NativePlayerRelationship? PlayerRelationship = null,
     IReadOnlyDictionary<string, NativeRelationLevel>? OutgoingLevels = null,
-    IReadOnlyDictionary<string, SpecialRelationType>? SpecialRelations = null,
+    NativeBondSnapshot? Bonds = null,
     NativeFamilySnapshot? ScenarioFamily = null,
-    NativeFamilySnapshot? LiveFamily = null,
-    IReadOnlyDictionary<string, IReadOnlyList<BondType>>? MutableBonds = null);
+    NativeFamilySnapshot? LiveFamily = null);
 
 public enum SiblingRole { BROTHER, SISTER, SIBLING }
 

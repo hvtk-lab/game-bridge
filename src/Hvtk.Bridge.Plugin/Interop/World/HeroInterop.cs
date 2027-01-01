@@ -24,7 +24,9 @@ internal sealed class HeroInterop
 
     public static bool IsInPlayerCircle(HeroSnapshot hero, string? playerFaction, string playerId) =>
         (playerFaction != null && hero.FactionId == playerFaction) ||
-        hero.NativeSocial?.SpecialRelations?.ContainsKey(playerId) == true ||
+        hero.NativeSocial?.Bonds?.Sworn?.Contains(playerId) == true ||
+        hero.NativeSocial?.Bonds?.Romance?.ContainsKey(playerId) == true ||
+        hero.NativeSocial?.Bonds?.Spouse?.Contains(playerId) == true ||
         Condition(hero.HeroId, "4/家将/3/0/0/") || Condition(hero.HeroId, "4/配偶之外的亲属/3/0/0/");
 
     public string Name(HeroRecord hero) =>
@@ -117,8 +119,12 @@ internal sealed class HeroInterop
             {
                 if (social.OutgoingLevels != null)
                     referenced.UnionWith(social.OutgoingLevels.Keys);
-                if (social.SpecialRelations != null)
-                    referenced.UnionWith(social.SpecialRelations.Keys);
+                if (social.Bonds is { } bonds)
+                {
+                    if (bonds.Sworn != null) referenced.UnionWith(bonds.Sworn);
+                    if (bonds.Romance != null) referenced.UnionWith(bonds.Romance.Keys);
+                    if (bonds.Spouse != null) referenced.UnionWith(bonds.Spouse);
+                }
                 AddFamily(social.ScenarioFamily);
                 AddFamily(social.LiveFamily);
             }

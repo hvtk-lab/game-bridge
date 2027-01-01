@@ -2,7 +2,7 @@ namespace Hvtk.Bridge.Wire;
 
 public static class WireProtocol
 {
-    public const int Version = 2;
+    public const int Version = 3;
 }
 
 public sealed record SessionSyncRequest(CampaignRef Campaign, GameDate CurrentDate, HeroRef PlayerHero, long? SessionEpoch = null, int SchemaVersion = WireProtocol.Version);

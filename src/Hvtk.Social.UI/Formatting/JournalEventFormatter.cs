@@ -6,10 +6,10 @@ namespace Hvtk.Social.UI.Formatting;
 
 internal static class JournalEventFormatter
 {
-    internal static string RelationKey(SpecialRelationType role) => role switch
+    internal static string BondKey(BondType bond) => bond switch
     {
-        SpecialRelationType.SWORN_BOND => "SWORN_SIBLING",
-        _ => role.ToString()
+        BondType.SWORN_BOND => "SWORN_SIBLING",
+        _ => bond.ToString()
     };
 
     public static string? FormatReasonLabel(string? primaryReasonCode, Func<string, string?> tryText)
@@ -162,10 +162,12 @@ internal static class JournalEventFormatter
 
     private static string? StageDetailLocaleKey(string rawValue)
     {
-        if (Enum.TryParse<SpecialRelationType>(rawValue, ignoreCase: false, out var role))
-            return RelationKey(role);
+        if (Enum.TryParse<BondType>(rawValue, ignoreCase: false, out var bond))
+            return BondKey(bond);
         return rawValue switch
         {
+            // Legacy journal token fallback for historical SpecialRelationType entries (#81, B12).
+            "FATHER" or "MOTHER" or "CHILD" or "BROTHER" or "SISTER" => rawValue,
             "ACQUAINTED" => "ACQUAINTANCE",
             "CHILDREN" => "PARENT",
             "STRANGER" or "FRIEND" or "HOSTILE" => rawValue,

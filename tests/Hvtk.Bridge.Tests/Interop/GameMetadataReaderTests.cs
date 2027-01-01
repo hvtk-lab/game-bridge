@@ -8,7 +8,7 @@ namespace Hvtk.Bridge.Tests;
 public sealed class GameMetadataReaderTests
 {
     [Fact]
-    public void EmitsContractRelationsAfterResolvingFamilyReferences()
+    public void KeepsFamilyRolesSeparateFromSwornAndSpouseSets()
     {
         var root = Directory.CreateTempSubdirectory();
         try
@@ -17,27 +17,22 @@ public sealed class GameMetadataReaderTests
             File.WriteAllText(Path.Combine(json.FullName, "Ci_City.json"), "[]");
             File.WriteAllText(Path.Combine(json.FullName, "Hero.json"), """
                 [
-                  {"id":"a","family":"b;c","father":"dad","mother":"mom","children":"kid","brother":"ally"},
+                  {"id":"a","family":"b;c","father":"dad","mother":"mom","children":"kid","brother":"ally","couple":"wife"},
                   {"id":"b","gender":0,"family":"","father":"","mother":"","children":""},
                   {"id":"c","gender":1,"family":"","father":"","mother":"","children":""}
                 ]
                 """);
-            var relations = GameMetadataReader.Read(root.FullName, message => Assert.Fail(message)).Heroes["a"].Relations;
-            Assert.Equal(SpecialRelationType.BROTHER, relations["b"]);
-            Assert.Equal(SpecialRelationType.SISTER, relations["c"]);
-            Assert.Equal(SpecialRelationType.FATHER, relations["dad"]);
-            Assert.Equal(SpecialRelationType.MOTHER, relations["mom"]);
-            Assert.Equal(SpecialRelationType.CHILD, relations["kid"]);
-            Assert.Equal(SpecialRelationType.SWORN_BOND, relations["ally"]);
-            Assert.DoesNotContain("unknown", relations.Keys);
-            var familyRoles = GameMetadataReader.Read(root.FullName, message => Assert.Fail(message)).Heroes["a"].FamilyRoles!;
-            Assert.Equal(new[] { FamilyRole.BROTHER }, familyRoles["b"]);
-            Assert.Equal(new[] { FamilyRole.SISTER }, familyRoles["c"]);
-            Assert.Equal(new[] { FamilyRole.FATHER }, familyRoles["dad"]);
-            Assert.Equal(new[] { FamilyRole.MOTHER }, familyRoles["mom"]);
-            Assert.Equal(new[] { FamilyRole.CHILD }, familyRoles["kid"]);
-            Assert.DoesNotContain("unknown", familyRoles.Keys);
-            Assert.DoesNotContain("ally", familyRoles.Keys);
+            var hero = GameMetadataReader.Read(root.FullName, message => Assert.Fail(message)).Heroes["a"];
+            Assert.Contains("ally", hero.SwornBonds);
+            Assert.DoesNotContain("b", hero.SwornBonds);
+            Assert.Contains("wife", hero.Spouses);
+            Assert.DoesNotContain("wife", hero.FamilyRoles!.Keys);
+            Assert.DoesNotContain("ally", hero.FamilyRoles.Keys);
+            Assert.Equal(new[] { FamilyRole.BROTHER }, hero.FamilyRoles["b"]);
+            Assert.Equal(new[] { FamilyRole.SISTER }, hero.FamilyRoles["c"]);
+            Assert.Equal(new[] { FamilyRole.FATHER }, hero.FamilyRoles["dad"]);
+            Assert.Equal(new[] { FamilyRole.MOTHER }, hero.FamilyRoles["mom"]);
+            Assert.Equal(new[] { FamilyRole.CHILD }, hero.FamilyRoles["kid"]);
         }
         finally
         {
@@ -71,7 +66,7 @@ public sealed class GameMetadataReaderTests
             Assert.Null(heroes["missing"].FamilyRoles);
             Assert.Null(heroes["unknown"].FamilyRoles);
             Assert.Null(heroes["bad"].FamilyRoles);
-            Assert.Equal(SpecialRelationType.CHILD, hero.Relations["kid"]);
+            Assert.Equal(new[] { "kid" }, hero.ScenarioFamily.Children);
             Assert.Empty(heroes["ok"].FamilyRoles!);
         }
         finally

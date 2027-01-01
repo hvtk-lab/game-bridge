@@ -1,4 +1,4 @@
-$script:ExpectedSidecarProtocolVersion = 2
+$script:ExpectedSidecarProtocolVersion = 3
 
 function Test-SidecarReadyIdentity {
     param(
