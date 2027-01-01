@@ -21,22 +21,45 @@ public enum RelationStage
 }
 
 /// <summary>
-/// The single normalized special role of a partner relative to the owner
-/// (contract <c>SpecialRelationType</c>). <c>BROTHER</c> here denotes
-/// kinship, unlike the player-progression stage of the same name.
-/// </summary>
-public enum SpecialRelationType
-{
-    FATHER, MOTHER, CHILD, BROTHER, SISTER, SWORN_BOND, BELOVED, LOVER, SPOUSE
-}
-
-/// <summary>
 /// Mutable social bond that can be established or changed during play via
-/// <see cref="SetRelation"/> (contract <c>BondType</c>). Excludes blood kinship.
+/// <see cref="SetRelation"/> or <see cref="RevokeRelation"/> (contract <c>BondType</c>). Excludes blood kinship.
 /// </summary>
 public enum BondType
 {
     SWORN_BOND, BELOVED, LOVER, SPOUSE
+}
+
+/// <summary>
+/// Independently nullable mutable-bond observations per owner (contract <c>NativeBondSnapshot</c>).
+/// Null means unavailable; empty collection confirms absence. <see cref="Romance"/> carries only
+/// <see cref="BondType.BELOVED"/> or <see cref="BondType.LOVER"/>. <see cref="UnclassifiedRomance"/>
+/// carries confirmed unmarried-romantic partners whose subtype cannot be proven from native stage (D22),
+/// and requires a non-null <see cref="Romance"/> map whenever non-empty (R1c).
+/// </summary>
+public sealed record NativeBondSnapshot
+{
+    public NativeBondSnapshot(
+        IReadOnlyList<string>? Sworn = null,
+        IReadOnlyDictionary<string, BondType>? Romance = null,
+        IReadOnlyList<string>? Spouse = null,
+        IReadOnlyList<string>? UnclassifiedRomance = null)
+    {
+        if (Romance != null && Romance.Values.Any(v => v is not (BondType.BELOVED or BondType.LOVER)))
+            throw new ArgumentException("romance slot accepts only BELOVED or LOVER", nameof(Romance));
+        if (UnclassifiedRomance != null && UnclassifiedRomance.Count > 0 && Romance == null)
+            throw new ArgumentException("A nonempty unclassifiedRomance requires a complete romance map", nameof(UnclassifiedRomance));
+        if (Romance != null && UnclassifiedRomance != null && UnclassifiedRomance.Any(Romance.ContainsKey))
+            throw new ArgumentException("partner cannot appear in both romance and unclassifiedRomance", nameof(UnclassifiedRomance));
+        this.Sworn = Sworn;
+        this.Romance = Romance;
+        this.Spouse = Spouse;
+        this.UnclassifiedRomance = UnclassifiedRomance;
+    }
+
+    public IReadOnlyList<string>? Sworn { get; }
+    public IReadOnlyDictionary<string, BondType>? Romance { get; }
+    public IReadOnlyList<string>? Spouse { get; }
+    public IReadOnlyList<string>? UnclassifiedRomance { get; }
 }
 
 /// <summary>
@@ -104,10 +127,9 @@ public sealed record NativePlayerRelationship(
 public sealed record NativeSocialSnapshot(
     NativePlayerRelationship? PlayerRelationship = null,
     IReadOnlyDictionary<string, NativeRelationLevel>? OutgoingLevels = null,
-    IReadOnlyDictionary<string, SpecialRelationType>? SpecialRelations = null,
+    NativeBondSnapshot? Bonds = null,
     NativeFamilySnapshot? ScenarioFamily = null,
-    NativeFamilySnapshot? LiveFamily = null,
-    IReadOnlyDictionary<string, IReadOnlyList<BondType>>? MutableBonds = null);
+    NativeFamilySnapshot? LiveFamily = null);
 
 public enum SiblingRole { BROTHER, SISTER, SIBLING }
 

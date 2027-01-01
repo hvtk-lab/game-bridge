@@ -99,7 +99,7 @@ internal sealed class SocialDiagnostics
 
     public void ObservePlayer(HeroRecord hero, string owner, string player, string? label,
         bool stageKnown,
-        IReadOnlyDictionary<string, SpecialRelationType>? special)
+        NativeBondSnapshot? bonds)
     {
         if (log == null && trace == null)
             return;
@@ -107,15 +107,14 @@ internal sealed class SocialDiagnostics
         var sample = samples.Record(text, stageKnown) || watch.Contains(owner);
         if (!sample && trace == null)
             return;
-        var role = special == null ? "unavailable" :
-            special.TryGetValue(player, out var value) ? value.ToString() : "absent";
+        var bondSummary = FormatPartnerBonds(bonds, player);
         var kind = Probe(() =>
         {
             var score = 0;
             return $"{hero.RelationKind(player, ref score)} kindScore={score}";
         });
         var observation =
-            $"label='{text}' stageKnown={stageKnown} special={role} " +
+            $"label='{text}' stageKnown={stageKnown} bonds={bondSummary} " +
             $"kind={kind} stage={Probe(() => hero.RelationStageCode())} level={Probe(() => hero.PlayerRelationLevel())} " +
             $"repr={Probe(() => hero.RepresentativeScore(player))} metrics={Probe(() => HeroInterop.Read(hero, player))}";
         trace?.Record($"{owner}/player/{player}", observation);
@@ -163,15 +162,13 @@ internal sealed class SocialDiagnostics
         catch (Exception ex) { return $"failed({ex.GetType().Name})"; }
     }
 
-    public void ObserveStorage(HeroRecord hero, string owner,
-        IReadOnlyDictionary<string, SpecialRelationType>? special)
+    public void ObserveStorage(HeroRecord hero, string owner, NativeBondSnapshot? bonds)
     {
         if (trace != null)
         {
             try
             {
-                trace.Record($"{owner}/special", special == null ? "unavailable" :
-                    Format(special.Select(p => $"{p.Key}:{p.Value}")));
+                trace.Record($"{owner}/bonds", FormatAllBonds(bonds));
                 RecordCollections(trace, owner + "/hero", hero, HeroCollections.Value);
                 RecordCollections(trace, owner + "/state", hero.State(), StateCollections.Value);
             }
@@ -190,6 +187,25 @@ internal sealed class SocialDiagnostics
                 $"favor={Probe(() => hero.Favor(partner))} repr={Probe(() => hero.RepresentativeScore(partner))} " +
                 Probe(() => Describe(hero, partner)));
         }
+    }
+
+    private static string FormatPartnerBonds(NativeBondSnapshot? bonds, string partner)
+    {
+        if (bonds == null) return "unavailable";
+        var parts = new List<string>(3);
+        if (bonds.Sworn != null && bonds.Sworn.Contains(partner)) parts.Add("SWORN_BOND");
+        if (bonds.Romance != null && bonds.Romance.TryGetValue(partner, out var rom)) parts.Add(rom.ToString());
+        if (bonds.Spouse != null && bonds.Spouse.Contains(partner)) parts.Add("SPOUSE");
+        return parts.Count == 0 ? "absent" : string.Join("|", parts);
+    }
+
+    private static string FormatAllBonds(NativeBondSnapshot? bonds)
+    {
+        if (bonds == null) return "unavailable";
+        var sworn = bonds.Sworn == null ? "null" : Format(bonds.Sworn);
+        var romance = bonds.Romance == null ? "null" : Format(bonds.Romance.Select(p => $"{p.Key}:{p.Value}"));
+        var spouse = bonds.Spouse == null ? "null" : Format(bonds.Spouse);
+        return $"sworn={sworn},romance={romance},spouse={spouse}";
     }
 
     private static void RecordCollections(RosterTrace target, string prefix, object? source, PropertyInfo[] properties)

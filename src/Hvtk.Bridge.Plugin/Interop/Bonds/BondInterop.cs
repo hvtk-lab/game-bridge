@@ -51,32 +51,28 @@ internal sealed class BondInterop
     {
         ResetRepairProgress();
         diagnostics.Reset(log);
-        sworn = Find(SpecialRelationType.SWORN_BOND, heroIds, null, log, out var swornHealth);
+        sworn = Find(BondType.SWORN_BOND, heroIds, null, log, out var swornHealth);
         SwornHealth = swornHealth;
-        spouses = Find(SpecialRelationType.SPOUSE, heroIds, sworn, log, out var spouseHealth);
+        spouses = Find(BondType.SPOUSE, heroIds, sworn, log, out var spouseHealth);
         SpouseHealth = spouseHealth;
         relationLevels = FindRelationLevels(heroIds, sworn, spouses, log, out var levelHealth);
         RelationLevelHealth = levelHealth;
     }
 
     private Binding Find(
-        SpecialRelationType type,
+        BondType type,
         IReadOnlyList<string> ids,
         Binding? excluded,
         Action<string>? log,
         out BondBindingHealth health)
     {
         var metadataSamples = CollectMetadataSamples(type, ids);
-        // Spouse positives alone can tie between the real spouse state and a
-        // wider state that also contains every spouse. Non-spouse negatives
-        // penalize the wider state: it wrongly contains non-spouses,
-        // the spouse state must not.
-        var negativeSamples = type == SpecialRelationType.SPOUSE
+        var negativeSamples = type == BondType.SPOUSE
             ? CollectMetadataNegativeSamples(ids)
             : null;
         IReadOnlyList<(HeroRecord Hero, string Partner)>? cachedFallbackSamples = null;
         IReadOnlyList<(HeroRecord Hero, string Partner)> GetFallbackSamples() =>
-            cachedFallbackSamples ??= type == SpecialRelationType.SWORN_BOND
+            cachedFallbackSamples ??= type == BondType.SWORN_BOND
                 ? CollectSwornFallbackSamples(ids, metadataSamples, excluded)
                 : CollectSpouseFallbackSamples(ids, metadataSamples);
 
@@ -255,9 +251,9 @@ internal sealed class BondInterop
         return code <= 3 ? level is >= -3 and < 0 : level is > 0 and <= 5;
     }
 
-    private List<(HeroRecord Hero, string Partner)> CollectMetadataSamples(SpecialRelationType type, IReadOnlyList<string> ids)
+    private List<(HeroRecord Hero, string Partner)> CollectMetadataSamples(BondType type, IReadOnlyList<string> ids)
     {
-        var limit = type == SpecialRelationType.SPOUSE ? SpouseMaxSamples : MaxSamples;
+        var limit = type == BondType.SPOUSE ? SpouseMaxSamples : MaxSamples;
         var samples = new List<(HeroRecord Hero, string Partner)>();
         foreach (var id in ids)
         {
@@ -266,10 +262,10 @@ internal sealed class BondInterop
             var gameHero = WorldInterop.FindHero(id);
             if (gameHero?.State() == null)
                 continue;
-            foreach (var (partner, relation) in hero.Relations)
+            var partners = type == BondType.SPOUSE ? hero.Spouses : hero.SwornBonds;
+            foreach (var partner in partners)
             {
-                if (relation == type)
-                    samples.Add((gameHero, partner));
+                samples.Add((gameHero, partner));
                 if (samples.Count >= limit)
                     return samples;
             }
@@ -288,10 +284,11 @@ internal sealed class BondInterop
             var gameHero = WorldInterop.FindHero(id);
             if (gameHero?.State() == null)
                 continue;
-            foreach (var (partner, relation) in hero.Relations)
+            var nonSpouses = hero.SwornBonds
+                .Concat(hero.FamilyRoles?.Keys ?? Enumerable.Empty<string>())
+                .Where(p => !hero.Spouses.Contains(p));
+            foreach (var partner in nonSpouses)
             {
-                if (relation == SpecialRelationType.SPOUSE)
-                    continue;
                 if (string.IsNullOrWhiteSpace(partner) || partner == id)
                     continue;
                 if (seen.Add((id, partner)))
@@ -476,28 +473,27 @@ internal sealed class BondInterop
         var outgoingLevels = CaptureOutgoingLevels(hero, ownerId);
         var liveFamily = FamilyReader.Read(ownerId, hero.FatherId, hero.MotherId, hero.ChildIds, hero.SiblingIds);
         var scenarioFamily = baseline?.ScenarioFamily;
-        var specialRelations = CaptureSpecialRelations(hero, baseline, ownerId, playerId);
-        var mutableBonds = CaptureMutableBonds(hero, ownerId, playerId);
-        diagnostics.ObserveStorage(hero, ownerId, specialRelations);
+        var bonds = CaptureBonds(hero, ownerId, playerId);
+        diagnostics.ObserveStorage(hero, ownerId, bonds);
         diagnostics.ObserveProfile(hero, ownerId, playerId, traits);
-        var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId, specialRelations);
+        var playerRelationship = CapturePlayerRelationship(hero, ownerId, playerId, bonds);
 
-        if (playerRelationship == null && outgoingLevels == null && specialRelations == null &&
-            scenarioFamily == null && liveFamily == null && mutableBonds == null)
+        if (playerRelationship == null && outgoingLevels == null && bonds == null &&
+            scenarioFamily == null && liveFamily == null)
             return null;
 
         return new NativeSocialSnapshot(
             PlayerRelationship: playerRelationship,
             OutgoingLevels: outgoingLevels,
-            SpecialRelations: specialRelations,
+            Bonds: bonds,
             ScenarioFamily: scenarioFamily,
-            LiveFamily: liveFamily,
-            MutableBonds: mutableBonds);
+            LiveFamily: liveFamily);
     }
 
-    // Independent mutable-bond observations so blood roles in specialRelations never hide
-    // a concurrent SWORN_BOND, BELOVED, LOVER, or SPOUSE bond (#68, R4).
-    private IReadOnlyDictionary<string, IReadOnlyList<BondType>>? CaptureMutableBonds(
+    // Reads each native bond source exactly once per capture (#81, D11/D17).
+    // If one source fails, the remaining readable slots are kept; romance is marked unavailable
+    // if auxiliary spouse or stage classification data cannot be read safely.
+    private NativeBondSnapshot? CaptureBonds(
         HeroRecord hero,
         string ownerId,
         string playerId)
@@ -505,104 +501,54 @@ internal sealed class BondInterop
         var swornIds = CaptureDictIds(() => hero.State()?.SwornBonds());
         var romanticIds = CaptureDictIds(() => hero.State()?.SpouseBonds());
         var spouseIds = CaptureSpouseIds(hero);
-        if (swornIds == null || romanticIds == null || spouseIds == null)
-            return null;
-        var belovedIds = CaptureBelovedPartners(hero, ownerId, playerId, romanticIds, spouseIds);
-
-        var partners = new SortedSet<string>(StringComparer.Ordinal);
-        partners.UnionWith(swornIds);
-        partners.UnionWith(romanticIds);
-        partners.UnionWith(spouseIds);
-        partners.Remove(ownerId);
-
-        var result = new SortedDictionary<string, IReadOnlyList<BondType>>(StringComparer.Ordinal);
-        foreach (var partner in partners)
-        {
-            if (string.IsNullOrWhiteSpace(partner))
-                continue;
-            var held = new List<BondType>(2);
-            if (swornIds.Contains(partner))
-                held.Add(BondType.SWORN_BOND);
-            if (spouseIds.Contains(partner))
-                held.Add(BondType.SPOUSE);
-            else if (romanticIds.Contains(partner))
-                held.Add(belovedIds?.Contains(partner) == true ? BondType.BELOVED : BondType.LOVER);
-            if (held.Count > 0)
-                result[partner] = held.ToArray();
-        }
+        var result = NativeBondReader.Build(
+            ownerId,
+            swornIds,
+            romanticIds,
+            spouseIds,
+            partnerId => ClassifyUnmarriedRomance(hero, ownerId, playerId, partnerId));
+        if (result == null)
+            diagnostics.Warn($"BondInterop.CaptureSocial bonds unavailable for {ownerId}: all sources unreadable.");
+        else if (result.Sworn == null || result.Romance == null || result.Spouse == null)
+            diagnostics.Warn(
+                $"BondInterop.CaptureSocial bonds partial for {ownerId}: " +
+                $"sworn={(result.Sworn == null ? "null" : "ok")}, " +
+                $"romance={(result.Romance == null ? "null" : "ok")}, " +
+                $"spouse={(result.Spouse == null ? "null" : "ok")}.");
         return result;
     }
 
-    // Family, sworn, romance and spouse sources collapse to one role per
-    // directed partner. If any input is unavailable or a conflict stays
-    // unresolved, the owner's whole map is omitted for this tick (the
-    // previous confirmed map stands server-side) and the conflict is logged;
-    // the other observations above are still sent.
-    private IReadOnlyDictionary<string, SpecialRelationType>? CaptureSpecialRelations(
-        HeroRecord hero,
-        HeroMetadata? baseline,
-        string ownerId,
-        string playerId)
-    {
-        var romanticBonds = CaptureDictIds(() => hero.State()?.SpouseBonds());
-        var spouses = CaptureSpouseIds(hero);
-        var belovedPartners = CaptureBelovedPartners(hero, ownerId, playerId, romanticBonds, spouses);
-        var inputs = new SpecialRelationsNormalizer.Inputs(
-            ownerId,
-            baseline?.FamilyRoles,
-            CaptureDictIds(() => hero.State()?.SwornBonds()),
-            romanticBonds,
-            spouses,
-            belovedPartners);
-        if (SpecialRelationsNormalizer.TryNormalize(inputs, out var resolved, out var issues))
-            return resolved;
-        foreach (var diagnostic in issues)
-            diagnostics.Warn(
-                "BondInterop.CaptureSocial specialRelations omitted: " + diagnostic + ".");
-        return null;
-    }
-
-    private static IReadOnlySet<string>? CaptureBelovedPartners(
+    private BondType? ClassifyUnmarriedRomance(
         HeroRecord hero,
         string ownerId,
         string playerId,
-        IReadOnlySet<string>? romanticBonds,
-        IReadOnlySet<string>? spouses)
+        string partnerId)
     {
-        if (romanticBonds == null || romanticBonds.Count == 0)
-            return null;
-        HashSet<string>? beloved = null;
-        if (ownerId != playerId)
-        {
-            if (romanticBonds.Contains(playerId) &&
-                spouses?.Contains(playerId) != true &&
-                IsGirlfriendStage(hero))
-            {
-                beloved = new HashSet<string>(StringComparer.Ordinal) { playerId };
-            }
-            return beloved;
-        }
+        if (ownerId != playerId && partnerId != playerId)
+            return NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: true, observedStage: null);
 
-        foreach (var partnerId in romanticBonds)
-        {
-            if (partnerId == ownerId || spouses?.Contains(partnerId) == true)
-                continue;
-            var partner = WorldInterop.FindHero(partnerId);
-            if (partner != null && IsGirlfriendStage(partner))
-                (beloved ??= new HashSet<string>(StringComparer.Ordinal)).Add(partnerId);
-        }
-        return beloved;
+        var npc = ownerId != playerId ? hero : WorldInterop.FindHero(partnerId);
+        if (npc == null)
+            return null;
+
+        var observed = TryReadRelationStage(npc, ownerId, partnerId);
+        return NativeBondReader.ClassifyUnmarriedStage(isNpcToNpc: false, observedStage: observed);
     }
 
-    private static bool IsGirlfriendStage(HeroRecord npc)
+    private NativeRelationStage? TryReadRelationStage(HeroRecord npc, string ownerId, string partnerId)
     {
         try
         {
-            return NativeRelationCodes.MapStage(npc.RelationStageCode()).Stage == RelationStage.GIRLFRIEND;
+            var code = npc.RelationStageCode();
+            var stage = NativeRelationCodes.MapStage(code);
+            if (stage.UnknownCode != null)
+                diagnostics.Warn($"BondInterop.ClassifyUnmarriedRomance unknown stage code={stage.UnknownCode} for {ownerId}->{partnerId}.");
+            return stage;
         }
-        catch
+        catch (Exception ex)
         {
-            return false;
+            diagnostics.Warn($"BondInterop.ClassifyUnmarriedRomance stage read failed for {ownerId}->{partnerId}: {ex.Message}");
+            return null;
         }
     }
 
@@ -614,7 +560,7 @@ internal sealed class BondInterop
         HeroRecord hero,
         string ownerId,
         string playerId,
-        IReadOnlyDictionary<string, SpecialRelationType>? specialRelations)
+        NativeBondSnapshot? bonds)
     {
         if (ownerId == playerId)
             return null;
@@ -627,8 +573,7 @@ internal sealed class BondInterop
             var stage = NativeRelationCodes.MapStage(stageCode);
             var level = NativeRelationCodes.MapPlayerLevel(stageCode, levelCode);
             var displayedType = TryReadDisplayedType(hero);
-            diagnostics.ObservePlayer(hero, ownerId, playerId, displayedType, stage.Stage != null,
-                specialRelations);
+            diagnostics.ObservePlayer(hero, ownerId, playerId, displayedType, stage.Stage != null, bonds);
             var metrics = new NativePlayerMetrics(read.Favor, read.Respect, read.Gratitude, read.Approval);
             return new NativePlayerRelationship(stage, level, metrics, representativeScore);
         }
@@ -820,14 +765,14 @@ internal sealed class BondInterop
         if (first?.State() == null || second?.State() == null)
             return new BondRepairResult(commandId, pair, BondRepairStatus.INCOMPLETE, Reason: "hero_unavailable");
 
-        var rolesA = CaptureMutableBonds(first, pair.HeroA, playerId ?? "");
-        var rolesB = CaptureMutableBonds(second, pair.HeroB, playerId ?? "");
-        if (rolesA == null || rolesB == null)
-            return new BondRepairResult(commandId, pair, BondRepairStatus.INCOMPLETE, Reason: "role_check_unavailable");
-        var current = (rolesA.GetValueOrDefault(pair.HeroB) ?? Array.Empty<BondType>())
-            .Union(rolesB.GetValueOrDefault(pair.HeroA) ?? Array.Empty<BondType>()).ToArray();
-        if (BondRepairVerifier.CheckRoles(relation, current, restoredLevelAToB != null || restoredLevelBToA != null) is { } stop)
-            return new BondRepairResult(commandId, pair, stop, Reason: "protected_or_changed_role");
+        var bondsA = CaptureBonds(first, pair.HeroA, playerId ?? "");
+        var bondsB = CaptureBonds(second, pair.HeroB, playerId ?? "");
+        if (BondRepairVerifier.CheckSnapshotRoles(
+                relation, bondsA, bondsB, pair.HeroA, pair.HeroB,
+                restoredLevelAToB != null || restoredLevelBToA != null) is { } stop)
+            return new BondRepairResult(
+                commandId, pair, stop,
+                Reason: stop == BondRepairStatus.INCOMPLETE ? "role_check_unavailable_or_unclassified" : "protected_or_changed_role");
 
         bool? HasBond(HeroRecord owner, string partnerId)
         {
@@ -1175,25 +1120,25 @@ internal sealed class BondInterop
     }
 
     public bool AreSpouses(HeroRecord first, HeroRecord second) =>
-        ReadSpouseOrLover(first, second.NativeId()) == SpecialRelationType.SPOUSE ||
-        ReadSpouseOrLover(second, first.NativeId()) == SpecialRelationType.SPOUSE;
+        ReadSpouseOrLover(first, second.NativeId()) == BondType.SPOUSE ||
+        ReadSpouseOrLover(second, first.NativeId()) == BondType.SPOUSE;
 
     public bool AreLovers(HeroRecord first, HeroRecord second) =>
-        ReadSpouseOrLover(first, second.NativeId()) == SpecialRelationType.LOVER ||
-        ReadSpouseOrLover(second, first.NativeId()) == SpecialRelationType.LOVER;
+        ReadSpouseOrLover(first, second.NativeId()) == BondType.LOVER ||
+        ReadSpouseOrLover(second, first.NativeId()) == BondType.LOVER;
 
-    private SpecialRelationType? ReadSpouseOrLover(HeroRecord hero, string partnerId)
+    private BondType? ReadSpouseOrLover(HeroRecord hero, string partnerId)
     {
         if (spouses == null)
             return null;
         var inPrimary = spouses.State != null && MatchesState(spouses.State, hero.State(), partnerId);
         var inSecondary = spouses.SecondaryState != null && MatchesState(spouses.SecondaryState, hero.State(), partnerId);
         if (inSecondary)
-            return SpecialRelationType.SPOUSE;
+            return BondType.SPOUSE;
         if (inPrimary)
-            return spouses.SecondaryState == null ? SpecialRelationType.SPOUSE : SpecialRelationType.LOVER;
+            return spouses.SecondaryState == null ? BondType.SPOUSE : BondType.LOVER;
         if (spouses.Hero?.GetValue(hero) is NativeBondList entries && Contains(entries, partnerId))
-            return SpecialRelationType.SPOUSE;
+            return BondType.SPOUSE;
         return null;
     }
 

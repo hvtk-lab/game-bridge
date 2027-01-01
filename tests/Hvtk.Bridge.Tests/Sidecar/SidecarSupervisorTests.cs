@@ -10,6 +10,34 @@ public sealed class SidecarSupervisorTests
     private static readonly ServerIdentity CompatibleIdentity = new("hero-ai-server", "0.2.0", WireProtocol.Version, "ready");
 
     [Fact]
+    public async Task ReadinessProbeEnforcesProtocolV3AndRejectsV2()
+    {
+        Assert.Equal(3, WireProtocol.Version);
+        Assert.Equal(3, SidecarReadiness.ExpectedProtocolVersion);
+        using var v2Client = new HttpClient(new StubHandler(
+            """{"application":"hero-ai-server","version":"0.2.0","protocolVersion":2,"status":"ready"}"""))
+        { BaseAddress = new Uri("http://127.0.0.1:18420") };
+        var v2 = await SidecarReadiness.ProbeAsync(v2Client, CancellationToken.None);
+        Assert.Equal(SidecarProbeResult.Incompatible, v2.Result);
+        Assert.Contains("protocol version 2", v2.Detail);
+
+        using var v3Client = new HttpClient(new StubHandler(
+            """{"application":"hero-ai-server","version":"0.2.0","protocolVersion":3,"status":"ready"}"""))
+        { BaseAddress = new Uri("http://127.0.0.1:18420") };
+        var v3 = await SidecarReadiness.ProbeAsync(v3Client, CancellationToken.None);
+        Assert.Equal(SidecarProbeResult.Ready, v3.Result);
+    }
+
+    private sealed class StubHandler(string json) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+            });
+    }
+
+    [Fact]
     public async Task ReusesCompatibleExternalServerWithoutLaunchingOrStopping()
     {
         var launched = false;

@@ -150,8 +150,8 @@ public sealed class JournalEventFormatterTests
         foreach (var code in locales)
         {
             var catalog = LoadLocale(code);
-            foreach (var role in Enum.GetValues<SpecialRelationType>())
-                Assert.Contains(JournalEventFormatter.RelationKey(role), catalog.Keys);
+            foreach (var bond in Enum.GetValues<BondType>())
+                Assert.Contains(JournalEventFormatter.BondKey(bond), catalog.Keys);
             Assert.Equal(en.Keys.Order(), catalog.Keys.Order());
 
             var tryText = TryFrom(catalog);
