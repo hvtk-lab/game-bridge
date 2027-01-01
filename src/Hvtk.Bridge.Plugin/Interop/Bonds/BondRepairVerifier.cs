@@ -25,6 +25,52 @@ internal static class BondRepairVerifier
         return null;
     }
 
+    /// <summary>
+    /// R2 / D22 snapshot role guard: inspects both classified slots and <see cref="NativeBondSnapshot.UnclassifiedRomance"/>
+    /// before mutating or accepting readback. Returns a retryable <see cref="BondRepairStatus.INCOMPLETE"/> when a
+    /// romantic repair lacks classified subtype proof, and protects active unclassified romance from friendship level writes.
+    /// </summary>
+    internal static BondRepairStatus? CheckSnapshotRoles(
+        BondType requested,
+        NativeBondSnapshot? bondsA,
+        NativeBondSnapshot? bondsB,
+        string heroA,
+        string heroB,
+        bool writesLevels)
+    {
+        if (bondsA?.Sworn == null || bondsA.Romance == null || bondsA.Spouse == null ||
+            bondsB?.Sworn == null || bondsB.Romance == null || bondsB.Spouse == null)
+            return BondRepairStatus.INCOMPLETE;
+
+        static IEnumerable<BondType> RolesToward(NativeBondSnapshot snapshot, string partnerId)
+        {
+            if (snapshot.Sworn!.Contains(partnerId, StringComparer.Ordinal))
+                yield return BondType.SWORN_BOND;
+            if (snapshot.Romance!.TryGetValue(partnerId, out var romance))
+                yield return romance;
+            if (snapshot.Spouse!.Contains(partnerId, StringComparer.Ordinal))
+                yield return BondType.SPOUSE;
+        }
+
+        var current = RolesToward(bondsA, heroB).Union(RolesToward(bondsB, heroA)).ToArray();
+        var hasUnclassifiedRomance =
+            (bondsA.UnclassifiedRomance?.Contains(heroB, StringComparer.Ordinal) == true) ||
+            (bondsB.UnclassifiedRomance?.Contains(heroA, StringComparer.Ordinal) == true);
+
+        if (current.Contains(BondType.SPOUSE))
+            return BondRepairStatus.SKIPPED_PROTECTED;
+
+        if (requested is BondType.BELOVED or BondType.LOVER &&
+            hasUnclassifiedRomance &&
+            !current.Contains(requested))
+            return BondRepairStatus.INCOMPLETE;
+
+        if (requested == BondType.SWORN_BOND && hasUnclassifiedRomance && writesLevels)
+            return BondRepairStatus.SUPERSEDED;
+
+        return CheckRoles(requested, current, writesLevels);
+    }
+
     internal static bool? SharedChild(
         HeroPair pair, ISet<string> first, ISet<string> second,
         IEnumerable<(string Id, string? Father, string? Mother)> roster)

@@ -767,21 +767,12 @@ internal sealed class BondInterop
 
         var bondsA = CaptureBonds(first, pair.HeroA, playerId ?? "");
         var bondsB = CaptureBonds(second, pair.HeroB, playerId ?? "");
-        if (bondsA?.Sworn == null || bondsA.Romance == null || bondsA.Spouse == null ||
-            bondsB?.Sworn == null || bondsB.Romance == null || bondsB.Spouse == null)
-            return new BondRepairResult(commandId, pair, BondRepairStatus.INCOMPLETE, Reason: "role_check_unavailable");
-        static IEnumerable<BondType> RolesToward(NativeBondSnapshot snapshot, string partnerId)
-        {
-            if (snapshot.Sworn!.Contains(partnerId, StringComparer.Ordinal))
-                yield return BondType.SWORN_BOND;
-            if (snapshot.Romance!.TryGetValue(partnerId, out var romance))
-                yield return romance;
-            if (snapshot.Spouse!.Contains(partnerId, StringComparer.Ordinal))
-                yield return BondType.SPOUSE;
-        }
-        var current = RolesToward(bondsA, pair.HeroB).Union(RolesToward(bondsB, pair.HeroA)).ToArray();
-        if (BondRepairVerifier.CheckRoles(relation, current, restoredLevelAToB != null || restoredLevelBToA != null) is { } stop)
-            return new BondRepairResult(commandId, pair, stop, Reason: "protected_or_changed_role");
+        if (BondRepairVerifier.CheckSnapshotRoles(
+                relation, bondsA, bondsB, pair.HeroA, pair.HeroB,
+                restoredLevelAToB != null || restoredLevelBToA != null) is { } stop)
+            return new BondRepairResult(
+                commandId, pair, stop,
+                Reason: stop == BondRepairStatus.INCOMPLETE ? "role_check_unavailable_or_unclassified" : "protected_or_changed_role");
 
         bool? HasBond(HeroRecord owner, string partnerId)
         {

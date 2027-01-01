@@ -200,4 +200,40 @@ public sealed class BondRepairGuardTests
                 () => true));
         Assert.Equal(BondRepairStatus.ALREADY_APPLIED, dup.Status);
     }
+
+    [Fact]
+    public void R2_3_CheckSnapshotRolesDefersUnclassifiedRomanceAndProtectsLevels()
+    {
+        var emptySworn = Array.Empty<string>();
+        var emptyRomance = new Dictionary<string, BondType>();
+        var emptySpouse = Array.Empty<string>();
+
+        var uA = new NativeBondSnapshot(emptySworn, emptyRomance, emptySpouse, UnclassifiedRomance: new[] { "npc_b" });
+        var uB = new NativeBondSnapshot(emptySworn, emptyRomance, emptySpouse, UnclassifiedRomance: new[] { "npc_a" });
+
+        // Romantic repair when only UnclassifiedRomance is observed -> retryable INCOMPLETE (never APPLIED/ALREADY_APPLIED).
+        Assert.Equal(
+            BondRepairStatus.INCOMPLETE,
+            BondRepairVerifier.CheckSnapshotRoles(BondType.BELOVED, uA, uB, "npc_a", "npc_b", writesLevels: false));
+        Assert.Equal(
+            BondRepairStatus.INCOMPLETE,
+            BondRepairVerifier.CheckSnapshotRoles(BondType.LOVER, uA, uB, "npc_a", "npc_b", writesLevels: true));
+
+        // SWORN_BOND repair writing friendship levels alongside UnclassifiedRomance -> SUPERSEDED (never overwrite romance levels).
+        var swornPlusUA = new NativeBondSnapshot(new[] { "npc_b" }, emptyRomance, emptySpouse, UnclassifiedRomance: new[] { "npc_b" });
+        var swornPlusUB = new NativeBondSnapshot(new[] { "npc_a" }, emptyRomance, emptySpouse, UnclassifiedRomance: new[] { "npc_a" });
+        Assert.Equal(
+            BondRepairStatus.SUPERSEDED,
+            BondRepairVerifier.CheckSnapshotRoles(BondType.SWORN_BOND, swornPlusUA, swornPlusUB, "npc_a", "npc_b", writesLevels: true));
+
+        // SWORN_BOND repair without level writes alongside UnclassifiedRomance is permitted independently.
+        Assert.Null(
+            BondRepairVerifier.CheckSnapshotRoles(BondType.SWORN_BOND, swornPlusUA, swornPlusUB, "npc_a", "npc_b", writesLevels: false));
+
+        // Active SPOUSE always returns SKIPPED_PROTECTED.
+        var spouseA = new NativeBondSnapshot(emptySworn, emptyRomance, new[] { "npc_b" });
+        Assert.Equal(
+            BondRepairStatus.SKIPPED_PROTECTED,
+            BondRepairVerifier.CheckSnapshotRoles(BondType.BELOVED, spouseA, uB, "npc_a", "npc_b", writesLevels: false));
+    }
 }
