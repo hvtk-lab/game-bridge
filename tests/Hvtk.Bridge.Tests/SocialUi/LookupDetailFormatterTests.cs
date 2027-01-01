@@ -164,7 +164,7 @@ public sealed class LookupDetailFormatterTests
             Filters: new[] { LookupFilter.HOUSEHOLD },
             Facts: new[] { new LookupFact(LookupFactCategory.HOUSEHOLD, LookupFactCode.FellowRetainer, FamilyEvidenceSource.LIVE) });
         var sections = LookupDetailFormatter.BuildDetailsSections(fellowRow, HeroGender.MALE, Array.Empty<LookupCoverageNotice>(), text);
-        Assert.Contains(sections[1].Lines, l => l.Contains("Đồng môn") && l.Contains("Cả hai cùng phục vụ trong phủ của bạn."));
+        Assert.Contains(sections[1].Lines, l => l.Contains("Cùng phục vụ") && l.Contains("Cả hai cùng phục vụ trong phủ của bạn."));
 
         var emptyWithNotice = LookupDetailFormatter.FormatEmptyConnectionsMessage(
             hasAnyConnections: false,
@@ -249,5 +249,36 @@ public sealed class LookupDetailFormatterTests
             },
         };
         Assert.Equal("Brother · +1", LookupDetailFormatter.FormatRelationColumn(brotherAndClan, LookupFilter.ALL, HeroGender.MALE, text));
+    }
+
+    [Fact]
+    public void LookupLocalesPreserveMeaningAndArguments()
+    {
+        var localesDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/Hvtk.Social.UI/Locales"));
+        var en = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(localesDir, "en.json")))!;
+        var placeholderRegex = new System.Text.RegularExpressions.Regex(@"\{(\d+)\}");
+
+        foreach (var locale in new[] { "en", "vi", "ja", "ko", "zh-Hans", "zh-Hant" })
+        {
+            var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(localesDir, $"{locale}.json")))!;
+            foreach (var (key, enValue) in en)
+            {
+                if (!key.StartsWith("lookup.", StringComparison.Ordinal))
+                    continue;
+                Assert.True(dict.TryGetValue(key, out var val), $"Missing key '{key}' in {locale}.json");
+                Assert.False(string.IsNullOrWhiteSpace(val), $"Blank key '{key}' in {locale}.json");
+                Assert.NotEqual(key, val);
+
+                var enArgs = placeholderRegex.Matches(enValue).Select(m => m.Value).OrderBy(x => x).ToArray();
+                var locArgs = placeholderRegex.Matches(val!).Select(m => m.Value).OrderBy(x => x).ToArray();
+                Assert.Equal(enArgs, locArgs);
+            }
+
+            Assert.NotEqual(dict["filter.household"], dict["filter.clan"]);
+            Assert.NotEqual(dict["lookup.sibling.full"], dict["lookup.sibling.half"]);
+            Assert.NotEqual(dict["lookup.qualifier.lastKnown"], dict["lookup.qualifier.historical"]);
+            Assert.NotEqual("Đồng môn", dict["lookup.role.fellowRetainer"]);
+            Assert.NotEqual("同門", dict["lookup.role.fellowRetainer"]);
+        }
     }
 }

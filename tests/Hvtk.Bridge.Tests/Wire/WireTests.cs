@@ -49,6 +49,8 @@ public sealed class WireTests
         var sync = RoundTrip<SessionSyncRequest>(legacy ? "session-sync-request.json" : "bridge-sync-session-request.json");
         Assert.NotNull(sync.SessionEpoch);
         Assert.Null(sync.Campaign.BranchId);
+        if (!legacy)
+            Assert.Equal(WireProtocol.Version, sync.SchemaVersion);
         Assert.Equal(sync.SessionEpoch, RoundTrip<SessionSyncResponse>(legacy ? "session-sync-response.json" : "server-sync-session-response.json").SessionEpoch);
         var events = RoundTrip<EventBatch>(legacy ? "event-batch-request.json" : "bridge-send-events-request.json");
         Assert.Equal(1L, events.BatchSequence);
@@ -76,14 +78,19 @@ public sealed class WireTests
         Assert.Null(lookup.Rows[0].Score);
         Assert.Equal(LookupFactCode.BorrowedRetainer, lookup.Rows[0].Facts[0].Code);
         Assert.Equal(LookupFactCode.ClanAffiliation, lookup.Rows[0].Facts[1].Code);
-        Assert.NotNull(lookup.Rows[1].Score);
-        Assert.Equal(0, lookup.Rows[1].Score!.Metrics.Favor);
-        Assert.Equal(LookupPartnerStatus.DECEASED, lookup.Rows[1].PartnerStatus);
-        Assert.Equal(FamilyEvidenceSource.CURATED_HISTORICAL, lookup.Rows[1].Facts[2].Source);
-        Assert.Equal(LookupFactStatus.AT_SCENARIO_START, lookup.Rows[1].Facts[3].Status);
+        var kinSworn = Assert.Single(lookup.Rows, r => r.Partner.HeroId == "hero_kin_sworn");
+        Assert.NotNull(kinSworn.Score);
+        Assert.Equal(0, kinSworn.Score!.Metrics.Favor);
+        Assert.Equal(LookupPartnerStatus.DECEASED, kinSworn.PartnerStatus);
+        Assert.Equal(FamilyEvidenceSource.CURATED_HISTORICAL, kinSworn.Facts[2].Source);
+        var scenarioClan = Assert.Single(kinSworn.Facts, f => f.Code == LookupFactCode.Clanmate);
+        Assert.Equal(LookupFactStatus.AT_SCENARIO_START, scenarioClan.Status);
+        Assert.Equal(new[] { LookupFilter.BONDS, LookupFilter.FAMILY }, kinSworn.Filters);
+        Assert.DoesNotContain(LookupFilter.CLAN, kinSworn.Filters);
         Assert.Equal(LookupPartnerStatus.NOT_IN_PLAY, lookup.Rows[2].PartnerStatus);
         Assert.Equal(LookupFactStatus.LAST_KNOWN, lookup.Rows[2].Facts[1].Status);
         Assert.Equal(new[] { LookupCoverageNotice.HOUSEHOLD_INCOMPLETE }, lookup.CoverageNotices);
+        Assert.False(journal.CanMarkCrush);
         var entry = Assert.Single(journal.RecentEvents);
         Assert.Equal("journal.harmony.kinship", entry.LocalizedDescription?.TemplateKey);
     }

@@ -152,6 +152,7 @@ public sealed record SocialJournal
     public SocialLookup? Lookup { get; init; }
     public IReadOnlyList<SocialEvent> RecentEvents { get; init; } = Array.Empty<SocialEvent>();
     public bool IsCrush { get; init; }
+    public bool CanMarkCrush { get; init; }
     public IReadOnlyList<string> CrushHeroIds { get; init; } = Array.Empty<string>();
 }
 

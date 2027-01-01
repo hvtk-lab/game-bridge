@@ -245,8 +245,8 @@ public sealed class BridgeConnection : IDisposable
         if (DateTimeOffset.UtcNow < session.NextPoll)
             return;
         var commands = await http.Poll(key, epoch, ct).ConfigureAwait(false);
-        if (commands.CampaignKey != key || commands.SchemaVersion != 1)
-            throw new JsonException("The polled commands did not match the active campaign and schema.");
+        if (commands.CampaignKey != key)
+            throw new JsonException("The polled commands did not match the active campaign.");
         session.ReplaceCommands(commands.Commands);
         session.NextPoll = DateTimeOffset.UtcNow.AddSeconds(1);
     }

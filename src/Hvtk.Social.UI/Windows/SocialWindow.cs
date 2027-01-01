@@ -83,6 +83,10 @@ internal sealed class SocialWindow
     private GameObject[] detailsPanelObjects = Array.Empty<GameObject>();
     private Text? detailsTitleLabel;
     private Text? detailsBodyLabel;
+    private ScrollRect? detailsScrollRect;
+    private float detailsViewportHeight;
+    private float detailsBodyWidth;
+    private string? lastRenderedDetailsPartnerId;
     private EventCardView[] eventCards = Array.Empty<EventCardView>();
     private float eventViewportHeight;
     private float eventBodyWidth;
@@ -258,6 +262,14 @@ internal sealed class SocialWindow
             {
                 _ = completedCrushUpdate.Exception;
                 error = FailureText();
+                if (selected != null)
+                {
+                    crushUpdateRequest = null;
+                    crushUpdateCancellation?.Dispose();
+                    crushUpdateCancellation = null;
+                    Refresh();
+                    return true;
+                }
             }
             crushUpdateRequest = null;
             crushUpdateCancellation?.Dispose();
@@ -365,6 +377,10 @@ internal sealed class SocialWindow
         detailsPanelObjects = Array.Empty<GameObject>();
         detailsTitleLabel = null;
         detailsBodyLabel = null;
+        detailsScrollRect = null;
+        detailsViewportHeight = 0f;
+        detailsBodyWidth = 0f;
+        lastRenderedDetailsPartnerId = null;
         eventCards = Array.Empty<EventCardView>();
 
         ChoiceWindow.Describe(window, journalTab ? language.Text("journalHeading") : language.Text("lookupHeading"));
@@ -591,9 +607,38 @@ internal sealed class SocialWindow
         detailsTitleLabel = Label("", x + 18f, y + 10f, width - 134f, 34f, 20, Gold, TextAnchor.MiddleLeft);
         var closeBtn = ChoiceWindow.AddButton(window!, language.Text("close"), x + width - 106f, y + 10f, 94f, 32f, CloseDetails, 15);
         var divider = ChoiceWindow.AddBox(window!, x + 14f, y + 50f, width - 28f, 1f, DividerColor);
-        detailsBodyLabel = Label("", x + 18f, y + 60f, width - 36f, height - 72f, 16, InkText, TextAnchor.UpperLeft);
+
+        var bodyX = x + 18f;
+        var bodyY = y + 60f;
+        var bodyW = width - 36f;
+        var bodyH = Math.Max(40f, height - 72f);
+        detailsBodyWidth = bodyW;
+        detailsViewportHeight = bodyH;
+
+        var viewportBg = ChoiceWindow.AddBox(window!, bodyX, bodyY, bodyW, bodyH, new Color(0f, 0f, 0f, 0.001f));
+        viewportBg.raycastTarget = true;
+        viewportBg.gameObject.AddComponent<RectMask2D>();
+        var scrollRect = viewportBg.gameObject.AddComponent<ScrollRect>();
+        scrollRect.horizontal = false;
+        scrollRect.vertical = false;
+        scrollRect.movementType = ScrollRect.MovementType.Clamped;
+        scrollRect.inertia = false;
+        scrollRect.scrollSensitivity = 32f;
+        scrollRect.viewport = viewportBg.rectTransform;
+
+        detailsBodyLabel = Label("", 0f, 0f, bodyW, bodyH, 16, InkText, TextAnchor.UpperLeft);
+        detailsBodyLabel.rectTransform.SetParent(viewportBg.rectTransform, worldPositionStays: false);
+        detailsBodyLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
+        detailsBodyLabel.rectTransform.anchorMax = new Vector2(0f, 1f);
+        detailsBodyLabel.rectTransform.pivot = new Vector2(0f, 1f);
+        detailsBodyLabel.rectTransform.anchoredPosition = Vector2.zero;
+        detailsBodyLabel.rectTransform.sizeDelta = new Vector2(bodyW, bodyH);
         detailsBodyLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
-        detailsBodyLabel.verticalOverflow = VerticalWrapMode.Truncate;
+        detailsBodyLabel.verticalOverflow = VerticalWrapMode.Overflow;
+        detailsBodyLabel.raycastTarget = false;
+        scrollRect.content = detailsBodyLabel.rectTransform;
+        detailsScrollRect = scrollRect;
+
         detailsPanelObjects = new[]
         {
             panelBg.gameObject,
@@ -601,7 +646,7 @@ internal sealed class SocialWindow
             detailsTitleLabel.gameObject,
             closeBtn.gameObject,
             divider.gameObject,
-            detailsBodyLabel.gameObject,
+            viewportBg.gameObject,
         };
         SetObjectsVisible(detailsPanelObjects, false);
     }
@@ -853,6 +898,7 @@ internal sealed class SocialWindow
         if (detailsPartnerId == null)
             return;
         detailsPartnerId = null;
+        lastRenderedDetailsPartnerId = null;
         Render();
     }
 
@@ -959,10 +1005,13 @@ internal sealed class SocialWindow
     {
         if (selected == null || selected.HeroId == playerId || crushUpdateRequest != null)
             return;
+        var currentlyCrush = IsSelectedCrush();
+        if (!currentlyCrush && data?.CanMarkCrush != true)
+            return;
         CancelTask(ref crushUpdateCancellation, ref crushUpdateRequest);
         error = null;
         crushUpdateCancellation = new CancellationTokenSource();
-        crushUpdateRequest = setCrush(selected.HeroId, !IsSelectedCrush(), crushUpdateCancellation.Token);
+        crushUpdateRequest = setCrush(selected.HeroId, !currentlyCrush, crushUpdateCancellation.Token);
         Render();
     }
 
@@ -1063,8 +1112,8 @@ internal sealed class SocialWindow
             : null;
         var playerBadgeFact = playerRow != null ? FindHeaderBadgeFact(playerRow) : null;
         var isCrush = IsSelectedCrush();
-        var showSpecialBadge = isDetailLoaded && !isSelectedPlayer && playerBadgeFact != null && !isCrush;
-        var showCrush = isDetailLoaded && !isSelectedPlayer && (playerBadgeFact == null || isCrush);
+        var showCrush = isDetailLoaded && !isSelectedPlayer && (isCrush || data?.CanMarkCrush == true);
+        var showSpecialBadge = isDetailLoaded && !isSelectedPlayer && playerBadgeFact != null && !showCrush;
         if (crushButton != null)
         {
             crushButton.gameObject.SetActive(showCrush);
@@ -1264,7 +1313,21 @@ internal sealed class SocialWindow
                 sb.Append("\n  • ").Append(sections[i].Lines[j]);
         }
         if (detailsBodyLabel != null)
+        {
             detailsBodyLabel.text = sb.ToString();
+            var measuredHeight = detailsBodyLabel.preferredHeight;
+            var contentHeight = Math.Max(detailsViewportHeight, measuredHeight + 12f);
+            detailsBodyLabel.rectTransform.sizeDelta = new Vector2(detailsBodyWidth, contentHeight);
+            if (detailsScrollRect != null)
+            {
+                detailsScrollRect.vertical = contentHeight > detailsViewportHeight + 1f;
+                if (lastRenderedDetailsPartnerId != partnerId)
+                {
+                    detailsScrollRect.verticalNormalizedPosition = 1f;
+                    lastRenderedDetailsPartnerId = partnerId;
+                }
+            }
+        }
 
         rightPrev!.interactable = false;
         rightNext!.interactable = false;

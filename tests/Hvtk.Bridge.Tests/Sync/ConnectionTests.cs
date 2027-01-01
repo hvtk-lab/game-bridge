@@ -52,7 +52,7 @@ public sealed class ConnectionTests
         var handler = new ReadinessGateHandler(
             _ => new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(new ServerIdentity("hero-ai-server", "0.2.0", 2, "ready"), options: WireJson.Options),
+                Content = JsonContent.Create(new ServerIdentity("hero-ai-server", "0.2.0", WireProtocol.Version - 1, "ready"), options: WireJson.Options),
             });
         using var connection = new BridgeConnection(18420, _ => { }, handler);
         connection.EnterWorld(Campaign, Date, Player);
@@ -72,7 +72,7 @@ public sealed class ConnectionTests
                 throw new HttpRequestException("Sidecar starting");
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(new ServerIdentity("hero-ai-server", "0.2.0", 1, "ready"), options: WireJson.Options),
+                Content = JsonContent.Create(new ServerIdentity("hero-ai-server", "0.2.0", WireProtocol.Version, "ready"), options: WireJson.Options),
             };
         });
         using var connection = new BridgeConnection(18420, _ => { }, handler);
@@ -114,7 +114,7 @@ public sealed class ConnectionTests
             switch (request.RequestUri!.AbsolutePath)
             {
                 case "/ready":
-                    return Json(new ServerIdentity("hero-ai-server", "test", 1, "ready"));
+                    return Json(new ServerIdentity("hero-ai-server", "test", WireProtocol.Version, "ready"));
                 case "/api/v1/session/sync":
                     var sync = await request.Content!.ReadFromJsonAsync<SessionSyncRequest>(WireJson.Options, ct);
                     return Json(new SessionSyncResponse("key", "test", SessionEpoch: sync!.SessionEpoch));
@@ -239,7 +239,7 @@ public sealed class ConnectionTests
 
     private static HttpResponseMessage Ready(int _) => new(HttpStatusCode.OK)
     {
-        Content = JsonContent.Create(new ServerIdentity("hero-ai-server", "test", 1, "ready"), options: WireJson.Options),
+        Content = JsonContent.Create(new ServerIdentity("hero-ai-server", "test", WireProtocol.Version, "ready"), options: WireJson.Options),
     };
 
     [Fact]

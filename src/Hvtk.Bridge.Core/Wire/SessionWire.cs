@@ -1,6 +1,11 @@
 namespace Hvtk.Bridge.Wire;
 
-public sealed record SessionSyncRequest(CampaignRef Campaign, GameDate CurrentDate, HeroRef PlayerHero, long? SessionEpoch = null, int SchemaVersion = 1);
+public static class WireProtocol
+{
+    public const int Version = 2;
+}
+
+public sealed record SessionSyncRequest(CampaignRef Campaign, GameDate CurrentDate, HeroRef PlayerHero, long? SessionEpoch = null, int SchemaVersion = WireProtocol.Version);
 
 public sealed record SessionSyncResponse(string CampaignKey, string ServerVersion, int? RewoundFromDay = null, long? SessionEpoch = null);
 
