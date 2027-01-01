@@ -250,12 +250,14 @@ internal static class LookupDetailFormatter
         if (!includeQualifiers)
             return core;
 
+        // F2: Preserve Historical attribution alongside Last known or At scenario start when both apply.
+        if (fact.Source == FamilyEvidenceSource.CURATED_HISTORICAL)
+            core = text("lookup.qualifier.historical", new object[] { core });
+
         if (fact.Status == LookupFactStatus.LAST_KNOWN)
             return text("lookup.qualifier.lastKnown", new object[] { core });
         if (fact.Status == LookupFactStatus.AT_SCENARIO_START)
             return text("lookup.qualifier.scenarioStart", new object[] { core });
-        if (fact.Source == FamilyEvidenceSource.CURATED_HISTORICAL)
-            return text("lookup.qualifier.historical", new object[] { core });
         return core;
     }
 
@@ -312,7 +314,8 @@ internal static class LookupDetailFormatter
             if (f.Category != LookupFactCategory.HOUSEHOLD)
                 continue;
             var label = FormatFactLabel(f, partnerGender, text, includeQualifiers: true);
-            if (f.Code == LookupFactCode.FellowRetainer)
+            // F1: Only state present-tense co-service when FELLOW_RETAINER is ACTIVE.
+            if (f.Code == LookupFactCode.FellowRetainer && f.Status == LookupFactStatus.ACTIVE)
                 label = $"{label} — {text("lookup.details.fellowRetainerNote", Array.Empty<object>())}";
             householdLines.Add(label);
         }

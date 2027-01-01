@@ -173,4 +173,81 @@ public sealed class LookupDetailFormatterTests
         Assert.Contains("Chưa có quan hệ nào được ghi nhận.", emptyWithNotice);
         Assert.Contains("Dữ liệu gia tộc trực tiếp hiện chưa đầy đủ.", emptyWithNotice);
     }
+
+    [Fact]
+    public void FellowRetainerDetailsNoteAppearsOnlyWhenActive()
+    {
+        var catalog = LoadLocale("en");
+        var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
+
+        var activeRow = new SocialLookupRow(
+            new HeroRef("hero_b", "Officer B"),
+            LookupPartnerStatus.ACTIVE,
+            Score: null,
+            Filters: new[] { LookupFilter.HOUSEHOLD },
+            Facts: new[] { new LookupFact(LookupFactCategory.HOUSEHOLD, LookupFactCode.FellowRetainer, FamilyEvidenceSource.LIVE, LookupFactStatus.ACTIVE) });
+        var staleRow = new SocialLookupRow(
+            new HeroRef("hero_b", "Officer B"),
+            LookupPartnerStatus.ACTIVE,
+            Score: null,
+            Filters: new[] { LookupFilter.HOUSEHOLD },
+            Facts: new[] { new LookupFact(LookupFactCategory.HOUSEHOLD, LookupFactCode.FellowRetainer, FamilyEvidenceSource.LIVE, LookupFactStatus.LAST_KNOWN) });
+
+        var activeLines = LookupDetailFormatter.BuildDetailsSections(activeRow, HeroGender.MALE, Array.Empty<LookupCoverageNotice>(), text)
+            .Single(s => s.Heading == catalog["lookup.details.section.household"]).Lines;
+        Assert.Contains(activeLines, l => l.Contains("Both serve your household."));
+
+        var staleLines = LookupDetailFormatter.BuildDetailsSections(staleRow, HeroGender.MALE, new[] { LookupCoverageNotice.HOUSEHOLD_INCOMPLETE }, text)
+            .Single(s => s.Heading == catalog["lookup.details.section.household"]).Lines;
+        Assert.Contains(staleLines, l => l.Contains("Last known") && !l.Contains("Both serve your household."));
+    }
+
+    [Fact]
+    public void LastKnownAndHistoricalQualifiersBothAppearOnce()
+    {
+        var catalog = LoadLocale("en");
+        var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
+
+        var fact = new LookupFact(
+            LookupFactCategory.FAMILY,
+            LookupFactCode.ParentFirstCousin,
+            FamilyEvidenceSource.CURATED_HISTORICAL,
+            LookupFactStatus.LAST_KNOWN,
+            Lineage: LookupLineage.PATERNAL);
+        var label = LookupDetailFormatter.FormatFactLabel(fact, HeroGender.MALE, text, includeQualifiers: true);
+
+        Assert.Equal("Last known · Historical · Paternal Parent's cousin", label);
+        Assert.Equal(1, label.Split("Last known").Length - 1);
+        Assert.Equal(1, label.Split("Historical").Length - 1);
+    }
+
+    [Fact]
+    public void SingleBrotherFactHasNoPlusOneUntilDistinctClanRoleAdded()
+    {
+        var catalog = LoadLocale("en");
+        var text = TextFrom(catalog, CultureInfo.GetCultureInfo("en"));
+
+        var brotherOnly = new SocialLookupRow(
+            new HeroRef("hero_b", "Officer B"),
+            LookupPartnerStatus.ACTIVE,
+            Score: null,
+            Filters: new[] { LookupFilter.FAMILY },
+            Facts: new[] { new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.Brother, FamilyEvidenceSource.LIVE, LookupFactStatus.ACTIVE) });
+
+        Assert.Equal("Brother", LookupDetailFormatter.FormatRelationColumn(brotherOnly, LookupFilter.ALL, HeroGender.MALE, text));
+        var familyLines = LookupDetailFormatter.BuildDetailsSections(brotherOnly, HeroGender.MALE, Array.Empty<LookupCoverageNotice>(), text)
+            .Single(s => s.Heading == catalog["lookup.details.section.family"]).Lines;
+        Assert.Single(familyLines);
+
+        var brotherAndClan = brotherOnly with
+        {
+            Filters = new[] { LookupFilter.FAMILY, LookupFilter.CLAN },
+            Facts = new[]
+            {
+                new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.Brother, FamilyEvidenceSource.LIVE, LookupFactStatus.ACTIVE),
+                new LookupFact(LookupFactCategory.CLAN, LookupFactCode.Clanmate, FamilyEvidenceSource.LIVE, LookupFactStatus.ACTIVE, ClanId: "GI_1"),
+            },
+        };
+        Assert.Equal("Brother · +1", LookupDetailFormatter.FormatRelationColumn(brotherAndClan, LookupFilter.ALL, HeroGender.MALE, text));
+    }
 }
