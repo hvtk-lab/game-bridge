@@ -5,7 +5,7 @@ namespace Hvtk.Bridge.Game.Capture;
 
 /// <summary>
 /// Captures optional runtime scenario identity proof and loaded gentry-clan anchor family records
-/// (including deceased/off-roster anchors outside the playable roster) for Server-side vanilla verification.
+/// for deceased/off-roster members not already carrying a complete live family snapshot in the tick.
 /// </summary>
 internal static class ScenarioProfileCapture
 {
@@ -14,22 +14,11 @@ internal static class ScenarioProfileCapture
     public const string ExpectedStoryHeroSha256 = "8d2bc5bddb2df41b94ba49ef8b23106dd106926c7735883cb8bd5c97e60eb1c8";
     public const string ExpectedGentrySha256 = "7b5713131586871a548e9fa1fc3b8bcc18bf5f3ae193349b9f89b6b3c5426b55";
 
-    /// <summary>Fallback anchor IDs used when static gentry clan memberships are unavailable.</summary>
-    public static readonly string[] FallbackAnchorIds =
-    {
-        "WJ10819", // Cao Song
-        "WJ10001", // Cao Cao
-        "WJ10816", // Cao De
-        "WJ10036", // Cao Ren
-        "WJ10137", // Cao Chun
-        "WJ10031", // Cao Hong
-        "WJ10135", // Cao Xiu
-        "WJ10034", // Xiahou Dun
-        "WJ10035", // Xiahou Yuan
-        "WJ10398", // Xiahou Shang
-    };
-
-    public static NativeScenarioProfileSnapshot? Capture(GameMetadata? metadata, Func<string, NativeFamilySnapshot?> readRuntimeFamily)
+    public static NativeScenarioProfileSnapshot? Capture(
+        GameMetadata? metadata,
+        Func<string, NativeFamilySnapshot?> readRuntimeFamily,
+        IReadOnlySet<string>? alreadyCapturedLiveFamilyIds = null,
+        Action<string>? warn = null)
     {
         if (metadata == null)
             return null;
@@ -39,17 +28,27 @@ internal static class ScenarioProfileCapture
             string.Equals(metadata.StoryHeroCatalogueSha256, ExpectedStoryHeroSha256, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(metadata.GentryCatalogueSha256, ExpectedGentrySha256, StringComparison.OrdinalIgnoreCase);
 
-        var targetIds = new SortedSet<string>(FallbackAnchorIds, StringComparer.Ordinal);
-        if (metadata.ScenarioClansComplete && metadata.ScenarioClans.Count > 0)
+        if (!metadata.ScenarioClansComplete || metadata.ScenarioClans.Count == 0)
         {
-            foreach (var clan in metadata.ScenarioClans.Values)
+            return new NativeScenarioProfileSnapshot(
+                ProfileId: hashesMatch ? VanillaProfileId : null,
+                HeroCatalogueSha256: metadata.HeroCatalogueSha256,
+                StoryHeroCatalogueSha256: metadata.StoryHeroCatalogueSha256,
+                GentryCatalogueSha256: metadata.GentryCatalogueSha256,
+                AnchorFamilies: null);
+        }
+
+        var targetIds = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var clan in metadata.ScenarioClans.Values)
+        {
+            if (clan.MemberHeroIds == null)
+                continue;
+            foreach (var memberId in clan.MemberHeroIds)
             {
-                if (clan.MemberHeroIds == null)
-                    continue;
-                foreach (var memberId in clan.MemberHeroIds)
+                if (!string.IsNullOrWhiteSpace(memberId) &&
+                    (alreadyCapturedLiveFamilyIds == null || !alreadyCapturedLiveFamilyIds.Contains(memberId)))
                 {
-                    if (!string.IsNullOrWhiteSpace(memberId))
-                        targetIds.Add(memberId);
+                    targetIds.Add(memberId);
                 }
             }
         }
@@ -57,9 +56,16 @@ internal static class ScenarioProfileCapture
         var anchors = new SortedDictionary<string, NativeFamilySnapshot>(StringComparer.Ordinal);
         foreach (var id in targetIds)
         {
-            var snap = readRuntimeFamily(id);
-            if (snap != null)
-                anchors[id] = snap;
+            try
+            {
+                var snap = readRuntimeFamily(id);
+                if (snap != null)
+                    anchors[id] = snap;
+            }
+            catch (Exception ex)
+            {
+                warn?.Invoke($"Scenario profile anchor read failed for '{id}': {ex.GetType().Name}: {ex.Message}");
+            }
         }
 
         return new NativeScenarioProfileSnapshot(

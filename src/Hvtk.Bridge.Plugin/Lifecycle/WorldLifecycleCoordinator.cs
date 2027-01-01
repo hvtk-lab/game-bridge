@@ -267,6 +267,13 @@ internal sealed class WorldLifecycleCoordinator
         NativeScenarioProfileSnapshot? scenarioProfile = null;
         try
         {
+            var alreadyCapturedLiveFamilyIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var hero in capture.Heroes)
+            {
+                var live = hero.NativeSocial?.LiveFamily;
+                if (live is { Fathers: not null, Mothers: not null, Children: not null, Siblings: not null })
+                    alreadyCapturedLiveFamilyIds.Add(hero.HeroId);
+            }
             scenarioProfile = ScenarioProfileCapture.Capture(
                 loadingMetadata.IsCompletedSuccessfully ? loadingMetadata.Result : null,
                 id =>
@@ -275,7 +282,9 @@ internal sealed class WorldLifecycleCoordinator
                     return hero == null
                         ? null
                         : FamilyReader.Read(id, hero.FatherId, hero.MotherId, hero.ChildIds, hero.SiblingIds);
-                });
+                },
+                alreadyCapturedLiveFamilyIds,
+                log.LogWarning);
         }
         catch (Exception ex)
         {
