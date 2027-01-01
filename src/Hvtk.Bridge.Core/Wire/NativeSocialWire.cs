@@ -33,13 +33,34 @@ public enum BondType
 /// Independently nullable mutable-bond observations per owner (contract <c>NativeBondSnapshot</c>).
 /// Null means unavailable; empty collection confirms absence. <see cref="Romance"/> carries only
 /// <see cref="BondType.BELOVED"/> or <see cref="BondType.LOVER"/>. <see cref="UnclassifiedRomance"/>
-/// carries confirmed unmarried-romantic partners whose subtype cannot be proven from native stage (D22).
+/// carries confirmed unmarried-romantic partners whose subtype cannot be proven from native stage (D22),
+/// and requires a non-null <see cref="Romance"/> map whenever non-empty (R1c).
 /// </summary>
-public sealed record NativeBondSnapshot(
-    IReadOnlyList<string>? Sworn = null,
-    IReadOnlyDictionary<string, BondType>? Romance = null,
-    IReadOnlyList<string>? Spouse = null,
-    IReadOnlyList<string>? UnclassifiedRomance = null);
+public sealed record NativeBondSnapshot
+{
+    public NativeBondSnapshot(
+        IReadOnlyList<string>? Sworn = null,
+        IReadOnlyDictionary<string, BondType>? Romance = null,
+        IReadOnlyList<string>? Spouse = null,
+        IReadOnlyList<string>? UnclassifiedRomance = null)
+    {
+        if (Romance != null && Romance.Values.Any(v => v is not (BondType.BELOVED or BondType.LOVER)))
+            throw new ArgumentException("romance slot accepts only BELOVED or LOVER", nameof(Romance));
+        if (UnclassifiedRomance != null && UnclassifiedRomance.Count > 0 && Romance == null)
+            throw new ArgumentException("A nonempty unclassifiedRomance requires a complete romance map", nameof(UnclassifiedRomance));
+        if (Romance != null && UnclassifiedRomance != null && UnclassifiedRomance.Any(Romance.ContainsKey))
+            throw new ArgumentException("partner cannot appear in both romance and unclassifiedRomance", nameof(UnclassifiedRomance));
+        this.Sworn = Sworn;
+        this.Romance = Romance;
+        this.Spouse = Spouse;
+        this.UnclassifiedRomance = UnclassifiedRomance;
+    }
+
+    public IReadOnlyList<string>? Sworn { get; }
+    public IReadOnlyDictionary<string, BondType>? Romance { get; }
+    public IReadOnlyList<string>? Spouse { get; }
+    public IReadOnlyList<string>? UnclassifiedRomance { get; }
+}
 
 /// <summary>
 /// A recognized directional level or the unmapped native code observed in

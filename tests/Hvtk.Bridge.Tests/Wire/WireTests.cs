@@ -338,6 +338,21 @@ public sealed class WireTests
         var uDecoded = JsonSerializer.Deserialize<NativeBondSnapshot>(uJson, WireJson.Options)!;
         Assert.Equal(new[] { "u1", "u2" }, uDecoded.UnclassifiedRomance);
         Assert.Equal(BondType.BELOVED, uDecoded.Romance!["b1"]);
+
+        // R1c: Nonempty UnclassifiedRomance without a complete Romance map is rejected on construction and decode.
+        Assert.Throws<ArgumentException>(() => new NativeBondSnapshot(Romance: null, UnclassifiedRomance: new[] { "w" }));
+        Assert.Throws<ArgumentException>(() => JsonSerializer.Deserialize<NativeBondSnapshot>(
+            """{"romance":null,"unclassifiedRomance":["w"]}""", WireJson.Options));
+        Assert.Throws<ArgumentException>(() => JsonSerializer.Deserialize<NativeBondSnapshot>(
+            """{"unclassifiedRomance":["w"]}""", WireJson.Options));
+        Assert.Throws<ArgumentException>(() => new NativeBondSnapshot(
+            Romance: new Dictionary<string, BondType> { ["w"] = BondType.BELOVED },
+            UnclassifiedRomance: new[] { "w" }));
+        // Empty unclassifiedRomance with null romance remains valid.
+        var emptyU = JsonSerializer.Deserialize<NativeBondSnapshot>(
+            """{"romance":null,"unclassifiedRomance":[]}""", WireJson.Options)!;
+        Assert.Null(emptyU.Romance);
+        Assert.Empty(emptyU.UnclassifiedRomance!);
     }
 
     [Fact]
