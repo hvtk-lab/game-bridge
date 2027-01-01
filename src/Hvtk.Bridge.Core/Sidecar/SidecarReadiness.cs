@@ -18,7 +18,7 @@ public readonly record struct SidecarProbe(SidecarProbeResult Result, ServerIden
 public static class SidecarReadiness
 {
     public const string ExpectedApplication = "hero-ai-server";
-    public const int ExpectedProtocolVersion = 1;
+    public const int ExpectedProtocolVersion = WireProtocol.Version;
 
     public static async Task<SidecarProbe> ProbeAsync(HttpClient client, CancellationToken ct)
     {

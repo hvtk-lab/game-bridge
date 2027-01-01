@@ -77,14 +77,40 @@ internal sealed class HeroInterop
     }
 
     /// <summary>
-    /// Display names for partners referenced by the captured heroes but not
-    /// part of the captured roster (directory outside the roster). Roster
-    /// names win on the server; entries that cannot be named are omitted.
+    /// Display names for real partners referenced by captured heroes, family observations,
+    /// clans, or the player's household that are outside the active simulation roster.
+    /// Roster names win on the server; entries that cannot be named are omitted.
     /// </summary>
-    public IReadOnlyDictionary<string, string>? ReferencedNames(IReadOnlyList<HeroSnapshot> heroes)
+    public IReadOnlyDictionary<string, string>? ReferencedNames(
+        IReadOnlyList<HeroSnapshot> heroes,
+        IReadOnlyDictionary<string, NativeClanSnapshot>? scenarioClans = null,
+        IReadOnlyDictionary<string, NativeClanSnapshot>? liveClans = null,
+        NativeHouseholdSnapshot? playerHousehold = null)
     {
         var roster = heroes.Select(hero => hero.HeroId).ToHashSet(StringComparer.Ordinal);
         var referenced = new SortedSet<string>(StringComparer.Ordinal);
+
+        void AddFamily(NativeFamilySnapshot? family)
+        {
+            if (family == null) return;
+            if (family.Fathers != null) referenced.UnionWith(family.Fathers);
+            if (family.Mothers != null) referenced.UnionWith(family.Mothers);
+            if (family.Children != null) referenced.UnionWith(family.Children);
+            if (family.Siblings != null) referenced.UnionWith(family.Siblings.Keys);
+        }
+
+        void AddClans(IReadOnlyDictionary<string, NativeClanSnapshot>? clans)
+        {
+            if (clans == null) return;
+            foreach (var clan in clans.Values)
+            {
+                if (!string.IsNullOrWhiteSpace(clan.HeadHeroId))
+                    referenced.Add(clan.HeadHeroId);
+                if (clan.MemberHeroIds != null)
+                    referenced.UnionWith(clan.MemberHeroIds);
+            }
+        }
+
         foreach (var hero in heroes)
         {
             if (hero.NativeSocial is { } social)
@@ -93,13 +119,26 @@ internal sealed class HeroInterop
                     referenced.UnionWith(social.OutgoingLevels.Keys);
                 if (social.SpecialRelations != null)
                     referenced.UnionWith(social.SpecialRelations.Keys);
+                AddFamily(social.ScenarioFamily);
+                AddFamily(social.LiveFamily);
             }
+        }
+        AddClans(scenarioClans);
+        AddClans(liveClans);
+        if (playerHousehold != null)
+        {
+            if (!string.IsNullOrWhiteSpace(playerHousehold.PrincipalHeroId))
+                referenced.Add(playerHousehold.PrincipalHeroId);
+            if (playerHousehold.RetainerHeroIds != null)
+                referenced.UnionWith(playerHousehold.RetainerHeroIds);
+            if (playerHousehold.BorrowedRetainerHeroIds != null)
+                referenced.UnionWith(playerHousehold.BorrowedRetainerHeroIds);
         }
 
         Dictionary<string, string>? names = null;
         foreach (var id in referenced)
         {
-            if (roster.Contains(id) || string.IsNullOrWhiteSpace(id))
+            if (roster.Contains(id) || string.IsNullOrWhiteSpace(id) || id.StartsWith("placeholder:", StringComparison.Ordinal))
                 continue;
             var name = WorldInterop.FindHero(id) is { } referencedHero
                 ? Name(referencedHero)

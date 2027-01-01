@@ -69,7 +69,7 @@ internal sealed class BridgeHttpClient : IDisposable
     public Task<SocialSettings> UpdateSocialSettings(SocialSettings settings, CancellationToken ct) =>
         Send<SocialSettings>(HttpMethod.Put, "/api/v1/social/settings", settings, fastTimeout, ct);
 
-    public Task<SocialJournal> ReadJournal(
+    public async Task<SocialJournal> ReadJournal(
         string campaignKey,
         long epoch,
         string? heroId,
@@ -84,10 +84,13 @@ internal sealed class BridgeHttpClient : IDisposable
         if (!string.IsNullOrWhiteSpace(category))
             path += $"&category={Uri.EscapeDataString(category)}";
         if (participantIds != null)
-            return Send<SocialJournal>(HttpMethod.Post, path, participantIds, fastTimeout, ct);
+            return await Send<SocialJournal>(HttpMethod.Post, path, participantIds, fastTimeout, ct).ConfigureAwait(false);
         if (heroId != null)
             path += $"&heroId={Uri.EscapeDataString(heroId)}";
-        return Send<SocialJournal>(HttpMethod.Get, path, null, fastTimeout, ct);
+        var journal = await Send<SocialJournal>(HttpMethod.Get, path, null, fastTimeout, ct).ConfigureAwait(false);
+        if (heroId != null && journal.Lookup == null)
+            throw new JsonException("Hero journal response omitted lookup payload (incompatible server protocol).");
+        return journal;
     }
 
     public Task<PlayerCrushes> ReadCrushes(string campaignKey, long epoch, CancellationToken ct) =>

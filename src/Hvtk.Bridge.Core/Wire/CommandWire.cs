@@ -28,7 +28,13 @@ public sealed record ShowNotification(
 public sealed record PromptPlayerChoice(
     string CommandId, LocalizedText Title, LocalizedText Description, IReadOnlyList<LocalizedText> Choices) : ServerCommand(CommandId);
 public sealed record UnknownCommand(string CommandId, string Type, JsonElement Payload) : ServerCommand(CommandId);
-public sealed record CommandBatch(string CampaignKey, IReadOnlyList<ServerCommand> Commands, int SchemaVersion = 1);
+public sealed record CommandBatch(
+    string CampaignKey,
+    IReadOnlyList<ServerCommand> Commands,
+    int SchemaVersion = CommandBatch.CurrentSchemaVersion)
+{
+    public const int CurrentSchemaVersion = 1;
+}
 public enum BondRepairStatus
 {
     APPLIED,

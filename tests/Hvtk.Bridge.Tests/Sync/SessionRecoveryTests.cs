@@ -81,7 +81,7 @@ public sealed class SessionRecoveryTests
             {
                 readyEntered.TrySetResult();
                 await allowReady.Task.WaitAsync(ct);
-                return Json(new ServerIdentity("hero-ai-server", "test", 1, "ready"));
+                return Json(new ServerIdentity("hero-ai-server", "test", WireProtocol.Version, "ready"));
             },
         };
 
@@ -208,7 +208,7 @@ public sealed class SessionRecoveryTests
                 case "/ready":
                     return OnReady != null
                         ? await OnReady(1, ct).ConfigureAwait(false)
-                        : Json(new ServerIdentity("hero-ai-server", "test", 1, "ready"));
+                        : Json(new ServerIdentity("hero-ai-server", "test", WireProtocol.Version, "ready"));
                 case "/api/v1/session/sync":
                     var sync = await request.Content!.ReadFromJsonAsync<SessionSyncRequest>(WireJson.Options, ct).ConfigureAwait(false);
                     return HandleSync(sync!);

@@ -121,6 +121,19 @@ public sealed class BridgeHttpClientTests
             client.Poll("key", 1, sendCts.Token));
     }
 
+    [Fact]
+    public async Task ReadJournalRejectsMissingLookupForHeroScopeButAllowsGlobalScope()
+    {
+        var handler = new FakeHandler(_ => Task.FromResult(Ok(new SocialJournal { Lookup = null })));
+        using var client = new BridgeHttpClient(18420, handler);
+
+        var global = await client.ReadJournal("key", 1, heroId: null, participantIds: null, CancellationToken.None);
+        Assert.Null(global.Lookup);
+
+        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() =>
+            client.ReadJournal("key", 1, heroId: "hero_a", participantIds: null, CancellationToken.None));
+    }
+
     private static HttpResponseMessage Ok<T>(T value) =>
         new(HttpStatusCode.OK) { Content = JsonContent.Create(value, options: WireJson.Options) };
 

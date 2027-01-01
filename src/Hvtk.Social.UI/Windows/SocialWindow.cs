@@ -14,7 +14,7 @@ internal sealed class SocialWindow
     private const float WindowWidth = 1274f;
     private const float WindowHeight = 850f;
     private const int HeroesPerPage = 12;
-    private const int ConnectionsPerPage = 11;
+    private const int ConnectionsPerPage = 10;
     private const int MaxEventCards = 6;
     private const int EventFetchLimit = 200;
     private const float EventCardGap = 6f;
@@ -38,6 +38,7 @@ internal sealed class SocialWindow
     private readonly (HeroRef Hero, bool InPlayerCircle, string SearchName)[] roster;
     private readonly Dictionary<string, HeroRef> rosterById;
     private readonly IReadOnlySet<string> deceasedHeroIds;
+    private readonly IReadOnlyDictionary<string, HeroGender> heroGenders;
     private readonly string playerId;
     private readonly Func<string?, string[]?, CancellationToken, int?, string?, Task<SocialJournal>> read;
     private readonly Func<CancellationToken, Task<PlayerCrushes>> readCrushes;
@@ -79,6 +80,13 @@ internal sealed class SocialWindow
     private GameObject[] connectionHeaderObjects = Array.Empty<GameObject>();
     private GameObject[] connectionLegendObjects = Array.Empty<GameObject>();
     private ConnectionRowView[] connectionRows = Array.Empty<ConnectionRowView>();
+    private GameObject[] detailsPanelObjects = Array.Empty<GameObject>();
+    private Text? detailsTitleLabel;
+    private Text? detailsBodyLabel;
+    private ScrollRect? detailsScrollRect;
+    private float detailsViewportHeight;
+    private float detailsBodyWidth;
+    private string? lastRenderedDetailsPartnerId;
     private EventCardView[] eventCards = Array.Empty<EventCardView>();
     private float eventViewportHeight;
     private float eventBodyWidth;
@@ -99,7 +107,8 @@ internal sealed class SocialWindow
     private string? error;
     private bool journalTab;
     private LookupSubTab lookupSubTab = LookupSubTab.Connections;
-    private ConnectionFilter connectionFilter = ConnectionFilter.All;
+    private LookupFilter connectionFilter = LookupFilter.ALL;
+    private string? detailsPartnerId;
     private EventCategoryFilter lookupEventFilter = EventCategoryFilter.All;
     private EventCategoryFilter journalCategoryFilter = EventCategoryFilter.All;
     private JournalScope journalScope = JournalScope.PlayerCircle;
@@ -125,6 +134,7 @@ internal sealed class SocialWindow
     private sealed class ConnectionRowView
     {
         public Button RowButton = null!;
+        public Button DetailsButton = null!;
         public Image Background = null!;
         public Image Accent = null!;
         public Text Officer = null!;
@@ -134,6 +144,7 @@ internal sealed class SocialWindow
         public Text Relation = null!;
         public Text Score = null!;
         public HeroRef? JumpTarget;
+        public string? PartnerId;
     }
 
     private sealed class EventCardView
@@ -154,10 +165,12 @@ internal sealed class SocialWindow
         Func<BridgeConnectionState> readConnectionState,
         SocialLanguage language,
         IReadOnlyDictionary<string, string>? referencedHeroNames = null,
-        IReadOnlySet<string>? deceasedHeroIds = null)
+        IReadOnlySet<string>? deceasedHeroIds = null,
+        IReadOnlyDictionary<string, HeroGender>? heroGenders = null)
     {
         this.playerId = playerId;
         this.deceasedHeroIds = deceasedHeroIds ?? new HashSet<string>(StringComparer.Ordinal);
+        this.heroGenders = heroGenders ?? new Dictionary<string, HeroGender>(StringComparer.Ordinal);
         this.language = language;
         this.readConnectionState = readConnectionState;
         roster = heroes.Select(entry => (entry.Hero, entry.InPlayerCircle, Fold(entry.Hero.Name))).ToArray();
@@ -249,6 +262,14 @@ internal sealed class SocialWindow
             {
                 _ = completedCrushUpdate.Exception;
                 error = FailureText();
+                if (selected != null)
+                {
+                    crushUpdateRequest = null;
+                    crushUpdateCancellation?.Dispose();
+                    crushUpdateCancellation = null;
+                    Refresh();
+                    return true;
+                }
             }
             crushUpdateRequest = null;
             crushUpdateCancellation?.Dispose();
@@ -266,6 +287,7 @@ internal sealed class SocialWindow
 
     public void Close()
     {
+        detailsPartnerId = null;
         CancelRequest();
         if (window != null && ChoiceWindow.Current == window)
             ChoiceWindow.Close(window);
@@ -278,6 +300,7 @@ internal sealed class SocialWindow
         SortRoster();
         if (error != null)
             error = language.Text("failed");
+        detailsPartnerId = null;
         rosterPage = 0;
         detailPage = 0;
         journalPage = 0;
@@ -309,7 +332,7 @@ internal sealed class SocialWindow
             rosterPage += delta;
             Render();
         }
-        else if (selected != null)
+        else if (selected != null && detailsPartnerId == null)
         {
             detailPage += delta;
             Render();
@@ -351,6 +374,13 @@ internal sealed class SocialWindow
         connectionHeaderObjects = Array.Empty<GameObject>();
         connectionLegendObjects = Array.Empty<GameObject>();
         connectionRows = Array.Empty<ConnectionRowView>();
+        detailsPanelObjects = Array.Empty<GameObject>();
+        detailsTitleLabel = null;
+        detailsBodyLabel = null;
+        detailsScrollRect = null;
+        detailsViewportHeight = 0f;
+        detailsBodyWidth = 0f;
+        lastRenderedDetailsPartnerId = null;
         eventCards = Array.Empty<EventCardView>();
 
         ChoiceWindow.Describe(window, journalTab ? language.Text("journalHeading") : language.Text("lookupHeading"));
@@ -437,9 +467,7 @@ internal sealed class SocialWindow
 
         // Right pane: Sub-tabs + Filter bar
         var subBarY = bodyTop + 88f;
-        var visibleConnections = selected != null && data != null
-            ? LookupDetailFormatter.FilterVisibleConnections(data.Relationships, selected.HeroId)
-            : Array.Empty<SocialRelationship>();
+        var visibleConnections = data?.Lookup?.Rows ?? Array.Empty<SocialLookupRow>();
         var eventCount = data?.RecentEvents.Count ?? 0;
 
         var connTabBtn = SegmentButton(
@@ -455,34 +483,41 @@ internal sealed class SocialWindow
             () => SetLookupSubTab(LookupSubTab.Events), 16);
         eventsTabLabel = evtTabBtn.GetComponentInChildren<Text>();
 
-        var filterX = rightX + 358f;
-        var filterW = rightW - 358f;
         if (lookupSubTab == LookupSubTab.Connections)
         {
-            var filters = new (ConnectionFilter Filter, string Key)[]
+            // Full-width 6-filter bar across all locales and both skins (~133.5 units per chip at 826 width).
+            var filterBarY = subBarY + 40f;
+            var filters = new (LookupFilter Filter, string Key)[]
             {
-                (ConnectionFilter.All, "filter.all"),
-                (ConnectionFilter.Bonds, "filter.bonds"),
-                (ConnectionFilter.Family, "filter.family"),
-                (ConnectionFilter.Hostile, "filter.hostile"),
+                (LookupFilter.ALL, "filter.all"),
+                (LookupFilter.BONDS, "filter.bonds"),
+                (LookupFilter.FAMILY, "filter.family"),
+                (LookupFilter.CLAN, "filter.clan"),
+                (LookupFilter.HOUSEHOLD, "filter.household"),
+                (LookupFilter.HOSTILE, "filter.hostile"),
             };
-            var chipW = (filterW - 18f) / filters.Length;
+            const float chipGap = 5f;
+            var chipW = (rightW - chipGap * (filters.Length - 1)) / filters.Length;
             for (var i = 0; i < filters.Length; i++)
             {
                 var f = filters[i].Filter;
-                SegmentButton(language.Text(filters[i].Key), filterX + i * (chipW + 6f), subBarY, chipW, 34f,
+                SegmentButton(language.Text(filters[i].Key), rightX + i * (chipW + chipGap), filterBarY, chipW, 34f,
                     connectionFilter == f, () => SetConnectionFilter(f), 15);
             }
-            BuildConnectionsTable(rightX, subBarY + 44f, rightW);
+            var tableY = filterBarY + 40f;
+            BuildConnectionsTable(rightX, tableY, rightW);
+            BuildDetailsPanel(rightX, tableY, rightW, footerY - tableY - 12f);
         }
         else
         {
+            var filterX = rightX + 358f;
+            var filterW = rightW - 358f;
             BuildEventCategoryBar(filterX, subBarY, filterW, lookupEventFilter, SetLookupEventFilter);
             BuildEventCards(rightX, subBarY + 44f, rightW, MaxEventCards, footerY - (subBarY + 44f) - 10f);
         }
 
-        var statusTop = lookupSubTab == LookupSubTab.Connections ? subBarY + 96f : subBarY + 56f;
-        detailStatusLabel = Label("", rightX + 12f, statusTop, rightW - 24f, 120f, 19, Muted, TextAnchor.UpperLeft);
+        var statusTop = lookupSubTab == LookupSubTab.Connections ? subBarY + 126f : subBarY + 56f;
+        detailStatusLabel = Label("", rightX + 12f, statusTop, rightW - 24f, 150f, 19, Muted, TextAnchor.UpperLeft);
         detailStatusLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
 
         // Right footer
@@ -498,44 +533,61 @@ internal sealed class SocialWindow
 
     private void BuildConnectionsTable(float x, float y, float width)
     {
-        const float headerH = 36f;
-        const float colOfficerW = 264f;
-        const float colScoreW = 126f;
-        var colRelationW = width - colOfficerW - colScoreW;
-        var officerX = x + 16f;
-        var officerMaxW = colOfficerW - 44f;
+        const float headerH = 34f;
+        const float colOfficerW = 240f;
+        const float colScoreW = 90f;
+        const float colDetailsW = 96f;
+        var colRelationW = width - colOfficerW - colScoreW - colDetailsW;
+        var officerX = x + 14f;
+        var officerMaxW = colOfficerW - 40f;
+        var detailsX = x + width - colDetailsW;
 
         Image? headerBg = ChoiceWindow.IsInkSkin
             ? ChoiceWindow.AddSprite(window!, "popup_bg_二级tab底三宫", x, y, width, headerH, Color.white, sliced: true)
             : ChoiceWindow.AddBox(window!, x, y, width, headerH, HeaderBg);
 
         var headerColor = ChoiceWindow.IsInkSkin ? Color.white : Gold;
-        var colOfficer = Label(language.Text("lookup.col.officer"), officerX, y, colOfficerW - 24f, headerH, 17, headerColor, TextAnchor.MiddleLeft);
-        var colRelation = Label(language.Text("lookup.col.relation"), x + colOfficerW + 8f, y, colRelationW - 16f, headerH, 17, headerColor, TextAnchor.MiddleLeft);
-        var colScore = Label(language.Text("lookup.col.score"), x + colOfficerW + colRelationW, y, colScoreW - 16f, headerH, 17, headerColor, TextAnchor.MiddleRight);
-        connectionHeaderObjects = new[] { headerBg?.gameObject, colOfficer.gameObject, colRelation.gameObject, colScore.gameObject }
+        var colOfficer = Label(language.Text("lookup.col.officer"), officerX, y, colOfficerW - 20f, headerH, 16, headerColor, TextAnchor.MiddleLeft);
+        var colRelation = Label(language.Text("lookup.col.relation"), x + colOfficerW + 8f, y, colRelationW - 14f, headerH, 16, headerColor, TextAnchor.MiddleLeft);
+        var colScore = Label(language.Text("lookup.col.score"), x + colOfficerW + colRelationW, y, colScoreW - 10f, headerH, 16, headerColor, TextAnchor.MiddleRight);
+        var colDetails = Label(language.Text("lookup.details"), detailsX, y, colDetailsW - 6f, headerH, 16, headerColor, TextAnchor.MiddleCenter);
+        connectionHeaderObjects = new[] { headerBg?.gameObject, colOfficer.gameObject, colRelation.gameObject, colScore.gameObject, colDetails.gameObject }
             .Where(go => go != null).Cast<GameObject>().ToArray();
 
-        var rowsTop = y + headerH + 6f;
+        var rowsTop = y + headerH + 4f;
+        var rowHitW = width - colDetailsW - 6f;
         connectionRows = new ConnectionRowView[ConnectionsPerPage];
         for (var i = 0; i < ConnectionsPerPage; i++)
         {
             var index = i;
-            var rowY = rowsTop + i * 40f;
+            var rowY = rowsTop + i * 38f;
             var bgColor = i % 2 == 0 ? RowA : RowB;
-            var btn = ChoiceWindow.AddFlatButton(window!, "", x, rowY, width, 38f, () => JumpToConnectionRow(index), bgColor, InkText, 16);
+            var btn = ChoiceWindow.AddFlatButton(window!, "", x, rowY, rowHitW, 36f, () => JumpToConnectionRow(index), bgColor, InkText, 16);
             var bg = (Image)btn.targetGraphic;
-            var accent = ChoiceWindow.AddBox(window!, x, rowY, 4f, 38f, Sky);
-            var officer = Label("", officerX, rowY, officerMaxW, 38f, 18, InkText, TextAnchor.MiddleLeft);
+            var accent = ChoiceWindow.AddBox(window!, x, rowY, 4f, 36f, Sky);
+            var officer = Label("", officerX, rowY, officerMaxW, 36f, 17, InkText, TextAnchor.MiddleLeft);
             officer.horizontalOverflow = HorizontalWrapMode.Wrap;
             officer.verticalOverflow = VerticalWrapMode.Truncate;
-            var statusIcon = AddIcon(officerX, rowY + 11.5f, 15f, StatusIcons.Player, Gold);
+            var statusIcon = AddIcon(officerX, rowY + 10.5f, 15f, StatusIcons.Player, Gold);
             statusIcon.gameObject.SetActive(false);
-            var relation = Label("", x + colOfficerW + 8f, rowY, colRelationW - 16f, 38f, 17, InkText, TextAnchor.MiddleLeft);
-            var score = Label("", x + colOfficerW + colRelationW, rowY, colScoreW - 16f, 38f, 18, InkText, TextAnchor.MiddleRight);
+            var relation = Label("", x + colOfficerW + 8f, rowY, colRelationW - 14f, 36f, 16, InkText, TextAnchor.MiddleLeft);
+            relation.verticalOverflow = VerticalWrapMode.Truncate;
+            var score = Label("", x + colOfficerW + colRelationW, rowY, colScoreW - 10f, 36f, 17, InkText, TextAnchor.MiddleRight);
+            var detailsBtn = ChoiceWindow.AddFlatButton(
+                window!,
+                language.Text("lookup.details"),
+                detailsX,
+                rowY + 2f,
+                colDetailsW - 4f,
+                32f,
+                () => OpenDetailsRow(index),
+                SegmentOffBg,
+                Gold,
+                14);
             connectionRows[i] = new ConnectionRowView
             {
                 RowButton = btn,
+                DetailsButton = detailsBtn,
                 Background = bg,
                 Accent = accent,
                 Officer = officer,
@@ -546,6 +598,57 @@ internal sealed class SocialWindow
                 Score = score,
             };
         }
+    }
+
+    private void BuildDetailsPanel(float x, float y, float width, float height)
+    {
+        var panelBg = ChoiceWindow.AddBox(window!, x, y, width, height, CardBg);
+        var accent = ChoiceWindow.AddBox(window!, x, y, 4f, height, Gold);
+        detailsTitleLabel = Label("", x + 18f, y + 10f, width - 134f, 34f, 20, Gold, TextAnchor.MiddleLeft);
+        var closeBtn = ChoiceWindow.AddButton(window!, language.Text("close"), x + width - 106f, y + 10f, 94f, 32f, CloseDetails, 15);
+        var divider = ChoiceWindow.AddBox(window!, x + 14f, y + 50f, width - 28f, 1f, DividerColor);
+
+        var bodyX = x + 18f;
+        var bodyY = y + 60f;
+        var bodyW = width - 36f;
+        var bodyH = Math.Max(40f, height - 72f);
+        detailsBodyWidth = bodyW;
+        detailsViewportHeight = bodyH;
+
+        var viewportBg = ChoiceWindow.AddBox(window!, bodyX, bodyY, bodyW, bodyH, new Color(0f, 0f, 0f, 0.001f));
+        viewportBg.raycastTarget = true;
+        viewportBg.gameObject.AddComponent<RectMask2D>();
+        var scrollRect = viewportBg.gameObject.AddComponent<ScrollRect>();
+        scrollRect.horizontal = false;
+        scrollRect.vertical = false;
+        scrollRect.movementType = ScrollRect.MovementType.Clamped;
+        scrollRect.inertia = false;
+        scrollRect.scrollSensitivity = 32f;
+        scrollRect.viewport = viewportBg.rectTransform;
+
+        detailsBodyLabel = Label("", 0f, 0f, bodyW, bodyH, 16, InkText, TextAnchor.UpperLeft);
+        detailsBodyLabel.rectTransform.SetParent(viewportBg.rectTransform, worldPositionStays: false);
+        detailsBodyLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
+        detailsBodyLabel.rectTransform.anchorMax = new Vector2(0f, 1f);
+        detailsBodyLabel.rectTransform.pivot = new Vector2(0f, 1f);
+        detailsBodyLabel.rectTransform.anchoredPosition = Vector2.zero;
+        detailsBodyLabel.rectTransform.sizeDelta = new Vector2(bodyW, bodyH);
+        detailsBodyLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+        detailsBodyLabel.verticalOverflow = VerticalWrapMode.Overflow;
+        detailsBodyLabel.raycastTarget = false;
+        scrollRect.content = detailsBodyLabel.rectTransform;
+        detailsScrollRect = scrollRect;
+
+        detailsPanelObjects = new[]
+        {
+            panelBg.gameObject,
+            accent.gameObject,
+            detailsTitleLabel.gameObject,
+            closeBtn.gameObject,
+            divider.gameObject,
+            viewportBg.gameObject,
+        };
+        SetObjectsVisible(detailsPanelObjects, false);
     }
 
     private GameObject[] BuildPlayerHeaderBadge(float rightEdgeX, float y)
@@ -686,6 +789,7 @@ internal sealed class SocialWindow
         if (journalTab == showJournal)
             return;
         journalTab = showJournal;
+        detailsPartnerId = null;
         journalPage = 0;
         Show();
         Refresh();
@@ -696,17 +800,19 @@ internal sealed class SocialWindow
         if (lookupSubTab == next)
             return;
         lookupSubTab = next;
+        detailsPartnerId = null;
         detailPage = 0;
         Show();
         if (next == LookupSubTab.Events && lookupEventFilter != EventCategoryFilter.All)
             Refresh();
     }
 
-    private void SetConnectionFilter(ConnectionFilter next)
+    private void SetConnectionFilter(LookupFilter next)
     {
         if (connectionFilter == next)
             return;
         connectionFilter = next;
+        detailsPartnerId = null;
         detailPage = 0;
         Show();
     }
@@ -742,6 +848,7 @@ internal sealed class SocialWindow
         {
             selected = null;
             data = null;
+            detailsPartnerId = null;
             selectionHistory.Clear();
             if (journalScope == JournalScope.Officer)
                 journalScope = JournalScope.PlayerCircle;
@@ -770,8 +877,29 @@ internal sealed class SocialWindow
         if (selected != null && selected.HeroId != hero.HeroId)
             selectionHistory.Clear();
         selected = hero;
+        detailsPartnerId = null;
         detailPage = 0;
         Refresh();
+    }
+
+    private void OpenDetailsRow(int rowIndex)
+    {
+        if (rowIndex < 0 || rowIndex >= connectionRows.Length)
+            return;
+        var partnerId = connectionRows[rowIndex].PartnerId;
+        if (string.IsNullOrEmpty(partnerId))
+            return;
+        detailsPartnerId = partnerId;
+        Render();
+    }
+
+    private void CloseDetails()
+    {
+        if (detailsPartnerId == null)
+            return;
+        detailsPartnerId = null;
+        lastRenderedDetailsPartnerId = null;
+        Render();
     }
 
     private void JumpToConnectionRow(int rowIndex)
@@ -785,8 +913,9 @@ internal sealed class SocialWindow
         if (selected != null)
             selectionHistory.Push(selected);
         selected = target;
+        detailsPartnerId = null;
         detailPage = 0;
-        connectionFilter = ConnectionFilter.All;
+        connectionFilter = LookupFilter.ALL;
 
         // If target is outside PlayerCircle filter, switch to All Officers so they stay visible.
         if (filterPlayerCircle && !matches.Any(h => h.HeroId == target.HeroId))
@@ -805,6 +934,7 @@ internal sealed class SocialWindow
         if (selectionHistory.Count == 0)
             return;
         selected = selectionHistory.Pop();
+        detailsPartnerId = null;
         detailPage = 0;
         FocusHeroInRosterPage(selected.HeroId);
         Show();
@@ -821,6 +951,7 @@ internal sealed class SocialWindow
     private void Refresh()
     {
         CancelRequest();
+        detailsPartnerId = null;
         data = null;
         error = null;
         if (journalTab || selected != null)
@@ -874,10 +1005,13 @@ internal sealed class SocialWindow
     {
         if (selected == null || selected.HeroId == playerId || crushUpdateRequest != null)
             return;
+        var currentlyCrush = IsSelectedCrush();
+        if (!currentlyCrush && data?.CanMarkCrush != true)
+            return;
         CancelTask(ref crushUpdateCancellation, ref crushUpdateRequest);
         error = null;
         crushUpdateCancellation = new CancellationTokenSource();
-        crushUpdateRequest = setCrush(selected.HeroId, !IsSelectedCrush(), crushUpdateCancellation.Token);
+        crushUpdateRequest = setCrush(selected.HeroId, !currentlyCrush, crushUpdateCancellation.Token);
         Render();
     }
 
@@ -972,13 +1106,14 @@ internal sealed class SocialWindow
 
         var isSelectedPlayer = !string.IsNullOrEmpty(playerId) && selected != null && selected.HeroId == playerId;
         var isDetailLoaded = selected != null && request == null && data != null;
-        var playerRel = isDetailLoaded && !isSelectedPlayer
-            ? FindPlayerRelationship(data!.Relationships, playerId, selected!.HeroId)
+        var allRows = data?.Lookup?.Rows ?? Array.Empty<SocialLookupRow>();
+        var playerRow = isDetailLoaded && !isSelectedPlayer
+            ? FindPlayerRow(allRows, playerId)
             : null;
-        var playerSpecialRole = playerRel?.SpecialRole;
+        var playerBadgeFact = playerRow != null ? FindHeaderBadgeFact(playerRow) : null;
         var isCrush = IsSelectedCrush();
-        var showSpecialBadge = isDetailLoaded && !isSelectedPlayer && playerSpecialRole != null && !isCrush;
-        var showCrush = isDetailLoaded && !isSelectedPlayer && (playerSpecialRole == null || isCrush);
+        var showCrush = isDetailLoaded && !isSelectedPlayer && (isCrush || data?.CanMarkCrush == true);
+        var showSpecialBadge = isDetailLoaded && !isSelectedPlayer && playerBadgeFact != null && !showCrush;
         if (crushButton != null)
         {
             crushButton.gameObject.SetActive(showCrush);
@@ -991,10 +1126,11 @@ internal sealed class SocialWindow
         if (specialRoleBadgeLabel != null)
         {
             specialRoleBadgeLabel.gameObject.SetActive(showSpecialBadge);
-            if (showSpecialBadge && playerSpecialRole is { } role && playerRel != null)
+            if (showSpecialBadge && playerBadgeFact != null && playerRow != null)
             {
-                specialRoleBadgeLabel.text = language.Relation(role);
-                specialRoleBadgeLabel.color = ToneColor(LookupDetailFormatter.ClassifyConnection(playerRel));
+                specialRoleBadgeLabel.text = LookupDetailFormatter.FormatFactLabel(
+                    playerBadgeFact, FindGender(playerRow.Partner.HeroId), language.Text, includeQualifiers: true);
+                specialRoleBadgeLabel.color = ToneColor(LookupDetailFormatter.ClassifyRow(playerRow));
             }
         }
         SetObjectsVisible(playerHeaderBadgeObjects, isSelectedPlayer);
@@ -1019,11 +1155,9 @@ internal sealed class SocialWindow
             return;
         }
 
-        var allConnections = data != null
-            ? LookupDetailFormatter.FilterVisibleConnections(data.Relationships, selected.HeroId)
-            : Array.Empty<SocialRelationship>();
-        var counts = LookupDetailFormatter.CountConnections(allConnections);
+        var counts = LookupDetailFormatter.CountConnections(allRows);
         var events = data?.RecentEvents ?? Array.Empty<SocialEvent>();
+        var coverageNotices = data?.Lookup?.CoverageNotices ?? Array.Empty<LookupCoverageNotice>();
 
         if (heroSummaryLabel != null)
         {
@@ -1038,19 +1172,45 @@ internal sealed class SocialWindow
             eventsTabLabel.text = language.Text("lookup.tab.events", events.Count);
 
         if (lookupSubTab == LookupSubTab.Connections)
-            RenderConnections(allConnections);
+            RenderConnections(allRows, coverageNotices);
         else
             RenderEventList(events, ref detailPage, rightPrev!, rightNext!, rightPageLabel!, detailHintLabel!, detailStatusLabel!);
     }
 
-    private void RenderConnections(IReadOnlyList<SocialRelationship> allConnections)
+    private void RenderConnections(
+        IReadOnlyList<SocialLookupRow> allRows,
+        IReadOnlyList<LookupCoverageNotice> coverageNotices)
     {
+        if (detailsPartnerId != null)
+        {
+            SocialLookupRow? detailsRow = null;
+            for (var i = 0; i < allRows.Count; i++)
+            {
+                if (allRows[i].Partner.HeroId == detailsPartnerId)
+                {
+                    detailsRow = allRows[i];
+                    break;
+                }
+            }
+            if (detailsRow != null)
+            {
+                RenderDetails(detailsRow, coverageNotices);
+                return;
+            }
+            detailsPartnerId = null;
+        }
+
+        SetObjectsVisible(detailsPanelObjects, false);
         SetConnectionHeaderVisible(true);
         SetObjectsVisible(connectionLegendObjects, true);
-        var filtered = LookupDetailFormatter.FilterConnections(allConnections, connectionFilter);
+        var filtered = LookupDetailFormatter.FilterConnections(allRows, connectionFilter);
         if (filtered.Count == 0)
         {
-            HideDetailContent(language.Text("lookup.noNpcConnections"), hideHeader: false);
+            var emptyText = LookupDetailFormatter.FormatEmptyConnectionsMessage(
+                hasAnyConnections: allRows.Count > 0,
+                coverageNotices,
+                language.Text);
+            HideDetailContent(emptyText, hideHeader: false);
             return;
         }
 
@@ -1071,18 +1231,21 @@ internal sealed class SocialWindow
                 SetConnectionRowVisible(row, false);
                 continue;
             }
-            var rel = filtered[idx];
+            var item = filtered[idx];
             SetConnectionRowVisible(row, true);
 
-            var partnerId = LookupDetailFormatter.PartnerIdOf(rel, selected!.HeroId);
-            var partnerName = LookupDetailFormatter.ResolvePartnerName(rel, selected.HeroId, FindName);
+            var partnerId = item.Partner.HeroId;
+            var partnerName = LookupDetailFormatter.ResolvePartnerName(item, FindName);
             var isPlayer = !string.IsNullOrEmpty(playerId) && partnerId == playerId;
             var canJump = rosterById.TryGetValue(partnerId, out var jumpHero);
-            var isDeceased = !canJump && deceasedHeroIds.Contains(partnerId);
+            var isDeceased = item.PartnerStatus == LookupPartnerStatus.DECEASED ||
+                (!canJump && deceasedHeroIds.Contains(partnerId));
             row.JumpTarget = canJump ? jumpHero : null;
+            row.PartnerId = partnerId;
             row.RowButton.interactable = canJump;
+            row.DetailsButton.interactable = true;
 
-            var tone = LookupDetailFormatter.ClassifyConnection(rel);
+            var tone = LookupDetailFormatter.ClassifyRow(item, connectionFilter);
             var toneColor = ToneColor(tone);
             row.Accent.color = toneColor;
             row.Officer.text = partnerName;
@@ -1091,7 +1254,7 @@ internal sealed class SocialWindow
                 ? StatusIcons.Player
                 : isDeceased
                     ? StatusIcons.Deceased
-                    : !canJump
+                    : (item.PartnerStatus == LookupPartnerStatus.NOT_IN_PLAY || !canJump)
                         ? StatusIcons.Inactive
                         : null;
             if (iconSprite != null)
@@ -1107,11 +1270,68 @@ internal sealed class SocialWindow
             {
                 row.StatusIcon.gameObject.SetActive(false);
             }
-            row.Relation.text = LookupDetailFormatter.FormatRelationColumn(rel, language.Relation, language.Text);
+            row.Relation.text = LookupDetailFormatter.FormatRelationColumn(item, connectionFilter, FindGender(partnerId), language.Text);
             row.Relation.color = toneColor;
-            row.Score.text = LookupDetailFormatter.FormatScoreColumn(rel.Metrics);
-            row.Score.color = LookupDetailFormatter.TotalScore(rel.Metrics) < 0 ? Crimson : toneColor;
+            row.Score.text = LookupDetailFormatter.FormatScoreColumn(item.Score);
+            row.Score.color = item.Score == null
+                ? Muted
+                : LookupDetailFormatter.TotalScore(item.Score.Metrics) < 0 ? Crimson : toneColor;
         }
+    }
+
+    private void RenderDetails(
+        SocialLookupRow item,
+        IReadOnlyList<LookupCoverageNotice> coverageNotices)
+    {
+        SetConnectionHeaderVisible(false);
+        SetObjectsVisible(connectionLegendObjects, false);
+        for (var i = 0; i < connectionRows.Length; i++)
+            SetConnectionRowVisible(connectionRows[i], false);
+        detailStatusLabel!.gameObject.SetActive(false);
+        SetObjectsVisible(detailsPanelObjects, true);
+
+        var partnerId = item.Partner.HeroId;
+        var partnerName = LookupDetailFormatter.ResolvePartnerName(item, FindName);
+        var isPlayer = !string.IsNullOrEmpty(playerId) && partnerId == playerId;
+        var statusTag = isPlayer
+            ? language.Text("lookup.status.player")
+            : item.PartnerStatus == LookupPartnerStatus.DECEASED
+                ? language.Text("lookup.status.deceased")
+                : item.PartnerStatus == LookupPartnerStatus.NOT_IN_PLAY
+                    ? language.Text("lookup.status.inactive")
+                    : null;
+        if (detailsTitleLabel != null)
+            detailsTitleLabel.text = statusTag != null ? $"{partnerName}  ·  {statusTag}" : partnerName;
+
+        var sections = LookupDetailFormatter.BuildDetailsSections(item, FindGender(partnerId), coverageNotices, language.Text);
+        var sb = new StringBuilder();
+        for (var i = 0; i < sections.Count; i++)
+        {
+            if (i > 0) sb.Append("\n\n");
+            sb.Append(sections[i].Heading);
+            for (var j = 0; j < sections[i].Lines.Count; j++)
+                sb.Append("\n  • ").Append(sections[i].Lines[j]);
+        }
+        if (detailsBodyLabel != null)
+        {
+            detailsBodyLabel.text = sb.ToString();
+            var measuredHeight = detailsBodyLabel.preferredHeight;
+            var contentHeight = Math.Max(detailsViewportHeight, measuredHeight + 12f);
+            detailsBodyLabel.rectTransform.sizeDelta = new Vector2(detailsBodyWidth, contentHeight);
+            if (detailsScrollRect != null)
+            {
+                detailsScrollRect.vertical = contentHeight > detailsViewportHeight + 1f;
+                if (lastRenderedDetailsPartnerId != partnerId)
+                {
+                    detailsScrollRect.verticalNormalizedPosition = 1f;
+                    lastRenderedDetailsPartnerId = partnerId;
+                }
+            }
+        }
+
+        rightPrev!.interactable = false;
+        rightNext!.interactable = false;
+        detailHintLabel!.text = "";
     }
 
     private void RenderJournal(string? status)
@@ -1276,6 +1496,7 @@ internal sealed class SocialWindow
 
     private void HideDetailContent(string message, bool hideHeader = false)
     {
+        SetObjectsVisible(detailsPanelObjects, false);
         SetConnectionHeaderVisible(!hideHeader);
         SetObjectsVisible(connectionLegendObjects, !hideHeader && lookupSubTab == LookupSubTab.Connections);
         for (var i = 0; i < connectionRows.Length; i++)
@@ -1313,10 +1534,15 @@ internal sealed class SocialWindow
     private static void SetConnectionRowVisible(ConnectionRowView row, bool visible)
     {
         row.RowButton.gameObject.SetActive(visible);
+        row.DetailsButton.gameObject.SetActive(visible);
         row.Accent.gameObject.SetActive(visible);
         row.Officer.gameObject.SetActive(visible);
         if (!visible)
+        {
             row.StatusIcon.gameObject.SetActive(false);
+            row.PartnerId = null;
+            row.JumpTarget = null;
+        }
         row.Relation.gameObject.SetActive(visible);
         row.Score.gameObject.SetActive(visible);
     }
@@ -1334,6 +1560,8 @@ internal sealed class SocialWindow
         ConnectionTone.Bond => Gold,
         ConnectionTone.Romance => Rose,
         ConnectionTone.Hostile => Crimson,
+        ConnectionTone.Household => Amber,
+        ConnectionTone.Clan => Sky,
         ConnectionTone.Family => Muted,
         _ => Jade,
     };
@@ -1400,23 +1628,32 @@ internal sealed class SocialWindow
         return label;
     }
 
-    private static SocialRelationship? FindPlayerRelationship(
-        IReadOnlyList<SocialRelationship> relationships,
-        string? playerId,
-        string selectedHeroId)
+    private static SocialLookupRow? FindPlayerRow(
+        IReadOnlyList<SocialLookupRow> rows,
+        string? playerId)
     {
         if (string.IsNullOrEmpty(playerId))
             return null;
-        for (var i = 0; i < relationships.Count; i++)
+        for (var i = 0; i < rows.Count; i++)
+            if (rows[i].Partner.HeroId == playerId)
+                return rows[i];
+        return null;
+    }
+
+    private static LookupFact? FindHeaderBadgeFact(SocialLookupRow playerRow)
+    {
+        for (var i = 0; i < playerRow.Facts.Count; i++)
         {
-            var rel = relationships[i];
-            var involvesSelected = rel.HeroA.HeroId == selectedHeroId || rel.HeroB.HeroId == selectedHeroId;
-            var involvesPlayer = rel.HeroA.HeroId == playerId || rel.HeroB.HeroId == playerId;
-            if (involvesSelected && involvesPlayer)
-                return rel;
+            var fact = playerRow.Facts[i];
+            if (fact.Category is LookupFactCategory.BOND or LookupFactCategory.FAMILY &&
+                !LookupDetailFormatter.IsDetailsOnlyFact(fact))
+                return fact;
         }
         return null;
     }
+
+    private HeroGender FindGender(string id) =>
+        heroGenders.TryGetValue(id, out var gender) ? gender : HeroGender.UNKNOWN;
 
     private string? FindName(string id) => names.TryGetValue(id, out var name) ? name : null;
 

@@ -233,15 +233,6 @@ internal sealed class WorldLifecycleCoordinator
 
         if (!capture.Advance(game!.Heroes, playerId!, player))
             return;
-        // Display-name resolution is optional directory data; its failure
-        // must never lose the DayTick observations themselves.
-        IReadOnlyDictionary<string, string>? referencedNames = null;
-        try { referencedNames = game!.Heroes.ReferencedNames(capture.Heroes); }
-        catch (Exception ex)
-        {
-            log.LogWarning(
-                $"Referenced hero names unavailable: {ex.GetType().Name}: {ex.Message}");
-        }
         IReadOnlyList<string>? deceasedHeroIds = null;
         try { deceasedHeroIds = game!.Heroes.DeceasedHeroIds(); }
         catch (Exception ex)
@@ -263,6 +254,15 @@ internal sealed class WorldLifecycleCoordinator
         catch (Exception ex)
         {
             log.LogWarning($"Player household roster unavailable: {ex.GetType().Name}: {ex.Message}");
+        }
+        // Display-name resolution is optional directory data; its failure
+        // must never lose the DayTick observations themselves.
+        IReadOnlyDictionary<string, string>? referencedNames = null;
+        try { referencedNames = game!.Heroes.ReferencedNames(capture.Heroes, scenarioClans, liveClans, playerHousehold); }
+        catch (Exception ex)
+        {
+            log.LogWarning(
+                $"Referenced hero names unavailable: {ex.GetType().Name}: {ex.Message}");
         }
         NativeScenarioProfileSnapshot? scenarioProfile = null;
         try
@@ -299,6 +299,7 @@ internal sealed class WorldLifecycleCoordinator
             socialSession!.DeceasedHeroIds = deceasedHeroIds != null
                 ? new HashSet<string>(deceasedHeroIds, StringComparer.Ordinal)
                 : new HashSet<string>(StringComparer.Ordinal);
+            socialSession!.HeroGenders = new Dictionary<string, HeroGender>(capture.HeroGenders, StringComparer.Ordinal);
         }
         capture = null;
         if (sentDate != date)

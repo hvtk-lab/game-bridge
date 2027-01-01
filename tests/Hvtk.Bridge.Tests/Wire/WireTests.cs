@@ -49,6 +49,8 @@ public sealed class WireTests
         var sync = RoundTrip<SessionSyncRequest>(legacy ? "session-sync-request.json" : "bridge-sync-session-request.json");
         Assert.NotNull(sync.SessionEpoch);
         Assert.Null(sync.Campaign.BranchId);
+        if (!legacy)
+            Assert.Equal(WireProtocol.Version, sync.SchemaVersion);
         Assert.Equal(sync.SessionEpoch, RoundTrip<SessionSyncResponse>(legacy ? "session-sync-response.json" : "server-sync-session-response.json").SessionEpoch);
         var events = RoundTrip<EventBatch>(legacy ? "event-batch-request.json" : "bridge-send-events-request.json");
         Assert.Equal(1L, events.BatchSequence);
@@ -68,21 +70,29 @@ public sealed class WireTests
         Assert.Equal(request.HeroId, status.HeroId);
         Assert.Contains(request.HeroId, RoundTrip<PlayerCrushes>("player-crushes-dto.json").CrushHeroIds);
 
-        var json = File.ReadAllText(Path.Combine(directory, "social-overview-dto.json"));
-        var overview = JsonSerializer.Deserialize<SocialJournal>(json, WireJson.Options)!;
-        // The bridge consumes the social fields only. Server status belongs to the dashboard.
-        var expected = JsonNode.Parse(json)!.AsObject();
-        Assert.True(expected.Remove("status"));
-        Assert.True(JsonNode.DeepEquals(expected, JsonSerializer.SerializeToNode(overview, WireJson.Options)));
-        var relationship = Assert.Single(overview.Relationships);
-        Assert.Null(relationship.SpecialRole);
-        Assert.Equal(RelationLevel.GRUDGE, relationship.RelationLevel);
-        var entry = Assert.Single(overview.RecentEvents);
-        Assert.Equal("HIGH_COMPATIBILITY", entry.PrimaryReason?.Code);
-        Assert.Equal("24", entry.PrimaryReason?.Params["score"]);
-        var detail = Assert.Single(entry.ReasonDetails);
-        Assert.Equal("SHARED_HOBBY", detail.Code);
-        Assert.Equal("Poetry", detail.Params["hobby"]);
+        var journal = RoundTrip<SocialJournal>("social-journal-dto.json");
+        var lookup = Assert.IsType<SocialLookup>(journal.Lookup);
+        Assert.Equal("hero_principal", lookup.SelectedHeroId);
+        Assert.Equal("hero_principal", lookup.ViewerHeroId);
+        Assert.Equal(3, lookup.Rows.Count);
+        Assert.Null(lookup.Rows[0].Score);
+        Assert.Equal(LookupFactCode.BorrowedRetainer, lookup.Rows[0].Facts[0].Code);
+        Assert.Equal(LookupFactCode.ClanAffiliation, lookup.Rows[0].Facts[1].Code);
+        var kinSworn = Assert.Single(lookup.Rows, r => r.Partner.HeroId == "hero_kin_sworn");
+        Assert.NotNull(kinSworn.Score);
+        Assert.Equal(0, kinSworn.Score!.Metrics.Favor);
+        Assert.Equal(LookupPartnerStatus.DECEASED, kinSworn.PartnerStatus);
+        Assert.Equal(FamilyEvidenceSource.CURATED_HISTORICAL, kinSworn.Facts[2].Source);
+        var scenarioClan = Assert.Single(kinSworn.Facts, f => f.Code == LookupFactCode.Clanmate);
+        Assert.Equal(LookupFactStatus.AT_SCENARIO_START, scenarioClan.Status);
+        Assert.Equal(new[] { LookupFilter.BONDS, LookupFilter.FAMILY }, kinSworn.Filters);
+        Assert.DoesNotContain(LookupFilter.CLAN, kinSworn.Filters);
+        Assert.Equal(LookupPartnerStatus.NOT_IN_PLAY, lookup.Rows[2].PartnerStatus);
+        Assert.Equal(LookupFactStatus.LAST_KNOWN, lookup.Rows[2].Facts[1].Status);
+        Assert.Equal(new[] { LookupCoverageNotice.HOUSEHOLD_INCOMPLETE }, lookup.CoverageNotices);
+        Assert.False(journal.CanMarkCrush);
+        var entry = Assert.Single(journal.RecentEvents);
+        Assert.Equal("journal.harmony.kinship", entry.LocalizedDescription?.TemplateKey);
     }
 
     [Fact]
@@ -205,29 +215,32 @@ public sealed class WireTests
 
         var journal = new SocialJournal
         {
-            Relationships = new[]
-            {
-                new SocialRelationship(
-                    new HeroRef("hero_player", "Player"),
-                    new HeroRef("hero_caocao", "Cao Cao"),
-                    new RelationMetrics(Favor: -193),
-                    RelationLevel: RelationLevel.GRUDGE),
-                new SocialRelationship(
-                    new HeroRef("hero_liubei", "Liu Bei"),
-                    new HeroRef("hero_guanyu", "Guan Yu"),
-                    new RelationMetrics(Favor: 1200),
-                    SpecialRole: SpecialRelationType.SWORN_BOND,
-                    RelationStage: RelationStage.GOOD_BROTHER,
-                    RelationLevel: RelationLevel.KINDRED),
-            },
+            Lookup = new SocialLookup(
+                SelectedHeroId: "hero_player",
+                ViewerHeroId: "hero_player",
+                Rows: new[]
+                {
+                    new SocialLookupRow(
+                        new HeroRef("hero_caocao", "Cao Cao"),
+                        LookupPartnerStatus.ACTIVE,
+                        new SocialLookupScore(new RelationMetrics(Favor: -193), RelationLevel: RelationLevel.GRUDGE),
+                        new[] { LookupFilter.HOSTILE },
+                        new[] { new LookupFact(LookupFactCategory.HOSTILE, LookupFactCode.Hostile) }),
+                    new SocialLookupRow(
+                        new HeroRef("hero_guanyu", "Guan Yu"),
+                        LookupPartnerStatus.ACTIVE,
+                        new SocialLookupScore(new RelationMetrics(Favor: 1200), RelationStage.GOOD_BROTHER, RelationLevel.KINDRED),
+                        new[] { LookupFilter.BONDS },
+                        new[] { new LookupFact(LookupFactCategory.BOND, LookupFactCode.SwornBond) }),
+                }),
         };
         var journalJson = JsonSerializer.Serialize(journal, WireJson.Options);
         var decodedJournal = JsonSerializer.Deserialize<SocialJournal>(journalJson, WireJson.Options)!;
-        Assert.Null(decodedJournal.Relationships[0].SpecialRole);
-        Assert.Equal(RelationLevel.GRUDGE, decodedJournal.Relationships[0].RelationLevel);
-        Assert.Equal(SpecialRelationType.SWORN_BOND, decodedJournal.Relationships[1].SpecialRole);
-        Assert.Equal(RelationStage.GOOD_BROTHER, decodedJournal.Relationships[1].RelationStage);
-        Assert.Equal(RelationLevel.KINDRED, decodedJournal.Relationships[1].RelationLevel);
+        var decodedLookup = Assert.IsType<SocialLookup>(decodedJournal.Lookup);
+        Assert.Equal(RelationLevel.GRUDGE, decodedLookup.Rows[0].Score!.RelationLevel);
+        Assert.Equal(LookupFactCode.SwornBond, decodedLookup.Rows[1].Facts[0].Code);
+        Assert.Equal(RelationStage.GOOD_BROTHER, decodedLookup.Rows[1].Score!.RelationStage);
+        Assert.Equal(RelationLevel.KINDRED, decodedLookup.Rows[1].Score!.RelationLevel);
     }
 
     [Fact]

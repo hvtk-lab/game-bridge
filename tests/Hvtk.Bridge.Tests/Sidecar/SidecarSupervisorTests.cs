@@ -7,7 +7,7 @@ namespace Hvtk.Bridge.Tests;
 
 public sealed class SidecarSupervisorTests
 {
-    private static readonly ServerIdentity CompatibleIdentity = new("hero-ai-server", "0.2.0", 1, "ready");
+    private static readonly ServerIdentity CompatibleIdentity = new("hero-ai-server", "0.2.0", WireProtocol.Version, "ready");
 
     [Fact]
     public async Task ReusesCompatibleExternalServerWithoutLaunchingOrStopping()

@@ -9,6 +9,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/SidecarReadinessCheck.ps1"
 $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Package).Path)
 try {
     $entries = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -126,8 +127,7 @@ if ($SmokeTest) {
                     }
                 }
                 if (!$ready) { throw 'Bundled sidecar did not become ready within 30 seconds.' }
-                if ($ready.application -cne 'hero-ai-server' -or $ready.version -cne $locked.server.version -or
-                    $ready.protocolVersion -ne 1 -or $ready.status -cne 'ready') {
+                if (!(Test-SidecarReadyIdentity -Ready $ready -ExpectedVersion $locked.server.version)) {
                     throw "Unexpected /ready identity: $($ready | ConvertTo-Json -Compress)"
                 }
                 $process.StandardInput.Close()
