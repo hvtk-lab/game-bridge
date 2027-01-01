@@ -83,9 +83,8 @@ entries. See [relationship verification](relationship-verification.md) and
 
 ## Native-social capture
 
-`BondInterop.CaptureSocial` fills `HeroSnapshot.NativeSocial` per hero with
-the three contract fields, each read completely or omitted (null on the
-wire) without suppressing the others:
+[`BondInterop.CaptureSocial`](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/BondInterop.cs)
+collects separate observations for `HeroSnapshot.NativeSocial` in protocol v3.
 
 - `outgoingLevels` from the `CDGIJNJECOF` dictionary — one
   `NativeRelationLevel` wrapper per partner (level −6…5 mapped in
@@ -93,33 +92,30 @@ wire) without suppressing the others:
   Native numeric mapping lives in Interop
   ([NativeRelationCodes.cs](../../src/Hvtk.Bridge.Plugin/Interop/World/NativeRelationCodes.cs));
   Core/Wire carries only the shared models.
-- `specialRelations` — one normalized role per directed partner from
-  [SpecialRelationsNormalizer.cs](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/SpecialRelationsNormalizer.cs):
-  family roles from scenario metadata (`GameMetadataReader`), sworn keys
-  `CBNFNNLDMML`, romantic keys `MMLDBKMOPMP`, spouse list `DNHEHPOACFA`.
-  A spouse present in both romance sources resolves to one `SPOUSE`; a
-  romance entry is `BELOVED` when `SpecialRelationsNormalizer.Inputs.BelovedPartners`
-  confirms unmarried courtship (`GIRLFRIEND` stage 10), or `LOVER` otherwise
-  only when absent from the spouse list; stale sworn membership beside a
-  confirmed beloved, lover, or spouse yields to the romantic role (PR #55
-  policy, applied logically — capture never writes). If any
-  input is unavailable or a conflict stays unresolved (e.g. `FATHER` and
-  `BROTHER` for one partner), the diagnostic is logged and the owner's
-  whole `specialRelations` map is omitted for that tick. Family input is
-  scenario metadata (`Hero.json`), not runtime truth: malformed fields are
-  logged, a missing baseline (generated/custom heroes) makes the whole map
-  unavailable, and in-save family changes are not reflected.
+- `scenarioFamily` comes from scenario metadata via
+  [GameMetadataReader](../../src/Hvtk.Bridge.Plugin/Capture/GameMetadataReader.cs).
+  `liveFamily` comes from runtime father, mother, child and sibling fields via
+  [FamilyReader](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/FamilyReader.cs).
+  Missing scenario metadata leaves the live family and bond reads available.
+- `bonds` uses [NativeBondReader](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/NativeBondReader.cs).
+  It keeps sworn keys (`CBNFNNLDMML`), romantic keys (`MMLDBKMOPMP`) and the
+  spouse list (`DNHEHPOACFA`) in separate observations. Each slot distinguishes
+  an unavailable read from a confirmed empty collection. A partner confirmed
+  in the spouse list appears only in `spouse` among the romantic observations.
+  For a player–NPC pair, a confirmed `GIRLFRIEND` or `LOVER` stage classifies an
+  unmarried romantic partner as `BELOVED` or `LOVER`, respectively. When the
+  spouse list is readable, other unmarried romantic partners go into
+  `unclassifiedRomance` alongside the classified `romance` map. If romantic
+  keys are present and the spouse list is unreadable, `romance` is unavailable
+  and a successful sworn read is still kept.
 - `playerRelationship` — the atomic read (stage property, displayed level,
   four counters, representative score read inside the same try block).
-  The contract type is resolved numerically in `NativeRelationCodes`
-  (locale-independent, matching `COAEICEFHJA.DDADPOEFEJI()` precedence:
-  `representativeScore < -50` → `HOSTILE`, then stage code 0–17; kinship
-  stages 15–17 require an exact family role in `specialRelations`), never
-  from localized display text or the legacy derived relation. The display
-  label is captured best-effort for diagnostics only. Omitted on the
-  player row, when any numeric part fails, or when the stage/kinship is
-  unresolved; stage/level travel as `NativeRelationStage` /
-  `NativeRelationLevel` wrappers with exactly one representation each.
+  `NativeRelationCodes` maps the numeric stage and level independently of
+  localized display text, which is captured best-effort for diagnostics.
+  Stage and level use `NativeRelationStage` and `NativeRelationLevel` wrappers
+  that preserve unknown codes. Family observations travel separately from
+  player stage codes 15–17. The player relationship observation is omitted on
+  the player row or when the atomic read fails.
   A failing hero is skipped by `SnapshotCapturer` with a diagnostic and
   never stalls the roster; legacy snapshot fields reuse the verified read
   when present.
