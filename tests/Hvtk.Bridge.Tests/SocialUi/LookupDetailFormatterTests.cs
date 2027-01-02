@@ -248,7 +248,7 @@ public sealed class LookupDetailFormatterTests
                 new LookupFact(LookupFactCategory.CLAN, LookupFactCode.Clanmate, FamilyEvidenceSource.LIVE, LookupFactStatus.ACTIVE, ClanId: "GI_1"),
             },
         };
-        Assert.Equal("Brother · +1", LookupDetailFormatter.FormatRelationColumn(brotherAndClan, LookupFilter.ALL, HeroGender.MALE, text));
+        Assert.Equal("Brother", LookupDetailFormatter.FormatRelationColumn(brotherAndClan, LookupFilter.ALL, HeroGender.MALE, text));
     }
 
     [Fact]
@@ -279,6 +279,139 @@ public sealed class LookupDetailFormatterTests
             Assert.NotEqual(dict["lookup.qualifier.lastKnown"], dict["lookup.qualifier.historical"]);
             Assert.NotEqual("Đồng môn", dict["lookup.role.fellowRetainer"]);
             Assert.NotEqual("同門", dict["lookup.role.fellowRetainer"]);
+            // M2 Hero Lifecycle D9: lookup.status.inactive removed; You & Deceased retained.
+            Assert.False(dict.ContainsKey("lookup.status.inactive"), $"{locale}: lookup.status.inactive must be removed");
+            Assert.True(dict.ContainsKey("lookup.status.player"), $"{locale}: lookup.status.player missing");
+            Assert.True(dict.ContainsKey("lookup.status.deceased"), $"{locale}: lookup.status.deceased missing");
+        }
+    }
+
+    [Fact]
+    public void L11_VisibleConnectionsFiltersLegacyNotInPlayRowsWhileKeepingActiveAndDeceased()
+    {
+        var active = new SocialLookupRow(
+            new HeroRef("WJ7", "Cao Chong"),
+            LookupPartnerStatus.ACTIVE,
+            null,
+            new[] { LookupFilter.FAMILY },
+            new[] { new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.Child) });
+        var deceased = new SocialLookupRow(
+            new HeroRef("WJ10105", "Cao Ang"),
+            LookupPartnerStatus.DECEASED,
+            null,
+            new[] { LookupFilter.FAMILY },
+            new[] { new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.Child) });
+        var legacyNotInPlay = new SocialLookupRow(
+            new HeroRef("WJ10250", "Sun Hao"),
+            LookupPartnerStatus.NOT_IN_PLAY,
+            null,
+            new[] { LookupFilter.FAMILY },
+            new[] { new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.Grandchild) });
+
+        var visible = LookupDetailFormatter.VisibleConnections(new[] { active, legacyNotInPlay, deceased });
+        Assert.Equal(2, visible.Count);
+        Assert.Equal(new[] { "WJ7", "WJ10105" }, visible.Select(r => r.Partner.HeroId).ToArray());
+
+        var counts = LookupDetailFormatter.CountConnections(visible);
+        Assert.Equal(2, counts.Total);
+        Assert.Equal(2, counts.Family);
+    }
+
+    [Fact]
+    public void U01_U02_U03_U04_CompactRelationLabelsDropSuffixAndLineageWhileDetailsKeepFullFactsAndPositiveScores()
+    {
+        var en = LoadLocale("en");
+        var text = TextFrom(en, CultureInfo.GetCultureInfo("en"));
+
+        // U01: Cao Hong -> Cao Ren (FIRST_COUSIN paternal curated, FELLOW_RETAINER live, CLANMATE scenario-start).
+        var caoRenRow = new SocialLookupRow(
+            new HeroRef("WJ10036", "Cao Ren"),
+            LookupPartnerStatus.ACTIVE,
+            Score: new SocialLookupScore(new RelationMetrics(Favor: 1100), RelationLevel: RelationLevel.BEST_FRIEND),
+            Filters: new[] { LookupFilter.FAMILY, LookupFilter.HOUSEHOLD },
+            Facts: new[]
+            {
+                new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.FirstCousin, FamilyEvidenceSource.CURATED_HISTORICAL, Lineage: LookupLineage.PATERNAL),
+                new LookupFact(LookupFactCategory.HOUSEHOLD, LookupFactCode.FellowRetainer, FamilyEvidenceSource.LIVE),
+                new LookupFact(LookupFactCategory.CLAN, LookupFactCode.Clanmate, FamilyEvidenceSource.SCENARIO, LookupFactStatus.AT_SCENARIO_START, ClanId: "GI_CAO"),
+            });
+        Assert.Equal("Cousin", LookupDetailFormatter.FormatRelationColumn(caoRenRow, LookupFilter.ALL, HeroGender.MALE, text));
+        Assert.Equal("Cousin", LookupDetailFormatter.FormatRelationColumn(caoRenRow, LookupFilter.FAMILY, HeroGender.MALE, text));
+        Assert.Equal("Fellow retainer", LookupDetailFormatter.FormatRelationColumn(caoRenRow, LookupFilter.HOUSEHOLD, HeroGender.MALE, text));
+        Assert.Equal("+1100", LookupDetailFormatter.FormatScoreColumn(caoRenRow.Score));
+
+        var details = LookupDetailFormatter.BuildDetailsSections(caoRenRow, HeroGender.MALE, Array.Empty<LookupCoverageNotice>(), text);
+        Assert.Contains(details.Single(s => s.Heading == en["lookup.details.section.family"]).Lines,
+            l => l == "Historical · Paternal First cousin");
+        Assert.Contains(details.Single(s => s.Heading == en["lookup.details.section.household"]).Lines,
+            l => l.Contains("Fellow retainer") && l.Contains("Both serve your household."));
+        Assert.Contains(details.Single(s => s.Heading == en["lookup.details.section.clan"]).Lines,
+            l => l == "At scenario start · Clanmate");
+
+        // Parent's cousin and Cousin's child must NOT collapse into Cousin.
+        Assert.Equal("Parent's cousin", LookupDetailFormatter.FormatCompactFactLabel(
+            new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.ParentFirstCousin, Lineage: LookupLineage.PATERNAL), HeroGender.MALE, text));
+        Assert.Equal("Cousin's child", LookupDetailFormatter.FormatCompactFactLabel(
+            new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.FirstCousinChild, Lineage: LookupLineage.MATERNAL), HeroGender.MALE, text));
+
+        // U02: Cao Pi -> Cao Zhi (Full Brother + scenario-only Clanmate, and with live Household).
+        var caoZhiRow = new SocialLookupRow(
+            new HeroRef("WJ9", "Cao Zhi"),
+            LookupPartnerStatus.ACTIVE,
+            Score: new SocialLookupScore(new RelationMetrics(Favor: 1), RelationLevel: RelationLevel.ACQUAINTED),
+            Filters: new[] { LookupFilter.FAMILY },
+            Facts: new[]
+            {
+                new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.Brother, FamilyEvidenceSource.LIVE, SiblingCertainty: LookupSiblingCertainty.FULL),
+                new LookupFact(LookupFactCategory.CLAN, LookupFactCode.Clanmate, FamilyEvidenceSource.SCENARIO, LookupFactStatus.AT_SCENARIO_START),
+            });
+        Assert.Equal("Full Brother", LookupDetailFormatter.FormatRelationColumn(caoZhiRow, LookupFilter.ALL, HeroGender.MALE, text));
+        Assert.Equal("+1", LookupDetailFormatter.FormatScoreColumn(caoZhiRow.Score));
+
+        var caoZhiWithHousehold = caoZhiRow with
+        {
+            Filters = new[] { LookupFilter.FAMILY, LookupFilter.HOUSEHOLD },
+            Facts = caoZhiRow.Facts.Append(new LookupFact(LookupFactCategory.HOUSEHOLD, LookupFactCode.FellowRetainer, FamilyEvidenceSource.LIVE)).ToArray(),
+        };
+        Assert.Equal("Full Brother", LookupDetailFormatter.FormatRelationColumn(caoZhiWithHousehold, LookupFilter.ALL, HeroGender.MALE, text));
+
+        // U03: Grandfather with lineage, Last known, hostile + family, score-only, neutral.
+        var grandfatherRow = new SocialLookupRow(
+            new HeroRef("WJ10819", "Cao Song"),
+            LookupPartnerStatus.DECEASED,
+            Score: null,
+            Filters: new[] { LookupFilter.FAMILY },
+            Facts: new[]
+            {
+                new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.Grandparent, FamilyEvidenceSource.CURATED_HISTORICAL, LookupFactStatus.LAST_KNOWN, Lineage: LookupLineage.PATERNAL),
+            });
+        Assert.Equal("Grandfather", LookupDetailFormatter.FormatRelationColumn(grandfatherRow, LookupFilter.ALL, HeroGender.MALE, text));
+        Assert.Contains(
+            LookupDetailFormatter.BuildDetailsSections(grandfatherRow, HeroGender.MALE, Array.Empty<LookupCoverageNotice>(), text)
+                .Single(s => s.Heading == en["lookup.details.section.family"]).Lines,
+            l => l == "Last known · Historical · Paternal Grandfather");
+
+        var hostileKin = new SocialLookupRow(
+            new HeroRef("WJ20001", "Rival Kin"),
+            LookupPartnerStatus.ACTIVE,
+            Score: new SocialLookupScore(new RelationMetrics(Favor: -200), RelationLevel: RelationLevel.GRUDGE),
+            Filters: new[] { LookupFilter.FAMILY, LookupFilter.HOSTILE },
+            Facts: new[]
+            {
+                new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.FirstCousin, Lineage: LookupLineage.PATERNAL),
+                new LookupFact(LookupFactCategory.HOSTILE, LookupFactCode.Hostile),
+            });
+        Assert.Equal("Cousin · Grudge (-2)", LookupDetailFormatter.FormatRelationColumn(hostileKin, LookupFilter.ALL, HeroGender.MALE, text));
+
+        // U04: Multi-locale check for compact Cousin across all 6 locales.
+        foreach (var code in AllLocales)
+        {
+            var loc = LoadLocale(code);
+            var locText = TextFrom(loc, CultureInfo.InvariantCulture);
+            var compact = LookupDetailFormatter.FormatRelationColumn(caoRenRow, LookupFilter.ALL, HeroGender.MALE, locText);
+            Assert.Equal(loc["lookup.role.cousin"], compact);
+            Assert.DoesNotContain("+1", compact);
+            Assert.DoesNotContain("+2", compact);
         }
     }
 }

@@ -19,7 +19,10 @@ internal static class CommandExecutor
     public static void ApplyPending(WorldInterop game, PlayerHandle player, GameDate date,
         IReadOnlyList<ServerCommand> pending, Action<string, int> appliedCommand,
         Action<string> unavailableCommand, Action<string> warn,
-        Action<BondRepairResult, int>? appliedRepairCommand = null, string? repairSnapshotId = null)
+        Action<BondRepairResult, int>? appliedRepairCommand = null, string? repairSnapshotId = null,
+        NativeHeroIdentitySnapshot? liveIdentities = null,
+        IReadOnlySet<string>? liveActiveHeroIds = null,
+        IReadOnlySet<string>? liveDeceasedHeroIds = null)
     {
         PruneRetryStates(pending);
         var now = Stopwatch.GetTimestamp();
@@ -46,14 +49,16 @@ internal static class CommandExecutor
                 }
                 if (command is RevokeRelation revoke)
                 {
-                    var result = BondRepairVerifier.CheckCapture(revoke, repairSnapshotId) ?? game.RevokeBond(
-                        revoke.CommandId,
-                        revoke.Pair.HeroA,
-                        revoke.Pair.HeroB,
-                        revoke.Relation,
-                        revoke.RestoredLevelAToB,
-                        revoke.RestoredLevelBToA,
-                        warn);
+                    var result = BondRepairVerifier.CheckIdentityFence(
+                            revoke, repairSnapshotId, liveIdentities, liveActiveHeroIds, liveDeceasedHeroIds)
+                        ?? game.RevokeBond(
+                            revoke.CommandId,
+                            revoke.Pair.HeroA,
+                            revoke.Pair.HeroB,
+                            revoke.Relation,
+                            revoke.RestoredLevelAToB,
+                            revoke.RestoredLevelBToA,
+                            warn);
                     if (result.Status is BondRepairStatus.APPLIED or BondRepairStatus.ALREADY_APPLIED)
                     {
                         RetryStates.Remove(command.CommandId);

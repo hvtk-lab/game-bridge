@@ -193,9 +193,36 @@ internal sealed class WorldLifecycleCoordinator
             session!.ObserveDate(date);
             CollectSnapshot(date, player);
             if (WorldInterop.CanShowSocialUi())
-                CommandExecutor.ApplyPending(game, player, date, session.PendingCommands(),
+            {
+                var pending = session.PendingCommands();
+                string? liveRepairSnapshotId = null;
+                NativeHeroIdentitySnapshot? liveIdentities = null;
+                HashSet<string>? liveActiveIds = null;
+                HashSet<string>? liveDeceasedIds = null;
+                if (pending.Any(static c => c is RevokeRelation))
+                {
+                    try { liveIdentities = NativeWorldBindings.CaptureHeroIdentities(log.LogWarning); }
+                    catch (Exception ex) { log.LogWarning($"Live hero identities unavailable before repair: {ex.GetType().Name}: {ex.Message}"); }
+                    liveActiveIds = HeroIdentityNormalizer.SelectActiveHeroIds(
+                        WorldInterop.RosterIds,
+                        id => HeroInterop.IsActiveHero(id, playerId!),
+                        log.LogWarning);
+                    try
+                    {
+                        var classified = game.Heroes.ClassifyDeaths(date.Year, liveActiveIds, log.LogWarning);
+                        if (classified != null)
+                            liveDeceasedIds = new HashSet<string>(classified.DeceasedHeroIds, StringComparer.Ordinal);
+                    }
+                    catch (Exception ex) { log.LogWarning($"Live deceased list unavailable before repair: {ex.GetType().Name}: {ex.Message}"); }
+                    liveRepairSnapshotId = liveActiveIds != null
+                        ? session.ComputeRepairSnapshotId(liveIdentities, liveActiveIds)
+                        : null;
+                }
+                CommandExecutor.ApplyPending(game, player, date, pending,
                     session.AppliedCommand, session.UnavailableCommand, log.LogWarning,
-                    session.AppliedRepairCommand, session.RepairSnapshotId);
+                    session.AppliedRepairCommand, liveRepairSnapshotId ?? session.RepairSnapshotId,
+                    liveIdentities, liveActiveIds, liveDeceasedIds);
+            }
 #if HVTK_DEVTOOLS
             DrainDevToolsQueue();
 #endif
@@ -233,8 +260,24 @@ internal sealed class WorldLifecycleCoordinator
 
         if (!capture.Advance(game!.Heroes, playerId!, player))
             return;
+        // Abort stale capture if the world date changed or rewound while advancing across frames.
+        if (WorldInterop.Date() != date)
+        {
+            capture = null;
+            return;
+        }
+        var captureActiveIds = new HashSet<string>(capture.Heroes.Select(static h => h.HeroId), StringComparer.Ordinal);
         IReadOnlyList<string>? deceasedHeroIds = null;
-        try { deceasedHeroIds = game!.Heroes.DeceasedHeroIds(); }
+        IReadOnlyList<string>? preBirthDeathHeroIds = null;
+        try
+        {
+            var classified = game!.Heroes.ClassifyDeaths(date.Year, captureActiveIds, log.LogWarning);
+            if (classified != null)
+            {
+                deceasedHeroIds = classified.DeceasedHeroIds;
+                preBirthDeathHeroIds = classified.PreBirthDeathHeroIds;
+            }
+        }
         catch (Exception ex)
         {
             log.LogWarning(
@@ -290,8 +333,18 @@ internal sealed class WorldLifecycleCoordinator
         {
             log.LogWarning($"Scenario profile proof unavailable: {ex.GetType().Name}: {ex.Message}");
         }
+        NativeHeroIdentitySnapshot? heroIdentities = null;
+        try
+        {
+            heroIdentities = NativeWorldBindings.CaptureHeroIdentities(log.LogWarning);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning($"Native hero identities unavailable: {ex.GetType().Name}: {ex.Message}");
+        }
+        var repairSnapshotId = session!.ComputeRepairSnapshotId(heroIdentities, captureActiveIds);
         if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(
-            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold, scenarioProfile, session.RepairSnapshotId)))
+            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold, scenarioProfile, repairSnapshotId, heroIdentities, preBirthDeathHeroIds)))
         {
             sentDate = date;
             socialSession!.Roster = capture.SocialRoster.AsReadOnly();
@@ -299,7 +352,15 @@ internal sealed class WorldLifecycleCoordinator
             socialSession!.DeceasedHeroIds = deceasedHeroIds != null
                 ? new HashSet<string>(deceasedHeroIds, StringComparer.Ordinal)
                 : new HashSet<string>(StringComparer.Ordinal);
-            socialSession!.HeroGenders = new Dictionary<string, HeroGender>(capture.HeroGenders, StringComparer.Ordinal);
+            var metadataHeroes = loadingMetadata.IsCompletedSuccessfully ? loadingMetadata.Result.Heroes : null;
+            IEnumerable<string> offRosterIds = (deceasedHeroIds ?? Array.Empty<string>())
+                .Concat(referencedNames?.Keys ?? Enumerable.Empty<string>());
+            socialSession!.HeroGenders = HeroGenderResolver.ResolveUiGenders(
+                capture.HeroGenders,
+                id => metadataHeroes != null && metadataHeroes.TryGetValue(id, out var baseline) ? baseline.Gender : null,
+                heroIdentities,
+                captureActiveIds,
+                offRosterIds);
         }
         capture = null;
         if (sentDate != date)

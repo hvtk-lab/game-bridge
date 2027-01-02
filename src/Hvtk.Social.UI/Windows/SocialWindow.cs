@@ -38,7 +38,8 @@ internal sealed class SocialWindow
     private readonly (HeroRef Hero, bool InPlayerCircle, string SearchName)[] roster;
     private readonly Dictionary<string, HeroRef> rosterById;
     private readonly IReadOnlySet<string> deceasedHeroIds;
-    private readonly IReadOnlyDictionary<string, HeroGender> heroGenders;
+    private readonly Func<IReadOnlyDictionary<string, HeroGender>> readHeroGenders;
+    private IReadOnlyDictionary<string, HeroGender> lastHeroGenders;
     private readonly string playerId;
     private readonly Func<string?, string[]?, CancellationToken, int?, string?, Task<SocialJournal>> read;
     private readonly Func<CancellationToken, Task<PlayerCrushes>> readCrushes;
@@ -166,11 +167,14 @@ internal sealed class SocialWindow
         SocialLanguage language,
         IReadOnlyDictionary<string, string>? referencedHeroNames = null,
         IReadOnlySet<string>? deceasedHeroIds = null,
-        IReadOnlyDictionary<string, HeroGender>? heroGenders = null)
+        IReadOnlyDictionary<string, HeroGender>? heroGenders = null,
+        Func<IReadOnlyDictionary<string, HeroGender>>? readHeroGenders = null)
     {
         this.playerId = playerId;
         this.deceasedHeroIds = deceasedHeroIds ?? new HashSet<string>(StringComparer.Ordinal);
-        this.heroGenders = heroGenders ?? new Dictionary<string, HeroGender>(StringComparer.Ordinal);
+        var fallbackGenders = heroGenders ?? new Dictionary<string, HeroGender>(StringComparer.Ordinal);
+        this.readHeroGenders = readHeroGenders ?? (() => fallbackGenders);
+        lastHeroGenders = this.readHeroGenders();
         this.language = language;
         this.readConnectionState = readConnectionState;
         roster = heroes.Select(entry => (entry.Hero, entry.InPlayerCircle, Fold(entry.Hero.Name))).ToArray();
@@ -281,6 +285,12 @@ internal sealed class SocialWindow
         {
             lastConnectionState = currentState;
             statusLabel.text = ConnectionStatusText(currentState);
+        }
+        var currentGenders = readHeroGenders();
+        if (!ReferenceEquals(currentGenders, lastHeroGenders))
+        {
+            lastHeroGenders = currentGenders;
+            Render();
         }
         return true;
     }
@@ -675,7 +685,6 @@ internal sealed class SocialWindow
         const float itemGap = 18f;
         var entries = new (Sprite Sprite, Color Color, string Label)[]
         {
-            (StatusIcons.Inactive, Muted, language.Text("lookup.status.inactive")),
             (StatusIcons.Deceased, Muted, language.Text("lookup.status.deceased")),
             (StatusIcons.Player, Gold, language.Text("lookup.status.player")),
         };
@@ -1106,7 +1115,7 @@ internal sealed class SocialWindow
 
         var isSelectedPlayer = !string.IsNullOrEmpty(playerId) && selected != null && selected.HeroId == playerId;
         var isDetailLoaded = selected != null && request == null && data != null;
-        var allRows = data?.Lookup?.Rows ?? Array.Empty<SocialLookupRow>();
+        var allRows = LookupDetailFormatter.VisibleConnections(data?.Lookup?.Rows);
         var playerRow = isDetailLoaded && !isSelectedPlayer
             ? FindPlayerRow(allRows, playerId)
             : null;
@@ -1128,8 +1137,8 @@ internal sealed class SocialWindow
             specialRoleBadgeLabel.gameObject.SetActive(showSpecialBadge);
             if (showSpecialBadge && playerBadgeFact != null && playerRow != null)
             {
-                specialRoleBadgeLabel.text = LookupDetailFormatter.FormatFactLabel(
-                    playerBadgeFact, FindGender(playerRow.Partner.HeroId), language.Text, includeQualifiers: true);
+                specialRoleBadgeLabel.text = LookupDetailFormatter.FormatCompactFactLabel(
+                    playerBadgeFact, FindGender(playerRow.Partner.HeroId), language.Text);
                 specialRoleBadgeLabel.color = ToneColor(LookupDetailFormatter.ClassifyRow(playerRow));
             }
         }
@@ -1238,8 +1247,7 @@ internal sealed class SocialWindow
             var partnerName = LookupDetailFormatter.ResolvePartnerName(item, FindName);
             var isPlayer = !string.IsNullOrEmpty(playerId) && partnerId == playerId;
             var canJump = rosterById.TryGetValue(partnerId, out var jumpHero);
-            var isDeceased = item.PartnerStatus == LookupPartnerStatus.DECEASED ||
-                (!canJump && deceasedHeroIds.Contains(partnerId));
+            var isDeceased = item.PartnerStatus == LookupPartnerStatus.DECEASED;
             row.JumpTarget = canJump ? jumpHero : null;
             row.PartnerId = partnerId;
             row.RowButton.interactable = canJump;
@@ -1254,9 +1262,7 @@ internal sealed class SocialWindow
                 ? StatusIcons.Player
                 : isDeceased
                     ? StatusIcons.Deceased
-                    : (item.PartnerStatus == LookupPartnerStatus.NOT_IN_PLAY || !canJump)
-                        ? StatusIcons.Inactive
-                        : null;
+                    : null;
             if (iconSprite != null)
             {
                 row.StatusIcon.sprite = iconSprite;
@@ -1297,9 +1303,7 @@ internal sealed class SocialWindow
             ? language.Text("lookup.status.player")
             : item.PartnerStatus == LookupPartnerStatus.DECEASED
                 ? language.Text("lookup.status.deceased")
-                : item.PartnerStatus == LookupPartnerStatus.NOT_IN_PLAY
-                    ? language.Text("lookup.status.inactive")
-                    : null;
+                : null;
         if (detailsTitleLabel != null)
             detailsTitleLabel.text = statusTag != null ? $"{partnerName}  ·  {statusTag}" : partnerName;
 
@@ -1653,7 +1657,7 @@ internal sealed class SocialWindow
     }
 
     private HeroGender FindGender(string id) =>
-        heroGenders.TryGetValue(id, out var gender) ? gender : HeroGender.UNKNOWN;
+        readHeroGenders().TryGetValue(id, out var gender) ? gender : HeroGender.UNKNOWN;
 
     private string? FindName(string id) => names.TryGetValue(id, out var name) ? name : null;
 

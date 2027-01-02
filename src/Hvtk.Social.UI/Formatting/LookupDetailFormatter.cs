@@ -29,6 +29,35 @@ internal static class LookupDetailFormatter
     public static bool IsDetailsOnlyFact(LookupFact fact) =>
         fact.Status == LookupFactStatus.AT_SCENARIO_START || fact.Code == LookupFactCode.ClanAffiliation;
 
+    /// <summary>
+    /// Defensive client-side visibility filter (M2 Hero Lifecycle D9/D15, L11): hides legacy
+    /// <see cref="LookupPartnerStatus.NOT_IN_PLAY"/> rows from older servers before counts, filters,
+    /// pagination, and Details rendering.
+    /// </summary>
+    public static IReadOnlyList<SocialLookupRow> VisibleConnections(IReadOnlyList<SocialLookupRow>? rows)
+    {
+        if (rows == null || rows.Count == 0)
+            return Array.Empty<SocialLookupRow>();
+        List<SocialLookupRow>? filtered = null;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].PartnerStatus == LookupPartnerStatus.NOT_IN_PLAY)
+            {
+                if (filtered == null)
+                {
+                    filtered = new List<SocialLookupRow>(rows.Count - 1);
+                    for (var j = 0; j < i; j++)
+                        filtered.Add(rows[j]);
+                }
+            }
+            else
+            {
+                filtered?.Add(rows[i]);
+            }
+        }
+        return filtered ?? rows;
+    }
+
     public static IReadOnlyList<SocialLookupRow> FilterConnections(
         IReadOnlyList<SocialLookupRow> rows,
         LookupFilter filter)
@@ -183,7 +212,6 @@ internal static class LookupDetailFormatter
         HeroGender partnerGender,
         Func<string, object[], string> text)
     {
-        var rowFacts = GetDistinctRowFacts(row);
         var primary = SelectPrimaryRowFact(row, activeFilter);
         var hasScore = row.Score != null;
         var level = hasScore ? LevelOf(row.Score!) : 0;
@@ -199,34 +227,29 @@ internal static class LookupDetailFormatter
                 : tierName;
         }
 
-        string headline;
         if (primary.Category == LookupFactCategory.HOSTILE)
         {
-            headline = hasScore
+            return hasScore
                 ? $"{text("HOSTILE", Array.Empty<object>())} · {tierName} ({level})"
                 : text("HOSTILE", Array.Empty<object>());
         }
-        else
-        {
-            headline = FormatFactLabel(primary, partnerGender, text, includeQualifiers: true);
-            if (isHostile && activeFilter == LookupFilter.ALL)
-                headline = $"{headline} · {tierName} ({level})";
-        }
 
-        // Count additional distinct non-hostile row roles (avoid double-counting hostility already shown).
-        var extraCount = 0;
-        for (var i = 0; i < rowFacts.Count; i++)
-        {
-            var fact = rowFacts[i];
-            if (ReferenceEquals(fact, primary))
-                continue;
-            if (fact.Category == LookupFactCategory.HOSTILE && isHostile && activeFilter == LookupFilter.ALL)
-                continue;
-            extraCount++;
-        }
-
-        return extraCount > 0 ? $"{headline} · +{extraCount}" : headline;
+        var headline = FormatCompactFactLabel(primary, partnerGender, text);
+        if (isHostile && activeFilter == LookupFilter.ALL)
+            headline = $"{headline} · {tierName} ({level})";
+        return headline;
     }
+
+    /// <summary>
+    /// Compact primary label for the Lookup Relation column and header badge (M2 F5, D19).
+    /// Keeps Full/Half certainty and gender while moving lineage, source, and timing qualifiers to Details,
+    /// and shortens <see cref="LookupFactCode.FirstCousin"/> to Cousin without collapsing parent's cousin or cousin's child.
+    /// </summary>
+    public static string FormatCompactFactLabel(
+        LookupFact fact,
+        HeroGender partnerGender,
+        Func<string, object[], string> text) =>
+        FormatCoreRole(fact, partnerGender, text, compact: true);
 
     public static string FormatFactLabel(
         LookupFact fact,
@@ -392,7 +415,8 @@ internal static class LookupDetailFormatter
     private static string FormatCoreRole(
         LookupFact fact,
         HeroGender partnerGender,
-        Func<string, object[], string> text)
+        Func<string, object[], string> text,
+        bool compact = false)
     {
         string roleText = fact.Code switch
         {
@@ -448,7 +472,7 @@ internal static class LookupDetailFormatter
                 HeroGender.FEMALE => text("lookup.role.niece", Array.Empty<object>()),
                 _ => text("lookup.role.siblingChild", Array.Empty<object>()),
             },
-            LookupFactCode.FirstCousin => text("lookup.role.firstCousin", Array.Empty<object>()),
+            LookupFactCode.FirstCousin => text(compact ? "lookup.role.cousin" : "lookup.role.firstCousin", Array.Empty<object>()),
             LookupFactCode.ParentFirstCousin => text("lookup.role.parentFirstCousin", Array.Empty<object>()),
             LookupFactCode.FirstCousinChild => text("lookup.role.firstCousinChild", Array.Empty<object>()),
             LookupFactCode.HouseholdPrincipal => text("lookup.role.householdPrincipal", Array.Empty<object>()),

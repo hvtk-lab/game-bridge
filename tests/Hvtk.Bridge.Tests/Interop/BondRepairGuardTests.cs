@@ -236,4 +236,151 @@ public sealed class BondRepairGuardTests
             BondRepairStatus.SKIPPED_PROTECTED,
             BondRepairVerifier.CheckSnapshotRoles(BondType.BELOVED, spouseA, uB, "npc_a", "npc_b", writesLevels: false));
     }
+
+    [Fact]
+    public void M2_F1_R2_IdentityFenceStopsWithZeroWritesOnChangeUnavailableConflictOrDeceased()
+    {
+        const string sessionId = "sess-f1";
+        var initialMap = new NativeHeroIdentitySnapshot(new Dictionary<string, string> { ["WJ10112"] = "WJ9" });
+        var activeNormal = new HashSet<string>(StringComparer.Ordinal) { "WJ10001", "WJ10104", "WJ9" };
+        var enqueuedToken = HeroIdentityNormalizer.ComputeRepairSnapshotToken(sessionId, initialMap, activeNormal);
+        var pair = new HeroPair("WJ10104", "WJ9");
+        var cmd = new RevokeRelation("cmd-f1", pair, BondType.SWORN_BOND, RepairSnapshotId: enqueuedToken);
+
+        int nativeWrites = 0;
+        BondRepairResult RunGuarded(
+            string? liveToken,
+            NativeHeroIdentitySnapshot? liveIdentities,
+            IReadOnlySet<string>? liveActive,
+            IReadOnlySet<string>? liveDeceased = null)
+        {
+            var fenced = BondRepairVerifier.CheckIdentityFence(cmd, liveToken, liveIdentities, liveActive, liveDeceased);
+            if (fenced != null) return fenced;
+            return BondRepairVerifier.Execute(
+                cmd.CommandId, cmd.Pair, "WJ10001", cmd.Relation, null, null, MapCode,
+                new BondRepairVerifier.Operations(
+                    () => false, () => false,
+                    () => true, () => true,
+                    () => { nativeWrites++; return true; },
+                    () => { nativeWrites++; return true; },
+                    _ => { nativeWrites++; return true; },
+                    _ => { nativeWrites++; return true; },
+                    () => 4, () => 4,
+                    () => true));
+        }
+
+        // 1. Alias changed before execution -> SUPERSEDED, zero writes.
+        var changedMap = new NativeHeroIdentitySnapshot(new Dictionary<string, string> { ["WJ10112"] = "WJ42" });
+        var changedRes = RunGuarded(
+            HeroIdentityNormalizer.ComputeRepairSnapshotToken(sessionId, changedMap, activeNormal),
+            changedMap, activeNormal);
+        Assert.Equal(BondRepairStatus.SUPERSEDED, changedRes.Status);
+        Assert.Equal(0, nativeWrites);
+
+        // 2. Alias disappeared (confirmed empty) -> SUPERSEDED, zero writes.
+        var emptyMap = new NativeHeroIdentitySnapshot(new Dictionary<string, string>());
+        var emptyRes = RunGuarded(
+            HeroIdentityNormalizer.ComputeRepairSnapshotToken(sessionId, emptyMap, activeNormal),
+            emptyMap, activeNormal);
+        Assert.Equal(BondRepairStatus.SUPERSEDED, emptyRes.Status);
+        Assert.Equal(0, nativeWrites);
+
+        // 3. Identity capture failed (null) -> SUPERSEDED, zero writes.
+        var unavailRes = RunGuarded(
+            HeroIdentityNormalizer.ComputeRepairSnapshotToken(sessionId, null, activeNormal),
+            null, activeNormal);
+        Assert.Equal(BondRepairStatus.SUPERSEDED, unavailRes.Status);
+        Assert.Equal(0, nativeWrites);
+
+        // 4. Both endpoints became ACTIVE (BOTH_ENDPOINTS_ACTIVE conflict) -> SUPERSEDED, zero writes.
+        var bothActive = new HashSet<string>(StringComparer.Ordinal) { "WJ10001", "WJ10104", "WJ10112", "WJ9" };
+        var conflictRes = RunGuarded(
+            HeroIdentityNormalizer.ComputeRepairSnapshotToken(sessionId, initialMap, bothActive),
+            initialMap, bothActive);
+        Assert.Equal(BondRepairStatus.SUPERSEDED, conflictRes.Status);
+        Assert.Equal(0, nativeWrites);
+
+        // 5. Target hero became deceased -> SUPERSEDED, zero writes.
+        var deceasedRes = RunGuarded(
+            enqueuedToken, initialMap, activeNormal,
+            new HashSet<string>(StringComparer.Ordinal) { "WJ9" });
+        Assert.Equal(BondRepairStatus.SUPERSEDED, deceasedRes.Status);
+        Assert.Equal("target_deceased", deceasedRes.Reason);
+        Assert.Equal(0, nativeWrites);
+
+        // 6. Control: Midnight rollover (same session, unchanged valid identity map, alive targets) -> passes fence!
+        var nextDayToken = HeroIdentityNormalizer.ComputeRepairSnapshotToken(sessionId, initialMap, activeNormal);
+        Assert.Equal(enqueuedToken, nextDayToken);
+        var okRes = RunGuarded(nextDayToken, initialMap, activeNormal);
+        // Fake execute returns INCOMPLETE only because HasBond stays true after remove, proving remove WAS invoked.
+        Assert.True(nativeWrites > 0, "Expected valid unchanged identity token to pass fence and invoke native remove");
+    }
+
+    [Fact]
+    public void M2_F1_R2a_R2b_B01_to_B04_SharedActivePredicateAndTargetLivenessFence()
+    {
+        const string sessionId = "sess-r2ab";
+        // Raw native roster dictionary contains deceased historical WJ10112 alongside active runtime WJ9,
+        // Cao Pi (WJ10104), Cao Hong (WJ10031), Cao Ren (WJ10036), and player (WJ10001).
+        var rawRosterDict = new[] { "WJ10001", "WJ10104", "WJ10112", "WJ9", "WJ10031", "WJ10036" };
+        var activePredicateSet = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "WJ10001", "WJ10104", "WJ9", "WJ10031", "WJ10036",
+        };
+        var identities = new NativeHeroIdentitySnapshot(new Dictionary<string, string> { ["WJ10112"] = "WJ9" });
+
+        // DayTick active set via shared production predicate excludes deceased WJ10112.
+        var dayTickActive = HeroIdentityNormalizer.SelectActiveHeroIds(() => rawRosterDict, activePredicateSet.Contains);
+        Assert.NotNull(dayTickActive);
+        Assert.DoesNotContain("WJ10112", dayTickActive!);
+        var dayTickToken = HeroIdentityNormalizer.ComputeRepairSnapshotToken(sessionId, identities, dayTickActive);
+
+        // Pre-repair active set via the EXACT same predicate matches DayTick token (no false conflict).
+        var preRepairActive = HeroIdentityNormalizer.SelectActiveHeroIds(() => rawRosterDict, activePredicateSet.Contains);
+        var preRepairToken = HeroIdentityNormalizer.ComputeRepairSnapshotToken(sessionId, identities, preRepairActive);
+        Assert.Equal(dayTickToken, preRepairToken);
+
+        // B01: A=WJ10104 <-> R=WJ9 passes identity guard without obsolete_capture.
+        var cmdB01 = new RevokeRelation("cmd-b01", new HeroPair("WJ10104", "WJ9"), BondType.SWORN_BOND, RepairSnapshotId: dayTickToken);
+        Assert.Null(BondRepairVerifier.CheckIdentityFence(cmdB01, preRepairToken, identities, preRepairActive));
+
+        // B02: Independent control pair WJ10031 <-> WJ10036 passes across midnight with stable token.
+        var cmdB02 = new RevokeRelation("cmd-b02", new HeroPair("WJ10031", "WJ10036"), BondType.SWORN_BOND, RepairSnapshotId: dayTickToken);
+        Assert.Null(BondRepairVerifier.CheckIdentityFence(cmdB02, preRepairToken, identities, preRepairActive));
+
+        // True conflict control: if BOTH WJ10112 and WJ9 genuinely become active, fence MUST still stop with SUPERSEDED.
+        var bothActiveSet = new HashSet<string>(activePredicateSet, StringComparer.Ordinal) { "WJ10112" };
+        var bothActiveLive = HeroIdentityNormalizer.SelectActiveHeroIds(() => rawRosterDict, bothActiveSet.Contains);
+        var bothActiveToken = HeroIdentityNormalizer.ComputeRepairSnapshotToken(sessionId, identities, bothActiveLive);
+        var conflictStop = BondRepairVerifier.CheckIdentityFence(cmdB01, bothActiveToken, identities, bothActiveLive);
+        Assert.NotNull(conflictStop);
+        Assert.Equal(BondRepairStatus.SUPERSEDED, conflictStop!.Status);
+
+        // B03: Reading live roster throws after enqueue -> SelectActiveHeroIds returns null -> INCOMPLETE (retryable, zero writes).
+        var failedActive = HeroIdentityNormalizer.SelectActiveHeroIds(
+            () => throw new InvalidOperationException("native_roster_read_error"),
+            activePredicateSet.Contains);
+        Assert.Null(failedActive);
+        var b03 = BondRepairVerifier.CheckIdentityFence(cmdB01, null, identities, failedActive);
+        Assert.NotNull(b03);
+        Assert.Equal(BondRepairStatus.INCOMPLETE, b03!.Status);
+        Assert.Equal("live_roster_unavailable", b03.Reason);
+
+        // B04: Target leaves active roster after enqueue (still present in raw dictionary) -> SUPERSEDED in both directions.
+        var heroALeft = new HashSet<string>(activePredicateSet, StringComparer.Ordinal);
+        heroALeft.Remove("WJ10104");
+        var activeAfterALeft = HeroIdentityNormalizer.SelectActiveHeroIds(() => rawRosterDict, heroALeft.Contains);
+        var b04a = BondRepairVerifier.CheckIdentityFence(cmdB01, preRepairToken, identities, activeAfterALeft);
+        Assert.NotNull(b04a);
+        Assert.Equal(BondRepairStatus.SUPERSEDED, b04a!.Status);
+        Assert.Equal("target_not_active", b04a.Reason);
+
+        var heroBLeft = new HashSet<string>(activePredicateSet, StringComparer.Ordinal);
+        heroBLeft.Remove("WJ9");
+        var activeAfterBLeft = HeroIdentityNormalizer.SelectActiveHeroIds(() => rawRosterDict, heroBLeft.Contains);
+        var b04b = BondRepairVerifier.CheckIdentityFence(cmdB01, preRepairToken, identities, activeAfterBLeft);
+        Assert.NotNull(b04b);
+        Assert.Equal(BondRepairStatus.SUPERSEDED, b04b!.Status);
+        Assert.Equal("target_not_active", b04b.Reason);
+    }
 }

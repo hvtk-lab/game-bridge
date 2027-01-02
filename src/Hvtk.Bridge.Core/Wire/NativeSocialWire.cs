@@ -63,6 +63,28 @@ public sealed record NativeBondSnapshot
 }
 
 /// <summary>
+/// Verified native historical-to-runtime hero identity replacements (<c>FDJBDOAONLG.GNHKEFIMIMC</c>, M2 F1).
+/// Null/omitted <see cref="DayTick.HeroIdentities"/> means unavailable; an empty <see cref="Replacements"/>
+/// map means confirmed empty after world readiness.
+/// </summary>
+public sealed record NativeHeroIdentitySnapshot
+{
+    public NativeHeroIdentitySnapshot(IReadOnlyDictionary<string, string> Replacements)
+    {
+        if (Replacements == null)
+            throw new ArgumentNullException(nameof(Replacements));
+        foreach (var entry in Replacements)
+        {
+            if (string.IsNullOrWhiteSpace(entry.Key) || string.IsNullOrWhiteSpace(entry.Value))
+                throw new ArgumentException("Hero identity replacement IDs must not be blank.", nameof(Replacements));
+        }
+        this.Replacements = Replacements;
+    }
+
+    public IReadOnlyDictionary<string, string> Replacements { get; }
+}
+
+/// <summary>
 /// A recognized directional level or the unmapped native code observed in
 /// its place. Exactly one of the two must be present.
 /// </summary>

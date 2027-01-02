@@ -14,6 +14,40 @@ internal static class BondRepairVerifier
             ? null
             : new BondRepairResult(command.CommandId, command.Pair, BondRepairStatus.SUPERSEDED, Reason: "obsolete_capture");
 
+    /// <summary>
+    /// Pre-mutation identity and target liveness fence (M2 F1 R2/R2a/R2b).
+    /// Returns retryable <see cref="BondRepairStatus.INCOMPLETE"/> with zero writes if reading the
+    /// live active roster failed (<paramref name="liveActiveHeroIds"/> is <see langword="null"/>),
+    /// and <see cref="BondRepairStatus.SUPERSEDED"/> with zero writes if the session/identity token
+    /// changed, either target is deceased or left the active roster, or either endpoint is conflicting.
+    /// </summary>
+    internal static BondRepairResult? CheckIdentityFence(
+        RevokeRelation command,
+        string? currentRepairSnapshotId,
+        NativeHeroIdentitySnapshot? liveIdentities,
+        IReadOnlySet<string>? liveActiveHeroIds,
+        IReadOnlySet<string>? liveDeceasedHeroIds = null)
+    {
+        if (liveActiveHeroIds == null)
+            return new BondRepairResult(command.CommandId, command.Pair, BondRepairStatus.INCOMPLETE, Reason: "live_roster_unavailable");
+
+        if (CheckCapture(command, currentRepairSnapshotId) is { } captureStop)
+            return captureStop;
+
+        if (liveDeceasedHeroIds != null &&
+            (liveDeceasedHeroIds.Contains(command.Pair.HeroA) || liveDeceasedHeroIds.Contains(command.Pair.HeroB)))
+            return new BondRepairResult(command.CommandId, command.Pair, BondRepairStatus.SUPERSEDED, Reason: "target_deceased");
+
+        if (!liveActiveHeroIds.Contains(command.Pair.HeroA) || !liveActiveHeroIds.Contains(command.Pair.HeroB))
+            return new BondRepairResult(command.CommandId, command.Pair, BondRepairStatus.SUPERSEDED, Reason: "target_not_active");
+
+        var conflicts = HeroIdentityNormalizer.FindConflictingEndpoints(liveIdentities, liveActiveHeroIds);
+        if (conflicts.Contains(command.Pair.HeroA) || conflicts.Contains(command.Pair.HeroB))
+            return new BondRepairResult(command.CommandId, command.Pair, BondRepairStatus.SUPERSEDED, Reason: "identity_conflict");
+
+        return null;
+    }
+
     internal static BondRepairStatus? CheckRoles(
         BondType requested, IReadOnlyCollection<BondType> current, bool writesLevels)
     {

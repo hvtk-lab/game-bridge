@@ -98,6 +98,12 @@ collects separate observations for `HeroSnapshot.NativeSocial` in protocol v3.
   [FamilyReader](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/FamilyReader.cs).
   Missing scenario metadata leaves the live family and bond reads available.
 - `bonds` uses [NativeBondReader](../../src/Hvtk.Bridge.Plugin/Interop/Bonds/NativeBondReader.cs).
+- `heroIdentities` uses `NativeWorldBindings.HeroIdentityReplacements`
+  ([NativeWorldBindings.cs](../../src/Hvtk.Bridge.Plugin/Interop/World/NativeWorldBindings.cs),
+  `FDJBDOAONLG.GNHKEFIMIMC`, `Dictionary<string,string>`, verified on Steam build `27142855`),
+  copied once on the game thread in `WorldLifecycleCoordinator.CollectSnapshot` and normalized
+  by [HeroIdentityNormalizer](../../src/Hvtk.Bridge.Core/Wire/HeroIdentityNormalizer.cs).
+  Mid-read failures or null bindings emit `null` (unavailable) rather than an empty map.
   It keeps sworn keys (`CBNFNNLDMML`), romantic keys (`MMLDBKMOPMP`) and the
   spouse list (`DNHEHPOACFA`) in separate observations. Each slot distinguishes
   an unavailable read from a confirmed empty collection. A partner confirmed
