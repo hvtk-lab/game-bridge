@@ -248,7 +248,7 @@ public sealed class LookupDetailFormatterTests
                 new LookupFact(LookupFactCategory.CLAN, LookupFactCode.Clanmate, FamilyEvidenceSource.LIVE, LookupFactStatus.ACTIVE, ClanId: "GI_1"),
             },
         };
-        Assert.Equal("Brother · +1", LookupDetailFormatter.FormatRelationColumn(brotherAndClan, LookupFilter.ALL, HeroGender.MALE, text));
+        Assert.Equal("Brother", LookupDetailFormatter.FormatRelationColumn(brotherAndClan, LookupFilter.ALL, HeroGender.MALE, text));
     }
 
     [Fact]

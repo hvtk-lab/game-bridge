@@ -212,7 +212,6 @@ internal static class LookupDetailFormatter
         HeroGender partnerGender,
         Func<string, object[], string> text)
     {
-        var rowFacts = GetDistinctRowFacts(row);
         var primary = SelectPrimaryRowFact(row, activeFilter);
         var hasScore = row.Score != null;
         var level = hasScore ? LevelOf(row.Score!) : 0;
@@ -228,33 +227,17 @@ internal static class LookupDetailFormatter
                 : tierName;
         }
 
-        string headline;
         if (primary.Category == LookupFactCategory.HOSTILE)
         {
-            headline = hasScore
+            return hasScore
                 ? $"{text("HOSTILE", Array.Empty<object>())} · {tierName} ({level})"
                 : text("HOSTILE", Array.Empty<object>());
         }
-        else
-        {
-            headline = FormatFactLabel(primary, partnerGender, text, includeQualifiers: true);
-            if (isHostile && activeFilter == LookupFilter.ALL)
-                headline = $"{headline} · {tierName} ({level})";
-        }
 
-        // Count additional distinct non-hostile row roles (avoid double-counting hostility already shown).
-        var extraCount = 0;
-        for (var i = 0; i < rowFacts.Count; i++)
-        {
-            var fact = rowFacts[i];
-            if (ReferenceEquals(fact, primary))
-                continue;
-            if (fact.Category == LookupFactCategory.HOSTILE && isHostile && activeFilter == LookupFilter.ALL)
-                continue;
-            extraCount++;
-        }
-
-        return extraCount > 0 ? $"{headline} · +{extraCount}" : headline;
+        var headline = FormatFactLabel(primary, partnerGender, text, includeQualifiers: true);
+        if (isHostile && activeFilter == LookupFilter.ALL)
+            headline = $"{headline} · {tierName} ({level})";
+        return headline;
     }
 
     public static string FormatFactLabel(
