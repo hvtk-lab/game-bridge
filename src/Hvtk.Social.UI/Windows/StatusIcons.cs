@@ -8,11 +8,9 @@ internal static class StatusIcons
 
     private static Sprite? player;
     private static Sprite? deceased;
-    private static Sprite? inactive;
 
     public static Sprite Player => Ensure(ref player, EvalPlayer);
     public static Sprite Deceased => Ensure(ref deceased, EvalDeceased);
-    public static Sprite Inactive => Ensure(ref inactive, EvalInactive);
 
     private static Sprite Ensure(ref Sprite? cache, Func<float, float, float> evalSdf)
     {
@@ -60,21 +58,6 @@ internal static class StatusIcons
         var stem = SdRoundedBox(u, v, 0.10f, 0.76f, 0.04f);
         var crossbar = SdRoundedBox(u, v - 0.24f, 0.50f, 0.10f, 0.04f);
         return MathF.Min(stem, crossbar);
-    }
-
-    // Visibility-hidden eye with diagonal slash and crisp cutout gap.
-    private static float EvalInactive(float u, float v)
-    {
-        var upperArc = SdCircle(u, v + 0.62f, 1.06f);
-        var lowerArc = SdCircle(u, v - 0.62f, 1.06f);
-        var eyeInterior = MathF.Max(upperArc, lowerArc);
-        var eyeOutline = MathF.Abs(eyeInterior) - 0.085f;
-        var pupil = SdCircle(u, v, 0.18f);
-        var eye = MathF.Min(eyeOutline, pupil);
-
-        var slash = SdSegment(u, v, -0.66f, 0.66f, 0.66f, -0.66f) - 0.085f;
-        var eyeWithGap = MathF.Max(eye, -(slash - 0.10f));
-        return MathF.Min(eyeWithGap, slash);
     }
 
     private static float SdCircle(float x, float y, float radius) =>

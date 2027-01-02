@@ -194,7 +194,6 @@
   "SISTER": "자매",
   "lookup.status.player": "나",
   "lookup.status.deceased": "사망",
-  "lookup.status.inactive": "미등장",
   "events.count": "{0}건의 사건",
   "config.SocialHotkey": "교류 창 단축키: 교류 일지를 여는 기본 키입니다. 비활성화하면 단축키를 끕니다.",
   "config.SocialLanguage": "표시 언어: 0 자동, 1 English, 2 简体中文, 3 繁體中文, 4 日本語, 5 한국어, 6 Tiếng Việt. 일지 및 알림창에 적용됩니다.",

@@ -279,6 +279,41 @@ public sealed class LookupDetailFormatterTests
             Assert.NotEqual(dict["lookup.qualifier.lastKnown"], dict["lookup.qualifier.historical"]);
             Assert.NotEqual("Đồng môn", dict["lookup.role.fellowRetainer"]);
             Assert.NotEqual("同門", dict["lookup.role.fellowRetainer"]);
+            // M2 Hero Lifecycle D9: lookup.status.inactive removed; You & Deceased retained.
+            Assert.False(dict.ContainsKey("lookup.status.inactive"), $"{locale}: lookup.status.inactive must be removed");
+            Assert.True(dict.ContainsKey("lookup.status.player"), $"{locale}: lookup.status.player missing");
+            Assert.True(dict.ContainsKey("lookup.status.deceased"), $"{locale}: lookup.status.deceased missing");
         }
+    }
+
+    [Fact]
+    public void L11_VisibleConnectionsFiltersLegacyNotInPlayRowsWhileKeepingActiveAndDeceased()
+    {
+        var active = new SocialLookupRow(
+            new HeroRef("WJ7", "Cao Chong"),
+            LookupPartnerStatus.ACTIVE,
+            null,
+            new[] { LookupFilter.FAMILY },
+            new[] { new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.Child) });
+        var deceased = new SocialLookupRow(
+            new HeroRef("WJ10105", "Cao Ang"),
+            LookupPartnerStatus.DECEASED,
+            null,
+            new[] { LookupFilter.FAMILY },
+            new[] { new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.Child) });
+        var legacyNotInPlay = new SocialLookupRow(
+            new HeroRef("WJ10250", "Sun Hao"),
+            LookupPartnerStatus.NOT_IN_PLAY,
+            null,
+            new[] { LookupFilter.FAMILY },
+            new[] { new LookupFact(LookupFactCategory.FAMILY, LookupFactCode.Grandchild) });
+
+        var visible = LookupDetailFormatter.VisibleConnections(new[] { active, legacyNotInPlay, deceased });
+        Assert.Equal(2, visible.Count);
+        Assert.Equal(new[] { "WJ7", "WJ10105" }, visible.Select(r => r.Partner.HeroId).ToArray());
+
+        var counts = LookupDetailFormatter.CountConnections(visible);
+        Assert.Equal(2, counts.Total);
+        Assert.Equal(2, counts.Family);
     }
 }

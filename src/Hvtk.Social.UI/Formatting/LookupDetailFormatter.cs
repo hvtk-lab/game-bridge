@@ -29,6 +29,35 @@ internal static class LookupDetailFormatter
     public static bool IsDetailsOnlyFact(LookupFact fact) =>
         fact.Status == LookupFactStatus.AT_SCENARIO_START || fact.Code == LookupFactCode.ClanAffiliation;
 
+    /// <summary>
+    /// Defensive client-side visibility filter (M2 Hero Lifecycle D9/D15, L11): hides legacy
+    /// <see cref="LookupPartnerStatus.NOT_IN_PLAY"/> rows from older servers before counts, filters,
+    /// pagination, and Details rendering.
+    /// </summary>
+    public static IReadOnlyList<SocialLookupRow> VisibleConnections(IReadOnlyList<SocialLookupRow>? rows)
+    {
+        if (rows == null || rows.Count == 0)
+            return Array.Empty<SocialLookupRow>();
+        List<SocialLookupRow>? filtered = null;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].PartnerStatus == LookupPartnerStatus.NOT_IN_PLAY)
+            {
+                if (filtered == null)
+                {
+                    filtered = new List<SocialLookupRow>(rows.Count - 1);
+                    for (var j = 0; j < i; j++)
+                        filtered.Add(rows[j]);
+                }
+            }
+            else
+            {
+                filtered?.Add(rows[i]);
+            }
+        }
+        return filtered ?? rows;
+    }
+
     public static IReadOnlyList<SocialLookupRow> FilterConnections(
         IReadOnlyList<SocialLookupRow> rows,
         LookupFilter filter)

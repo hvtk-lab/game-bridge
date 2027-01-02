@@ -675,7 +675,6 @@ internal sealed class SocialWindow
         const float itemGap = 18f;
         var entries = new (Sprite Sprite, Color Color, string Label)[]
         {
-            (StatusIcons.Inactive, Muted, language.Text("lookup.status.inactive")),
             (StatusIcons.Deceased, Muted, language.Text("lookup.status.deceased")),
             (StatusIcons.Player, Gold, language.Text("lookup.status.player")),
         };
@@ -1106,7 +1105,7 @@ internal sealed class SocialWindow
 
         var isSelectedPlayer = !string.IsNullOrEmpty(playerId) && selected != null && selected.HeroId == playerId;
         var isDetailLoaded = selected != null && request == null && data != null;
-        var allRows = data?.Lookup?.Rows ?? Array.Empty<SocialLookupRow>();
+        var allRows = LookupDetailFormatter.VisibleConnections(data?.Lookup?.Rows);
         var playerRow = isDetailLoaded && !isSelectedPlayer
             ? FindPlayerRow(allRows, playerId)
             : null;
@@ -1254,9 +1253,7 @@ internal sealed class SocialWindow
                 ? StatusIcons.Player
                 : isDeceased
                     ? StatusIcons.Deceased
-                    : (item.PartnerStatus == LookupPartnerStatus.NOT_IN_PLAY || !canJump)
-                        ? StatusIcons.Inactive
-                        : null;
+                    : null;
             if (iconSprite != null)
             {
                 row.StatusIcon.sprite = iconSprite;
@@ -1297,9 +1294,7 @@ internal sealed class SocialWindow
             ? language.Text("lookup.status.player")
             : item.PartnerStatus == LookupPartnerStatus.DECEASED
                 ? language.Text("lookup.status.deceased")
-                : item.PartnerStatus == LookupPartnerStatus.NOT_IN_PLAY
-                    ? language.Text("lookup.status.inactive")
-                    : null;
+                : null;
         if (detailsTitleLabel != null)
             detailsTitleLabel.text = statusTag != null ? $"{partnerName}  ·  {statusTag}" : partnerName;
 
