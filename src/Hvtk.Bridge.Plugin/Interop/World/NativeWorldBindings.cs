@@ -1,3 +1,4 @@
+using Hvtk.Bridge.Wire;
 using HeroRecord = COAEICEFHJA;
 using NativeWorldState = FDJBDOAONLG;
 using NativeGameData = OOAOLFDEOIM;
@@ -15,7 +16,21 @@ internal static class NativeWorldBindings
 {
     public static HeroRecord? PlayerHero => NativeWorldState.MLPIBOOODNN;
     public static Il2CppSystem.Collections.Generic.Dictionary<string, HeroRecord>? HeroRoster => NativeGameData.DBFAOPOHEEP;
+    public static Il2CppSystem.Collections.Generic.Dictionary<string, string>? HeroIdentityReplacements => NativeWorldState.GNHKEFIMIMC;
     public static Il2CppSystem.Collections.Generic.Dictionary<string, NativeCity>? Cities => NativeCityTable.GLCKKGJNMFO;
+
+    public static NativeHeroIdentitySnapshot? CaptureHeroIdentities(Action<string>? warn = null) =>
+        HeroIdentityNormalizer.Capture(() =>
+        {
+            var native = HeroIdentityReplacements;
+            if (native == null)
+                return null;
+
+            var copy = new List<KeyValuePair<string, string>>(native.Count);
+            foreach (var entry in native)
+                copy.Add(new KeyValuePair<string, string>(entry.Key, entry.Value));
+            return copy;
+        }, warn);
     public static int Year() => NativeWorldState.BPKIPEOHPLF();
     public static int Month() => NativeWorldState.JMBMOLPLHEE();
     public static int Day() => NativeWorldState.HEFHGCJOGCE();

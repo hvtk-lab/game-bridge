@@ -290,8 +290,17 @@ internal sealed class WorldLifecycleCoordinator
         {
             log.LogWarning($"Scenario profile proof unavailable: {ex.GetType().Name}: {ex.Message}");
         }
+        NativeHeroIdentitySnapshot? heroIdentities = null;
+        try
+        {
+            heroIdentities = NativeWorldBindings.CaptureHeroIdentities(log.LogWarning);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning($"Native hero identities unavailable: {ex.GetType().Name}: {ex.Message}");
+        }
         if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(
-            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold, scenarioProfile, session.RepairSnapshotId)))
+            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold, scenarioProfile, session.RepairSnapshotId, heroIdentities)))
         {
             sentDate = date;
             socialSession!.Roster = capture.SocialRoster.AsReadOnly();
