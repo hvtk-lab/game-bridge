@@ -23,8 +23,13 @@ public sealed class WorldSession
         get { lock (gate) return syncRequest; }
     }
 
-    // Polling and partial repair retries can span multiple day captures.
+    // Polling and partial repair retries can span multiple day captures while identity state is unchanged.
     public string RepairSnapshotId { get; } = Guid.NewGuid().ToString("N");
+
+    public string ComputeRepairSnapshotId(
+        NativeHeroIdentitySnapshot? identities,
+        IReadOnlySet<string>? activeHeroIds = null) =>
+        HeroIdentityNormalizer.ComputeRepairSnapshotToken(RepairSnapshotId, identities, activeHeroIds);
 
     public void ObserveDate(GameDate date)
     {

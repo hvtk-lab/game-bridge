@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace Hvtk.Bridge.Wire;
 
 /// <summary>
@@ -41,5 +44,70 @@ public static class HeroIdentityNormalizer
             warn?.Invoke($"Native hero identities read failed: {ex.GetType().Name}: {ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Computes a deterministic, session-bound repair snapshot token that remains stable across day
+    /// rollovers when native hero identities are unchanged, and changes immediately if identities
+    /// change, disappear, become unavailable, or enter/exit a semantic conflict.
+    /// </summary>
+    public static string ComputeRepairSnapshotToken(
+        string sessionRepairId,
+        NativeHeroIdentitySnapshot? snapshot,
+        IReadOnlySet<string>? activeHeroIds = null)
+    {
+        if (snapshot == null)
+            return $"{sessionRepairId}:unavail";
+        if (snapshot.Replacements.Count == 0)
+            return $"{sessionRepairId}:empty";
+
+        var conflicts = FindConflictingEndpoints(snapshot, activeHeroIds);
+        var builder = new StringBuilder();
+        foreach (var entry in snapshot.Replacements.OrderBy(e => e.Key, StringComparer.Ordinal))
+        {
+            builder.Append(entry.Key).Append('=').Append(entry.Value);
+            if (conflicts.Contains(entry.Key) || conflicts.Contains(entry.Value))
+                builder.Append("!Q");
+            builder.Append('\n');
+        }
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()));
+        return $"{sessionRepairId}:{Convert.ToHexString(hash.AsSpan(0, 8)).ToLowerInvariant()}";
+    }
+
+    /// <summary>
+    /// Returns all hero IDs participating in a semantic anomaly (self-map, duplicate target,
+    /// chain/cycle, or both endpoints simultaneously active).
+    /// </summary>
+    public static HashSet<string> FindConflictingEndpoints(
+        NativeHeroIdentitySnapshot? snapshot,
+        IReadOnlySet<string>? activeHeroIds = null)
+    {
+        var conflicting = new HashSet<string>(StringComparer.Ordinal);
+        if (snapshot == null || snapshot.Replacements.Count == 0)
+            return conflicting;
+
+        var historicals = new HashSet<string>(StringComparer.Ordinal);
+        var runtimeCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (h, r) in snapshot.Replacements)
+        {
+            historicals.Add(h);
+            runtimeCounts[r] = runtimeCounts.TryGetValue(r, out var count) ? count + 1 : 1;
+        }
+
+        foreach (var (h, r) in snapshot.Replacements)
+        {
+            var isConflict =
+                string.Equals(h, r, StringComparison.Ordinal) ||
+                runtimeCounts[r] > 1 ||
+                runtimeCounts.ContainsKey(h) ||
+                historicals.Contains(r) ||
+                (activeHeroIds != null && activeHeroIds.Contains(h) && activeHeroIds.Contains(r));
+            if (isConflict)
+            {
+                conflicting.Add(h);
+                conflicting.Add(r);
+            }
+        }
+        return conflicting;
     }
 }

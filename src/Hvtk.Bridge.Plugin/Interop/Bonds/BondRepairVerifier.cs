@@ -14,6 +14,33 @@ internal static class BondRepairVerifier
             ? null
             : new BondRepairResult(command.CommandId, command.Pair, BondRepairStatus.SUPERSEDED, Reason: "obsolete_capture");
 
+    /// <summary>
+    /// Pre-mutation identity and target liveness fence (M2 F1 R2).
+    /// Stops with <see cref="BondRepairStatus.SUPERSEDED"/> and zero native writes if the session
+    /// or identity fingerprint changed, identity capture failed, either endpoint is in a conflicting
+    /// alias, or either target hero is deceased.
+    /// </summary>
+    internal static BondRepairResult? CheckIdentityFence(
+        RevokeRelation command,
+        string? currentRepairSnapshotId,
+        NativeHeroIdentitySnapshot? liveIdentities,
+        IReadOnlySet<string>? liveActiveHeroIds,
+        IReadOnlySet<string>? liveDeceasedHeroIds = null)
+    {
+        if (CheckCapture(command, currentRepairSnapshotId) is { } captureStop)
+            return captureStop;
+
+        if (liveDeceasedHeroIds != null &&
+            (liveDeceasedHeroIds.Contains(command.Pair.HeroA) || liveDeceasedHeroIds.Contains(command.Pair.HeroB)))
+            return new BondRepairResult(command.CommandId, command.Pair, BondRepairStatus.SUPERSEDED, Reason: "target_deceased");
+
+        var conflicts = HeroIdentityNormalizer.FindConflictingEndpoints(liveIdentities, liveActiveHeroIds);
+        if (conflicts.Contains(command.Pair.HeroA) || conflicts.Contains(command.Pair.HeroB))
+            return new BondRepairResult(command.CommandId, command.Pair, BondRepairStatus.SUPERSEDED, Reason: "identity_conflict");
+
+        return null;
+    }
+
     internal static BondRepairStatus? CheckRoles(
         BondType requested, IReadOnlyCollection<BondType> current, bool writesLevels)
     {
