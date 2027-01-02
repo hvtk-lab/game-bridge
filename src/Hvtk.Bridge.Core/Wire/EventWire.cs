@@ -11,7 +11,8 @@ public sealed record DayTick(
     NativeHouseholdSnapshot? PlayerHousehold = null,
     NativeScenarioProfileSnapshot? ScenarioProfile = null,
     string? RepairSnapshotId = null,
-    NativeHeroIdentitySnapshot? HeroIdentities = null) : BridgeEvent;
+    NativeHeroIdentitySnapshot? HeroIdentities = null,
+    IReadOnlyList<string>? PreBirthDeathHeroIds = null) : BridgeEvent;
 public sealed record BattleSide(
     string? FactionId,
     bool Won,

@@ -166,6 +166,28 @@ internal sealed class HeroInterop
     }
 
     /// <summary>
+    /// Classifies native world roster <c>Death</c> records into regular deceased candidates and
+    /// pre-birth deaths (<c>birthYear &gt; gameYear</c>) in a single roster scan (M2 F2a).
+    /// Returns <see langword="null"/> when roster coverage is unavailable.
+    /// </summary>
+    public HeroDeathClassification? ClassifyDeaths(
+        int gameYear,
+        IReadOnlySet<string>? activeHeroIds = null,
+        Action<string>? warn = null)
+    {
+        if (!WorldInterop.HasRoster)
+            return null;
+        return HeroLifecycleClassifier.Classify(
+            gameYear,
+            WorldInterop.RosterIds,
+            id => WorldInterop.FindHero(id)?.State()?.IsDead() == true,
+            id => WorldInterop.FindHero(id) is { } hero && hero.BirthYear() > 0 ? hero.BirthYear() : null,
+            id => metadata.Heroes.TryGetValue(id, out var baseline) && baseline.BirthYear > 0 ? baseline.BirthYear : null,
+            activeHeroIds,
+            warn);
+    }
+
+    /// <summary>
     /// Hero IDs in the native world roster explicitly marked deceased (<c>DODGGDOMKIB.Death</c>).
     /// Keeps prisoners, unborn/unfound heroes, and transient snapshot failures distinct from death.
     /// </summary>

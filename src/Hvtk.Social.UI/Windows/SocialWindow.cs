@@ -1237,8 +1237,7 @@ internal sealed class SocialWindow
             var partnerName = LookupDetailFormatter.ResolvePartnerName(item, FindName);
             var isPlayer = !string.IsNullOrEmpty(playerId) && partnerId == playerId;
             var canJump = rosterById.TryGetValue(partnerId, out var jumpHero);
-            var isDeceased = item.PartnerStatus == LookupPartnerStatus.DECEASED ||
-                (!canJump && deceasedHeroIds.Contains(partnerId));
+            var isDeceased = item.PartnerStatus == LookupPartnerStatus.DECEASED;
             row.JumpTarget = canJump ? jumpHero : null;
             row.PartnerId = partnerId;
             row.RowButton.interactable = canJump;

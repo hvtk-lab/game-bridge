@@ -209,9 +209,9 @@ internal sealed class WorldLifecycleCoordinator
                         log.LogWarning);
                     try
                     {
-                        var deceased = game.Heroes.DeceasedHeroIds();
-                        if (deceased != null)
-                            liveDeceasedIds = new HashSet<string>(deceased, StringComparer.Ordinal);
+                        var classified = game.Heroes.ClassifyDeaths(date.Year, liveActiveIds, log.LogWarning);
+                        if (classified != null)
+                            liveDeceasedIds = new HashSet<string>(classified.DeceasedHeroIds, StringComparer.Ordinal);
                     }
                     catch (Exception ex) { log.LogWarning($"Live deceased list unavailable before repair: {ex.GetType().Name}: {ex.Message}"); }
                     liveRepairSnapshotId = liveActiveIds != null
@@ -260,8 +260,24 @@ internal sealed class WorldLifecycleCoordinator
 
         if (!capture.Advance(game!.Heroes, playerId!, player))
             return;
+        // Abort stale capture if the world date changed or rewound while advancing across frames.
+        if (WorldInterop.Date() != date)
+        {
+            capture = null;
+            return;
+        }
+        var captureActiveIds = new HashSet<string>(capture.Heroes.Select(static h => h.HeroId), StringComparer.Ordinal);
         IReadOnlyList<string>? deceasedHeroIds = null;
-        try { deceasedHeroIds = game!.Heroes.DeceasedHeroIds(); }
+        IReadOnlyList<string>? preBirthDeathHeroIds = null;
+        try
+        {
+            var classified = game!.Heroes.ClassifyDeaths(date.Year, captureActiveIds, log.LogWarning);
+            if (classified != null)
+            {
+                deceasedHeroIds = classified.DeceasedHeroIds;
+                preBirthDeathHeroIds = classified.PreBirthDeathHeroIds;
+            }
+        }
         catch (Exception ex)
         {
             log.LogWarning(
@@ -326,10 +342,9 @@ internal sealed class WorldLifecycleCoordinator
         {
             log.LogWarning($"Native hero identities unavailable: {ex.GetType().Name}: {ex.Message}");
         }
-        var captureActiveIds = new HashSet<string>(capture.Heroes.Select(static h => h.HeroId), StringComparer.Ordinal);
         var repairSnapshotId = session!.ComputeRepairSnapshotId(heroIdentities, captureActiveIds);
         if (capture.Heroes.Count > 0 && session!.Enqueue(new DayTick(
-            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold, scenarioProfile, repairSnapshotId, heroIdentities)))
+            date, capture.Heroes, referencedNames, deceasedHeroIds, scenarioClans, liveClans, playerHousehold, scenarioProfile, repairSnapshotId, heroIdentities, preBirthDeathHeroIds)))
         {
             sentDate = date;
             socialSession!.Roster = capture.SocialRoster.AsReadOnly();
