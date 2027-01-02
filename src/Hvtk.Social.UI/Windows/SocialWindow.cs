@@ -38,7 +38,8 @@ internal sealed class SocialWindow
     private readonly (HeroRef Hero, bool InPlayerCircle, string SearchName)[] roster;
     private readonly Dictionary<string, HeroRef> rosterById;
     private readonly IReadOnlySet<string> deceasedHeroIds;
-    private readonly IReadOnlyDictionary<string, HeroGender> heroGenders;
+    private readonly Func<IReadOnlyDictionary<string, HeroGender>> readHeroGenders;
+    private IReadOnlyDictionary<string, HeroGender> lastHeroGenders;
     private readonly string playerId;
     private readonly Func<string?, string[]?, CancellationToken, int?, string?, Task<SocialJournal>> read;
     private readonly Func<CancellationToken, Task<PlayerCrushes>> readCrushes;
@@ -166,11 +167,14 @@ internal sealed class SocialWindow
         SocialLanguage language,
         IReadOnlyDictionary<string, string>? referencedHeroNames = null,
         IReadOnlySet<string>? deceasedHeroIds = null,
-        IReadOnlyDictionary<string, HeroGender>? heroGenders = null)
+        IReadOnlyDictionary<string, HeroGender>? heroGenders = null,
+        Func<IReadOnlyDictionary<string, HeroGender>>? readHeroGenders = null)
     {
         this.playerId = playerId;
         this.deceasedHeroIds = deceasedHeroIds ?? new HashSet<string>(StringComparer.Ordinal);
-        this.heroGenders = heroGenders ?? new Dictionary<string, HeroGender>(StringComparer.Ordinal);
+        var fallbackGenders = heroGenders ?? new Dictionary<string, HeroGender>(StringComparer.Ordinal);
+        this.readHeroGenders = readHeroGenders ?? (() => fallbackGenders);
+        lastHeroGenders = this.readHeroGenders();
         this.language = language;
         this.readConnectionState = readConnectionState;
         roster = heroes.Select(entry => (entry.Hero, entry.InPlayerCircle, Fold(entry.Hero.Name))).ToArray();
@@ -281,6 +285,12 @@ internal sealed class SocialWindow
         {
             lastConnectionState = currentState;
             statusLabel.text = ConnectionStatusText(currentState);
+        }
+        var currentGenders = readHeroGenders();
+        if (!ReferenceEquals(currentGenders, lastHeroGenders))
+        {
+            lastHeroGenders = currentGenders;
+            Render();
         }
         return true;
     }
@@ -1647,7 +1657,7 @@ internal sealed class SocialWindow
     }
 
     private HeroGender FindGender(string id) =>
-        heroGenders.TryGetValue(id, out var gender) ? gender : HeroGender.UNKNOWN;
+        readHeroGenders().TryGetValue(id, out var gender) ? gender : HeroGender.UNKNOWN;
 
     private string? FindName(string id) => names.TryGetValue(id, out var name) ? name : null;
 

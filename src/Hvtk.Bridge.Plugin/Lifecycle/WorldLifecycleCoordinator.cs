@@ -352,7 +352,15 @@ internal sealed class WorldLifecycleCoordinator
             socialSession!.DeceasedHeroIds = deceasedHeroIds != null
                 ? new HashSet<string>(deceasedHeroIds, StringComparer.Ordinal)
                 : new HashSet<string>(StringComparer.Ordinal);
-            socialSession!.HeroGenders = new Dictionary<string, HeroGender>(capture.HeroGenders, StringComparer.Ordinal);
+            var metadataHeroes = loadingMetadata.IsCompletedSuccessfully ? loadingMetadata.Result.Heroes : null;
+            IEnumerable<string> offRosterIds = (deceasedHeroIds ?? Array.Empty<string>())
+                .Concat(referencedNames?.Keys ?? Enumerable.Empty<string>());
+            socialSession!.HeroGenders = HeroGenderResolver.ResolveUiGenders(
+                capture.HeroGenders,
+                id => metadataHeroes != null && metadataHeroes.TryGetValue(id, out var baseline) ? baseline.Gender : null,
+                heroIdentities,
+                captureActiveIds,
+                offRosterIds);
         }
         capture = null;
         if (sentDate != date)
