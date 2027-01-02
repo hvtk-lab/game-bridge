@@ -234,11 +234,22 @@ internal static class LookupDetailFormatter
                 : text("HOSTILE", Array.Empty<object>());
         }
 
-        var headline = FormatFactLabel(primary, partnerGender, text, includeQualifiers: true);
+        var headline = FormatCompactFactLabel(primary, partnerGender, text);
         if (isHostile && activeFilter == LookupFilter.ALL)
             headline = $"{headline} · {tierName} ({level})";
         return headline;
     }
+
+    /// <summary>
+    /// Compact primary label for the Lookup Relation column and header badge (M2 F5, D19).
+    /// Keeps Full/Half certainty and gender while moving lineage, source, and timing qualifiers to Details,
+    /// and shortens <see cref="LookupFactCode.FirstCousin"/> to Cousin without collapsing parent's cousin or cousin's child.
+    /// </summary>
+    public static string FormatCompactFactLabel(
+        LookupFact fact,
+        HeroGender partnerGender,
+        Func<string, object[], string> text) =>
+        FormatCoreRole(fact, partnerGender, text, compact: true);
 
     public static string FormatFactLabel(
         LookupFact fact,
@@ -404,7 +415,8 @@ internal static class LookupDetailFormatter
     private static string FormatCoreRole(
         LookupFact fact,
         HeroGender partnerGender,
-        Func<string, object[], string> text)
+        Func<string, object[], string> text,
+        bool compact = false)
     {
         string roleText = fact.Code switch
         {
@@ -460,7 +472,7 @@ internal static class LookupDetailFormatter
                 HeroGender.FEMALE => text("lookup.role.niece", Array.Empty<object>()),
                 _ => text("lookup.role.siblingChild", Array.Empty<object>()),
             },
-            LookupFactCode.FirstCousin => text("lookup.role.firstCousin", Array.Empty<object>()),
+            LookupFactCode.FirstCousin => text(compact ? "lookup.role.cousin" : "lookup.role.firstCousin", Array.Empty<object>()),
             LookupFactCode.ParentFirstCousin => text("lookup.role.parentFirstCousin", Array.Empty<object>()),
             LookupFactCode.FirstCousinChild => text("lookup.role.firstCousinChild", Array.Empty<object>()),
             LookupFactCode.HouseholdPrincipal => text("lookup.role.householdPrincipal", Array.Empty<object>()),

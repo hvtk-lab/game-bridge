@@ -234,6 +234,7 @@
   "lookup.role.nephew": "侄子/外甥",
   "lookup.role.niece": "侄女/外甥女",
   "lookup.role.siblingChild": "兄弟姐妹之子女",
+  "lookup.role.cousin": "堂表亲",
   "lookup.role.firstCousin": "堂表兄弟姐妹",
   "lookup.role.parentFirstCousin": "父母之堂表亲",
   "lookup.role.firstCousinChild": "堂表亲之子女",

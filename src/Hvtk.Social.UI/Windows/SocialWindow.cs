@@ -1137,8 +1137,8 @@ internal sealed class SocialWindow
             specialRoleBadgeLabel.gameObject.SetActive(showSpecialBadge);
             if (showSpecialBadge && playerBadgeFact != null && playerRow != null)
             {
-                specialRoleBadgeLabel.text = LookupDetailFormatter.FormatFactLabel(
-                    playerBadgeFact, FindGender(playerRow.Partner.HeroId), language.Text, includeQualifiers: true);
+                specialRoleBadgeLabel.text = LookupDetailFormatter.FormatCompactFactLabel(
+                    playerBadgeFact, FindGender(playerRow.Partner.HeroId), language.Text);
                 specialRoleBadgeLabel.color = ToneColor(LookupDetailFormatter.ClassifyRow(playerRow));
             }
         }
