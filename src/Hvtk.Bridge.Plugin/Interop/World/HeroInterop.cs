@@ -38,13 +38,23 @@ internal sealed class HeroInterop
         hero.Kind() is HeroKind.Adviser or HeroKind.General or HeroKind.Commander
             or HeroKind.NewHero or HeroKind.RandomHero or HeroKind.Han;
 
+    /// <summary>
+    /// Shared active-hero predicate used by both DayTick capture and pre-repair identity fencing (M2 F1 R2a).
+    /// Excludes deceased/UnShow/captive records without triggering full social capture.
+    /// </summary>
+    public static bool IsActiveHero(string id, string playerId) =>
+        IsActiveHeroRecord(WorldInterop.FindHero(id), id, playerId);
+
+    private static bool IsActiveHeroRecord(HeroRecord? hero, string id, string playerId) =>
+        hero != null && (id == playerId || (Eligible(hero) && !Condition(id, "3/NPC被俘虏/=/是/3/0/0/")));
+
     public void BeginSocialCapture(int gameDay) => bonds.BeginCapture(gameDay);
     public void EndSocialCapture() => bonds.EndCapture();
 
     public HeroSnapshot? Snapshot(string id, string playerId)
     {
         var hero = WorldInterop.FindHero(id);
-        if (hero == null || (id != playerId && (!Eligible(hero) || Condition(id, "3/NPC被俘虏/=/是/3/0/0/"))))
+        if (hero == null || !IsActiveHeroRecord(hero, id, playerId))
             return null;
 
         var baseline = metadata.Heroes.GetValueOrDefault(id);

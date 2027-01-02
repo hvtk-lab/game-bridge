@@ -203,8 +203,10 @@ internal sealed class WorldLifecycleCoordinator
                 {
                     try { liveIdentities = NativeWorldBindings.CaptureHeroIdentities(log.LogWarning); }
                     catch (Exception ex) { log.LogWarning($"Live hero identities unavailable before repair: {ex.GetType().Name}: {ex.Message}"); }
-                    try { liveActiveIds = new HashSet<string>(WorldInterop.RosterIds(), StringComparer.Ordinal); }
-                    catch (Exception ex) { log.LogWarning($"Live roster unavailable before repair: {ex.GetType().Name}: {ex.Message}"); }
+                    liveActiveIds = HeroIdentityNormalizer.SelectActiveHeroIds(
+                        WorldInterop.RosterIds,
+                        id => HeroInterop.IsActiveHero(id, playerId!),
+                        log.LogWarning);
                     try
                     {
                         var deceased = game.Heroes.DeceasedHeroIds();
@@ -212,7 +214,9 @@ internal sealed class WorldLifecycleCoordinator
                             liveDeceasedIds = new HashSet<string>(deceased, StringComparer.Ordinal);
                     }
                     catch (Exception ex) { log.LogWarning($"Live deceased list unavailable before repair: {ex.GetType().Name}: {ex.Message}"); }
-                    liveRepairSnapshotId = session.ComputeRepairSnapshotId(liveIdentities, liveActiveIds);
+                    liveRepairSnapshotId = liveActiveIds != null
+                        ? session.ComputeRepairSnapshotId(liveIdentities, liveActiveIds)
+                        : null;
                 }
                 CommandExecutor.ApplyPending(game, player, date, pending,
                     session.AppliedCommand, session.UnavailableCommand, log.LogWarning,

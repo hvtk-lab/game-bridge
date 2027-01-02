@@ -47,6 +47,38 @@ public static class HeroIdentityNormalizer
     }
 
     /// <summary>
+    /// Selects active hero IDs from a raw native roster source using the shared active predicate (M2 F1 R2a/R2b).
+    /// Returns <see langword="null"/> on read failure instead of fabricating an empty set.
+    /// </summary>
+    public static HashSet<string>? SelectActiveHeroIds(
+        Func<IEnumerable<string>?> readRosterIds,
+        Func<string, bool> isActive,
+        Action<string>? warn = null)
+    {
+        try
+        {
+            var rawIds = readRosterIds();
+            if (rawIds == null)
+            {
+                warn?.Invoke("Live roster IDs returned null; treating active roster as unavailable.");
+                return null;
+            }
+            var active = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var id in rawIds)
+            {
+                if (!string.IsNullOrWhiteSpace(id) && isActive(id))
+                    active.Add(id);
+            }
+            return active;
+        }
+        catch (Exception ex)
+        {
+            warn?.Invoke($"Live active roster read failed: {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Computes a deterministic, session-bound repair snapshot token that remains stable across day
     /// rollovers when native hero identities are unchanged, and changes immediately if identities
     /// change, disappear, become unavailable, or enter/exit a semantic conflict.
